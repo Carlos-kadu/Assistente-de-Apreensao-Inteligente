@@ -1,26 +1,24 @@
-name: DevSecOps-PCDF
-# Define que a auditoria roda em cada commit ou Pull Request
-on: [push, pull_request]
+name: c
+
+on:
+  push:
+  pull_request:
 
 jobs:
-  security-scan:
+  security-checks:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout do Código
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Configurar Python 3.12
-        uses: actions/setup-python@v4
+      - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: "3.12"
 
-      - name: Instalar Ferramentas de Auditoria
-        run: pip install bandit safety
+      - run: pip install poetry
 
-      - name: SAST - Auditoria Bandit (Vulnerabilidades Lógicas)
-        # Analisa o código em busca de funções perigosas
-        run: bandit -r src/
+      - run: poetry install
 
-      - name: SCA - Auditoria Safety (Bibliotecas Inseguras)
-        # Checa se as dependências possuem falhas conhecidas
-        run: safety check
+      - run: poetry run bandit -r .
+      - run: poetry run ruff check .
+      - run: poetry run safety check
