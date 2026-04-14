@@ -1,4 +1,4 @@
-name: c
+name: DevSecOps-PCDF
 
 on:
   push:
