@@ -1,0 +1,518 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'auth_session_service.dart';
+import '../models/evidence_record.dart';
+import '../models/image_analysis_result.dart';
+
+class AuthTokens {
+  const AuthTokens({required this.accessToken, required this.refreshToken});
+  final String accessToken;
+  final String refreshToken;
+}
+
+class ApiClient {
+  ApiClient({
+    required this.baseUrl,
+    required this.authSessionService,
+    this.onUnauthorized,
+  });
+
+  final String baseUrl;
+  final AuthSessionService authSessionService;
+  final void Function()? onUnauthorized;
+  String? _accessToken;
+  Map<String, dynamic>? _currentUser;
+
+  void setAccessToken(String? token) {
+    _accessToken = token;
+    if (token == null) _currentUser = null;
+  }
+
+  Future<Map<String, dynamic>> getCurrentUser() async {
+    if (_currentUser != null) return _currentUser!;
+    final response = await _sendWithAuth(() => http.get(
+          Uri.parse('$baseUrl/api/users/users/me/'),
+          headers: _authHeadersOnly(),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao buscar perfil: ${response.body}');
+    }
+    _currentUser = jsonDecode(response.body) as Map<String, dynamic>;
+    return _currentUser!;
+  }
+
+  Map<String, String> _jsonHeaders() {
+    final headers = <String, String>{'Content-Type': 'application/json'};
+    if (_accessToken != null && _accessToken!.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $_accessToken';
+    }
+    return headers;
+  }
+
+  Map<String, String> _authHeadersOnly() {
+    final headers = <String, String>{};
+    if (_accessToken != null && _accessToken!.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $_accessToken';
+    }
+    return headers;
+  }
+
+  Future<bool> _attemptTokenRefresh() async {
+    final refreshToken = await authSessionService.loadRefreshToken();
+    if (refreshToken == null || refreshToken.isEmpty) return false;
+
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/api/auth/token/refresh/'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'refresh': refreshToken}),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final newAccess = data['access']?.toString() ?? '';
+        final newRefresh = data['refresh']?.toString() ?? refreshToken;
+
+        await authSessionService.saveSession(
+          accessToken: newAccess,
+          refreshToken: newRefresh,
+        );
+        _accessToken = newAccess;
+        return true;
+      }
+    } catch (_) {
+      // Fallback to false
+    }
+    return false;
+  }
+
+  Future<http.Response> _sendWithAuth(Future<http.Response> Function() fn) async {
+    var response = await fn();
+    if (response.statusCode == 401) {
+      final refreshed = await _attemptTokenRefresh();
+      if (refreshed) {
+        response = await fn();
+      } else {
+        onUnauthorized?.call();
+      }
+    }
+    return response;
+  }
+
+  Future<AuthTokens> login({required String username, required String password}) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/api/auth/token/'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'username': username, 'password': password}),
+    );
+    if (response.statusCode >= 400) {
+      throw Exception('Credenciais invalidas');
+    }
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    return AuthTokens(
+      accessToken: data['access']?.toString() ?? '',
+      refreshToken: data['refresh']?.toString() ?? '',
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> _getList(String path) async {
+    final response = await _sendWithAuth(() => http.get(
+          Uri.parse('$baseUrl$path'),
+          headers: _authHeadersOnly(),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao buscar dados: ${response.body}');
+    }
+    final data = jsonDecode(response.body) as List<dynamic>;
+    return data.cast<Map<String, dynamic>>();
+  }
+
+  Future<ImageAnalysisResult> analyzeEvidenceImage({required String filePath}) async {
+    Future<http.StreamedResponse> send() async {
+      final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/api/evidence/analyze-image/'));
+      request.headers.addAll(_authHeadersOnly());
+      request.files.add(await http.MultipartFile.fromPath('image', filePath));
+      return request.send();
+    }
+
+    var streamed = await send();
+    if (streamed.statusCode == 401) {
+      final refreshed = await _attemptTokenRefresh();
+      if (refreshed) {
+        streamed = await send();
+      } else {
+        onUnauthorized?.call();
+      }
+    }
+
+    final responseBody = await streamed.stream.bytesToString();
+    if (streamed.statusCode >= 400) {
+      throw Exception('Erro ao analisar imagem: $responseBody');
+    }
+    return ImageAnalysisResult.fromJson(jsonDecode(responseBody) as Map<String, dynamic>);
+  }
+
+  Future<String> suggestNarrative({
+    required String category,
+    required String brand,
+    required String modelName,
+    required String serialNumber,
+    required String imei,
+    required String licensePlate,
+    required String condition,
+    required String notes,
+  }) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/evidence/suggest-narrative/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({
+            'category': category,
+            'brand': brand,
+            'model_name': modelName,
+            'serial_number': serialNumber,
+            'imei': imei,
+            'license_plate': licensePlate,
+            'condition': condition,
+            'notes': notes,
+          }),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao gerar narrativa: ${response.body}');
+    }
+    return (jsonDecode(response.body) as Map<String, dynamic>)['narrative'] as String;
+  }
+
+  Future<void> createEvidenceRecord(EvidenceRecord record) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/evidence/records/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode(record.toJson()),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao salvar evidencia: ${response.body}');
+    }
+  }
+
+  Future<void> updateUser({
+    required int id,
+    required String username,
+    required String firstName,
+    required String lastName,
+    required String email,
+    required String role,
+    bool? isAdmin,
+    bool? isActive,
+    String? password,
+  }) async {
+    final body = <String, dynamic>{
+      'username': username,
+      'first_name': firstName,
+      'last_name': lastName,
+      'email': email,
+      'role': role,
+    };
+    if (isAdmin != null) {
+      body['is_admin'] = isAdmin;
+    }
+    if (isActive != null) {
+      body['is_active'] = isActive;
+    }
+    if (password != null && password.isNotEmpty) {
+      body['password'] = password;
+    }
+
+    final response = await _sendWithAuth(() => http.put(
+          Uri.parse('$baseUrl/api/users/users/$id/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode(body),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao atualizar usuario: ${response.body}');
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> listUsers() => _getList('/api/users/users/');
+
+  Future<List<Map<String, dynamic>>> listUserMemberships(int userId) async {
+    final response = await _sendWithAuth(() => http.get(
+          Uri.parse('$baseUrl/api/users/users/$userId/memberships/'),
+          headers: _authHeadersOnly(),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao buscar participações: ${response.body}');
+    }
+    final data = jsonDecode(response.body) as List<dynamic>;
+    return data.cast<Map<String, dynamic>>();
+  }
+
+  Future<void> createUser({
+    required String username,
+    required String firstName,
+    required String lastName,
+    required String email,
+    required String password,
+    required String role,
+    bool isAdmin = false,
+  }) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/users/users/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({
+            'username': username,
+            'first_name': firstName,
+            'last_name': lastName,
+            'email': email,
+            'password': password,
+            'role': role,
+            'is_admin': isAdmin,
+          }),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao cadastrar usuario: ${response.body}');
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> listOperations() => _getList('/api/operations/operations/');
+
+  Future<Map<String, dynamic>> getOperation(int id) async {
+    final response = await _sendWithAuth(() => http.get(
+          Uri.parse('$baseUrl/api/operations/operations/$id/'),
+          headers: _auth_headers_only_compat(),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao buscar operacao: ${response.body}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Map<String, String> _auth_headers_only_compat() => _authHeadersOnly();
+
+  Future<Map<String, dynamic>> createTeamWithResult({
+    required int operationId,
+    required String name,
+    required String description,
+  }) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/operations/teams/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({
+            'operation': operationId,
+            'name': name,
+            'description': description,
+          }),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao criar equipe: ${response.body}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> createSuspectWithResult({
+    required int operationId,
+    int? teamId,
+    required String name,
+    String? nickname,
+    String? cpf,
+    double? latitude,
+    double? longitude,
+    String? notes,
+  }) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/operations/suspects/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({
+            'operation': operationId,
+            'team': teamId,
+            'name': name,
+            'nickname': nickname,
+            'cpf': cpf,
+            'latitude': latitude,
+            'longitude': longitude,
+            'notes': notes,
+          }),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao cadastrar suspeito: ${response.body}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Future<void> createOperation({
+    required String name,
+    required String date,
+    String? description,
+    String? cep,
+    String? state,
+    String? city,
+    String? neighborhood,
+    String? street,
+    String? number,
+    String? complement,
+    String? address,
+    double? latitude,
+    double? longitude,
+  }) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/operations/operations/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({
+            'name': name,
+            'date': date,
+            'description': description,
+            'cep': cep,
+            'state': state,
+            'city': city,
+            'neighborhood': neighborhood,
+            'street': street,
+            'number': number,
+            'complement': complement,
+            'address': address,
+            'latitude': latitude,
+            'longitude': longitude,
+          }),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao cadastrar operacao: ${response.body}');
+    }
+  }
+
+  Future<void> updateOperation({
+    required int id,
+    required String name,
+    required String date,
+    String? description,
+    String? cep,
+    String? state,
+    String? city,
+    String? neighborhood,
+    String? street,
+    String? number,
+    String? complement,
+    String? address,
+    double? latitude,
+    double? longitude,
+    bool? isClosed,
+  }) async {
+    final body = <String, dynamic>{
+      'name': name,
+      'date': date,
+    };
+    if (description != null) body['description'] = description;
+    if (cep != null) body['cep'] = cep;
+    if (state != null) body['state'] = state;
+    if (city != null) body['city'] = city;
+    if (neighborhood != null) body['neighborhood'] = neighborhood;
+    if (street != null) body['street'] = street;
+    if (number != null) body['number'] = number;
+    if (complement != null) body['complement'] = complement;
+    if (address != null) body['address'] = address;
+    if (latitude != null) body['latitude'] = latitude;
+    if (longitude != null) body['longitude'] = longitude;
+    if (isClosed != null) body['is_closed'] = isClosed;
+
+    final response = await _sendWithAuth(() => http.put(
+          Uri.parse('$baseUrl/api/operations/operations/$id/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode(body),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao atualizar operacao: ${response.body}');
+    }
+  }
+
+  Future<void> closeOperation(int id) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/operations/operations/$id/close/'),
+          headers: _authHeadersOnly(),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao encerrar operacao: ${response.body}');
+    }
+  }
+
+  Future<void> reopenOperation(int id) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/operations/operations/$id/reopen/'),
+          headers: _authHeadersOnly(),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao reabrir operacao: ${response.body}');
+    }
+  }
+
+  Future<void> createTeamMember({
+    required int operationId,
+    required int userId,
+    required String role,
+    required bool isPrimary,
+    int? teamId,
+  }) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/operations/members/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({
+            'operation': operationId,
+            'user': userId,
+            'role': role,
+            'is_primary': isPrimary,
+            if (teamId != null) 'team': teamId,
+          }),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao cadastrar equipe: ${response.body}');
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> listCategories() => _getList('/api/catalog/categories/');
+
+  Future<void> createCategory({
+    required String code,
+    required String name,
+    required String description,
+    required bool isDefault,
+  }) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/catalog/categories/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({
+            'code': code,
+            'name': name,
+            'description': description,
+            'is_default': isDefault,
+            'is_active': true,
+            'form_schema': [],
+          }),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao cadastrar categoria: ${response.body}');
+    }
+  }
+
+  Future<void> createChecklist({
+    required int? categoryId,
+    required String name,
+    required String description,
+    required List<String> checklistItems,
+    required bool isDefault,
+  }) async {
+    final schema = checklistItems.map((item) => {'type': 'checkbox', 'label': item, 'required': false}).toList();
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/catalog/forms/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({
+            'category': categoryId,
+            'name': name,
+            'description': description,
+            'schema': schema,
+            'is_default': isDefault,
+            'is_active': true,
+          }),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao cadastrar checklist: ${response.body}');
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> listTeamMembers() => _getList('/api/operations/members/');
+  Future<List<Map<String, dynamic>>> listChecklists() => _getList('/api/catalog/forms/');
+}
