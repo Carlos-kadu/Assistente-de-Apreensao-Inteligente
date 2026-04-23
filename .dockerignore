@@ -1,0 +1,32 @@
+# Ignore the mobile app and its build outputs (not needed in backend image)
+mobile/
+
+# Ignore local env files (don't leak secrets into image context)
+.env
+.env.*
+
+# Python artifacts
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtualenvs
+venv/
+env/
+
+# Git and editor
+.git
+.gitignore
+.vscode/
+.idea/
+*.swp
+*.DS_Store
+
+# Build outputs
+build/
+dist/
+*.egg-info/
+
+# Dockerfile context helpers
+.dockerignore

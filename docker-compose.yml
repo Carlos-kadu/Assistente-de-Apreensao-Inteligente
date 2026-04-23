@@ -1,21 +1,37 @@
 services:
-  # O 'app' é onde o código dos alunos (Django/Python) vai rodar
-  app:
-    build: .
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: sh -c "python backend/manage.py migrate && python backend/manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - ./:/app
     ports:
       - "8000:8000"
     environment:
-      - POSTGRES_USER=pcdf_admin
-      - POSTGRES_PASSWORD=pcdf_secure_pass
-      - DATABASE_URL=postgresql://pcdf_admin:pcdf_secure_pass@db:5432/investigacao
+      - DJANGO_DEBUG=${DJANGO_DEBUG}
+      - DJANGO_ALLOWED_HOSTS=${DJANGO_ALLOWED_HOSTS}
+      - DJANGO_SECRET_KEY=${DJANGO_SECRET_KEY}
+      - DATABASE_URL=${DATABASE_URL}
+      - CORS_ALLOW_ALL=${CORS_ALLOW_ALL}
+      - LLM_API_BASE_URL=${LLM_API_BASE_URL}
+      - LLM_MODEL=${LLM_MODEL}
+      - LLM_TIMEOUT_SECONDS=${LLM_TIMEOUT_SECONDS}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       - db
 
-  # O 'db' é o banco de dados PostgreSQL isolado
   db:
     image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
 
 volumes:
   postgres_data:

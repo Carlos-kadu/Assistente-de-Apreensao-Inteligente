@@ -9,7 +9,20 @@ authors = [
 package-mode = false
 
 [tool.poetry.dependencies]
-python = ">=3.12"
+# Limit upper bound to <4 because some dependencies (eg. reportlab)
+# declare compatibility with Python <4. See Poetry resolver errors.
+python = ">=3.12,<4"
+django = "^5.2.7"
+djangorestframework = "^3.16.1"
+djangorestframework-simplejwt = "^5.5.1"
+django-cors-headers = "^4.9.0"
+dj-database-url = "^3.0.1"
+psycopg = {extras = ["binary"], version = "^3.2.11"}
+requests = "^2.32.5"
+pillow = "^11.3.0"
+python-dotenv = "^1.1.1"
+pytesseract = "^0.3.13"
+reportlab = "^4.4.4"
 
 [tool.poetry.group.dev.dependencies]
 bandit = "^1.9.4"

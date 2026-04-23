@@ -1,8 +1,7 @@
 # Virtual environments
 .venv/
 venv/
-ENV/
-env/
+
 
 # Python
 __pycache__/
@@ -32,7 +31,12 @@ dist/
 # Environment variables
 .env
 .env.local
+dev.json
 
 # OS
 .DS_Store
 Thumbs.db
+
+
+##
+dev.sqlite3
