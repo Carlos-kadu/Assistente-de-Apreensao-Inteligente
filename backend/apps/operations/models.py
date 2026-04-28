@@ -62,12 +62,18 @@ class Team(models.Model):
         return f"{self.name} ({self.operation.name})"
 
 
+class SuspectType(models.TextChoices):
+    PERSON = "PERSON", "Pessoa Física"
+    COMPANY = "COMPANY", "Pessoa Jurídica"
+
+
 class Suspect(models.Model):
     operation = models.ForeignKey(Operation, on_delete=models.CASCADE, related_name="operation_suspects")
     team = models.ForeignKey(Team, on_delete=models.SET_NULL, null=True, blank=True, related_name="suspects")
+    type = models.CharField(max_length=10, choices=SuspectType.choices, default=SuspectType.PERSON)
     name = models.CharField(max_length=200)
     nickname = models.CharField(max_length=100, blank=True, null=True)
-    cpf = models.CharField(max_length=14, blank=True, null=True)
+    cpf = models.CharField(max_length=20, blank=True, null=True, verbose_name="CPF/CNPJ")
     latitude = models.DecimalField(max_digits=12, decimal_places=9, null=True, blank=True)
     longitude = models.DecimalField(max_digits=12, decimal_places=9, null=True, blank=True)
     notes = models.TextField(blank=True, null=True)
