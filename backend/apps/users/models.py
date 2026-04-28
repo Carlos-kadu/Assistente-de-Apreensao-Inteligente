@@ -9,6 +9,13 @@ class UserRole(models.TextChoices):
 
 
 class User(AbstractUser):
+    registration_number = models.CharField(
+        max_length=20,
+        blank=True,
+        null=True,
+        verbose_name=_("Matrícula"),
+        help_text=_("Número de matrícula funcional"),
+    )
     role = models.CharField(
         max_length=20,
         choices=UserRole.choices,
