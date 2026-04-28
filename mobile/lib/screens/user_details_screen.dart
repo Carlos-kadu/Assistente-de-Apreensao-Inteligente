@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/api_client.dart';
+import 'operation_details_screen.dart';
 
 class UserDetailsScreen extends StatefulWidget {
   const UserDetailsScreen({
@@ -36,7 +37,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
       setState(() => _loading = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao carregar participações: $e')),
+          SnackBar(content: Text('Erro ao carregar participações: $e'.toUpperCase())),
         );
       }
     }
@@ -46,65 +47,169 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
   Widget build(BuildContext context) {
     final userName = '${widget.user['first_name'] ?? ''} ${widget.user['last_name'] ?? ''}';
     final role = widget.user['role'] ?? 'agente';
+    const pcdfGold = Color(0xFFBEA55A);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Detalhes do usuário'),
+        title: const Text('PERFIL DO USUÁRIO'),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Cabeçalho com informações básicas
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            color: Colors.grey[100],
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Row(
               children: [
-                Text(
-                  userName.trim().isEmpty ? widget.user['username'] : userName,
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                Container(
+                  width: 70,
+                  height: 70,
+                  decoration: BoxDecoration(
+                    color: pcdfGold.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.person, size: 40, color: pcdfGold),
                 ),
-                Text('Username: ${widget.user['username']}'),
-                Text('E-mail: ${widget.user['email'] ?? 'Não informado'}'),
-                const SizedBox(height: 8),
-                Chip(
-                  label: Text(role.toString().toUpperCase()),
-                  backgroundColor: role == 'delegado' ? Colors.blueGrey : Colors.grey[300],
-                  labelStyle: TextStyle(color: role == 'delegado' ? Colors.white : Colors.black87),
+                const SizedBox(width: 20),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        userName.trim().isEmpty ? widget.user['username'].toString().toUpperCase() : userName.toUpperCase(),
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: 1.1),
+                      ),
+                      Text(
+                        '@${widget.user['username']}'.toUpperCase(),
+                        style: const TextStyle(color: Colors.grey, fontSize: 13, letterSpacing: 1.0),
+                      ),
+                      if (widget.user['registration_number'] != null && widget.user['registration_number'].toString().isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            'MATRÍCULA: ${widget.user['registration_number']}'.toUpperCase(),
+                            style: const TextStyle(color: Colors.grey, fontSize: 12, letterSpacing: 1.0),
+                          ),
+                        ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: pcdfGold.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          role.toString().toUpperCase(),
+                          style: const TextStyle(
+                            color: pcdfGold,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 1.1,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
           const Padding(
-            padding: EdgeInsets.all(16.0),
+            padding: EdgeInsets.fromLTRB(24, 8, 24, 16),
             child: Text(
-              'Operações e equipes',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              'HISTÓRICO DE ATUAÇÕES',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: Colors.grey,
+                letterSpacing: 1.2,
+              ),
             ),
           ),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const Center(child: CircularProgressIndicator(color: pcdfGold))
                 : _memberships.isEmpty
-                    ? const Center(child: Text('Nenhuma participação encontrada.'))
-                    : ListView.builder(
+                    ? const Center(
+                        child: Text(
+                          'NENHUMA PARTICIPAÇÃO ENCONTRADA',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.1),
+                        ),
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(16),
                         itemCount: _memberships.length,
+                        separatorBuilder: (context, index) => const Divider(height: 1, color: Color(0xFFEEEEEE)),
                         itemBuilder: (context, index) {
                           final membership = _memberships[index];
-                          // O serializer do backend já manda o ID da operação,
-                          // vamos precisar de mais dados da operação no futuro se quisermos exibir o nome dela aqui.
-                          // Por enquanto, vamos exibir o que temos no OperationMemberSerializer
-                          return Card(
-                            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                            child: ListTile(
-                              leading: const Icon(Icons.assignment),
-                              title: Text('Operação ID: ${membership['operation']}'),
-                              subtitle: Text('Papel na equipe: ${membership['role_display']}'),
-                              trailing: membership['is_primary'] == true
-                                ? const Chip(label: Text('Responsável'), visualDensity: VisualDensity.compact)
-                                : null,
+                          final opName = membership['operation_name'] ?? 'Operação #${membership['operation']}';
+                          final teamName = membership['team_name'] ?? 'Sem equipe';
+
+                          return InkWell(
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => OperationDetailsScreen(
+                                    operationId: membership['operation'],
+                                    apiClient: widget.apiClient,
+                                  ),
+                                ),
+                              );
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF5F5F7),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: const Icon(Icons.shield_outlined, color: pcdfGold, size: 20),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          opName.toUpperCase(),
+                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, letterSpacing: 1.1),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          'EQUIPE: $teamName'.toUpperCase(),
+                                          style: const TextStyle(color: Colors.grey, fontSize: 11, letterSpacing: 1.0),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        (membership['role_display'] ?? 'Agente').toUpperCase(),
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.grey[600],
+                                        ),
+                                      ),
+                                      if (membership['is_primary'] == true)
+                                        const Padding(
+                                          padding: EdgeInsets.only(top: 2),
+                                          child: Text(
+                                            'RESPONSÁVEL',
+                                            style: TextStyle(fontSize: 9, color: pcdfGold, fontWeight: FontWeight.w900),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(width: 12),
+                                  const Icon(Icons.chevron_right, color: Color(0xFFEEEEEE), size: 20),
+                                ],
+                              ),
                             ),
                           );
                         },

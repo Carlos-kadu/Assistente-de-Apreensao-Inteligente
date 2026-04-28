@@ -47,7 +47,9 @@ class _LoginScreenState extends State<LoginScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Falha no login: $error')),
+        SnackBar(
+          content: Text('FALHA NO LOGIN: $error'.toUpperCase()),
+        ),
       );
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -56,131 +58,80 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    const pcdfGold = Color(0xFFBEA55A);
+
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        elevation: 0,
-        title: Row(
-          mainAxisAlignment: MainAxisAlignment.start,
-          children: [
-            Image.asset(
-              'assets/images/brasao-pcdf.png',
-              height: 32,
-              width: 32,
-              fit: BoxFit.contain,
-            ),
-            const SizedBox(width: 12),
-            const Text('Entrar no sistema'),
-          ],
-        ),
+        title: const Text('SISTEMA DE AUTUAÇÃO'),
       ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.symmetric(horizontal: 32),
             child: Form(
               key: _formKey,
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-
                     Image.asset(
                       'assets/images/brasao-pcdf.png',
-                      height: 110,
-                      width: 110,
+                      height: 120,
+                      width: 120,
                       fit: BoxFit.contain,
                     ),
-
-                    Text(
-                      'POLÍCIA CIVIL DO DISTRITO FEDERAL',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 20,
-                            letterSpacing: 0,
-                      ),
-                    ),
-                    const SizedBox(height: 0),
-                    Text(
-                      'DIFRAUDES/CORF',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 19,
-                            letterSpacing: 1,
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 24),
                     const Text(
-                      'Faça login para continuar',
-                      style: TextStyle(fontSize: 14, color: Colors.black54),
+                      'POLÍCIA CIVIL DO DISTRITO FEDERAL',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                      ),
                     ),
-
-
-                    const SizedBox(height: 36),
+                    const Text(
+                      'CORF / DIFRAUDES',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        color: pcdfGold,
+                        letterSpacing: 1.1,
+                      ),
+                    ),
+                    const SizedBox(height: 48),
                     TextFormField(
                       controller: _usernameController,
-                      style: const TextStyle(color: Colors.black),
-                      decoration: InputDecoration(
-                        labelText: 'Usuário',
-                        labelStyle: const TextStyle(color: Colors.grey),
-                        filled: true,
-                        fillColor: const Color(0xFFF5F5F5),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0xFFBEA55A)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0xFFBEA55A), width: 2),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0xFFBEA55A), width: 2),
-                        ),
+                      style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+                      decoration: const InputDecoration(
+                        labelText: 'USUÁRIO',
                       ),
-                      validator: (value) => value == null || value.isEmpty ? 'Campo obrigatório' : null,
+                      validator: (value) => value == null || value.isEmpty ? 'CAMPO OBRIGATÓRIO' : null,
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _passwordController,
-                      style: const TextStyle(color: Colors.black),
+                      style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
                       obscureText: true,
-                      decoration: InputDecoration(
-                        labelText: 'Senha',
-                        labelStyle: const TextStyle(color: Colors.grey),
-                        filled: true,
-                        fillColor: const Color(0xFFF5F5F5),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0xFFBEA55A)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0xFFBEA55A), width: 2),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0xFFBEA55A), width: 2),
-                        ),
+                      decoration: const InputDecoration(
+                        labelText: 'SENHA',
                       ),
-                      validator: (value) => value == null || value.isEmpty ? 'Campo obrigatório' : null,
+                      validator: (value) => value == null || value.isEmpty ? 'CAMPO OBRIGATÓRIO' : null,
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 32),
                     SizedBox(
                       width: double.infinity,
-                      child: FilledButton.icon(
+                      height: 56,
+                      child: ElevatedButton(
                         onPressed: _loading ? null : _submit,
-                        icon: _loading
-                            ? const SizedBox(
-                                height: 16,
-                                width: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.login),
-                        label: _loading ? const Text('Entrando...') : const Text('Entrar'),
+                        child: _loading
+                            ? const CircularProgressIndicator(color: Colors.white)
+                            : const Text(
+                                'ENTRAR NO SISTEMA',
+                              ),
                       ),
                     ),
+                    const SizedBox(height: 40),
                   ],
                 ),
               ),

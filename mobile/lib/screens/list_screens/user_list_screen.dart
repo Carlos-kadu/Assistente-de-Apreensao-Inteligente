@@ -66,7 +66,9 @@ class _UserListScreenState extends State<UserListScreen> {
       setState(() => _loading = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao carregar usuários: $e')),
+          SnackBar(
+            content: Text('ERRO AO CARREGAR USUÁRIOS: $e'.toUpperCase()),
+          ),
         );
       }
     }
@@ -124,14 +126,18 @@ class _UserListScreenState extends State<UserListScreen> {
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Usuário ${currentlyActive ? 'inativado' : 'ativado'} com sucesso.')),
+          SnackBar(
+            content: Text('USUÁRIO ${currentlyActive ? 'INATIVADO' : 'ATIVADO'} COM SUCESSO'),
+          ),
         );
         _fetchUsers();
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao alterar status: $e')),
+          SnackBar(
+            content: Text('ERRO AO ALTERAR STATUS: $e'.toUpperCase()),
+          ),
         );
       }
     }
@@ -162,10 +168,10 @@ class _UserListScreenState extends State<UserListScreen> {
     const pcdfGold = Color(0xFFBEA55A);
 
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Usuários'),
-        elevation: 0,
+        title: const Text(
+          'USUÁRIOS',
+        ),
       ),
       drawer: AppDrawer(
         apiClient: widget.apiClient,
@@ -174,267 +180,254 @@ class _UserListScreenState extends State<UserListScreen> {
       ),
       body: Column(
         children: [
-          Container(
-            color: Theme.of(context).appBarTheme.backgroundColor,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: TextField(
               controller: _searchController,
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                hintText: 'Buscar por nome ou username',
-                hintStyle: const TextStyle(color: Colors.white70),
-                prefixIcon: const Icon(Icons.search, color: Colors.white70),
+              decoration: const InputDecoration(
+                hintText: 'BUSCAR POR NOME OU USERNAME...',
+                hintStyle: TextStyle(fontSize: 12, letterSpacing: 1.1),
+                prefixIcon: Icon(Icons.search, size: 20),
                 filled: true,
-                fillColor: Colors.white.withOpacity(0.15),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(15),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                fillColor: Color(0xFFF5F5F7),
+                contentPadding: EdgeInsets.symmetric(vertical: 0),
               ),
             ),
           ),
-          ExpansionTile(
-            leading: const Icon(Icons.filter_list_rounded),
-            title: const Text('Filtros', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            shape: const Border(),
-            collapsedShape: const Border(),
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: Column(
-                  children: [
-                    DropdownButtonFormField<String>(
-                      value: _selectedRoleFilter,
-                      decoration: const InputDecoration(
-                        labelText: 'Função',
-                        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              leading: const Icon(Icons.filter_list_rounded, size: 20, color: Colors.grey),
+              title: const Text('FILTROS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.1)),
+              shape: const Border(),
+              collapsedShape: const Border(),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Column(
+                    children: [
+                      DropdownButtonFormField<String>(
+                        value: _selectedRoleFilter,
+                        style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.bold),
+                        decoration: const InputDecoration(
+                          labelText: 'FUNÇÃO',
+                          labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
+                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        ),
+                        items: const [
+                          DropdownMenuItem(value: 'Todos', child: Text('TODAS AS FUNÇÕES', style: TextStyle(fontSize: 11))),
+                          DropdownMenuItem(value: 'Agente', child: Text('AGENTE', style: TextStyle(fontSize: 11))),
+                          DropdownMenuItem(value: 'Delegado', child: Text('DELEGADO', style: TextStyle(fontSize: 11))),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) {
+                            setState(() {
+                              _selectedRoleFilter = value;
+                              _filterUsers();
+                            });
+                          }
+                        },
                       ),
-                      items: const [
-                        DropdownMenuItem(value: 'Todos', child: Text('Todas as funções')),
-                        DropdownMenuItem(value: 'Agente', child: Text('Agente')),
-                        DropdownMenuItem(value: 'Delegado', child: Text('Delegado')),
-                      ],
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() {
-                            _selectedRoleFilter = value;
-                            _filterUsers();
-                          });
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: DropdownButtonFormField<bool?>(
-                            value: _isAdminFilter,
-                            decoration: const InputDecoration(
-                              labelText: 'Administrador',
-                              contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: DropdownButtonFormField<bool?>(
+                              value: _isAdminFilter,
+                              style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.bold),
+                              decoration: const InputDecoration(
+                                labelText: 'ADMINISTRADOR',
+                                labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
+                                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              ),
+                              items: const [
+                                DropdownMenuItem(value: null, child: Text('TODOS', style: TextStyle(fontSize: 11))),
+                                DropdownMenuItem(value: true, child: Text('SIM', style: TextStyle(fontSize: 11))),
+                                DropdownMenuItem(value: false, child: Text('NÃO', style: TextStyle(fontSize: 11))),
+                              ],
+                              onChanged: (value) {
+                                setState(() {
+                                  _isAdminFilter = value;
+                                  _filterUsers();
+                                });
+                              },
                             ),
-                            items: const [
-                              DropdownMenuItem(value: null, child: Text('Todos')),
-                              DropdownMenuItem(value: true, child: Text('Sim')),
-                              DropdownMenuItem(value: false, child: Text('Não')),
-                            ],
-                            onChanged: (value) {
-                              setState(() {
-                                _isAdminFilter = value;
-                                _filterUsers();
-                              });
-                            },
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: DropdownButtonFormField<bool?>(
-                            value: _isActiveFilter,
-                            decoration: const InputDecoration(
-                              labelText: 'Status',
-                              contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: DropdownButtonFormField<bool?>(
+                              value: _isActiveFilter,
+                              style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.bold),
+                              decoration: const InputDecoration(
+                                labelText: 'STATUS',
+                                labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
+                                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              ),
+                              items: const [
+                                DropdownMenuItem(value: null, child: Text('TODOS', style: TextStyle(fontSize: 11))),
+                                DropdownMenuItem(value: true, child: Text('ATIVOS', style: TextStyle(fontSize: 11))),
+                                DropdownMenuItem(value: false, child: Text('INATIVOS', style: TextStyle(fontSize: 11))),
+                              ],
+                              onChanged: (value) {
+                                setState(() {
+                                  _isActiveFilter = value;
+                                  _filterUsers();
+                                });
+                              },
                             ),
-                            items: const [
-                              DropdownMenuItem(value: null, child: Text('Todos')),
-                              DropdownMenuItem(value: true, child: Text('Ativos')),
-                              DropdownMenuItem(value: false, child: Text('Inativos')),
-                            ],
-                            onChanged: (value) {
-                              setState(() {
-                                _isActiveFilter = value;
-                                _filterUsers();
-                              });
-                            },
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
+          const Divider(height: 1, color: Color(0xFFEEEEEE)),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const Center(child: CircularProgressIndicator(color: pcdfGold))
                 : RefreshIndicator(
                     onRefresh: _fetchUsers,
                     child: ListView.separated(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: EdgeInsets.zero,
                       itemCount: _filteredUsers.length,
-                      separatorBuilder: (context, index) => const SizedBox(height: 8),
+                      separatorBuilder: (context, index) => const Divider(height: 1, color: Color(0xFFEEEEEE)),
                       itemBuilder: (context, index) {
                         final user = _filteredUsers[index];
                         final role = user['role'] ?? 'agente';
                         final isActive = user['is_active'] ?? true;
                         final isAdmin = user['is_admin'] ?? false;
                         final fullName = '${user['first_name'] ?? ''} ${user['last_name'] ?? ''}'.trim();
-                        final displayName = fullName.isNotEmpty ? fullName : user['username'];
+                        final displayName = (fullName.isNotEmpty ? fullName : user['username']).toString().toUpperCase();
 
-                        return Container(
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF5F5F7),
-                            borderRadius: BorderRadius.circular(15),
-                            border: Border.all(color: pcdfGold.withOpacity(0.12), width: 1),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.03),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: ListTile(
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-                            leading: Opacity(
-                              opacity: isActive ? 1.0 : 0.5,
-                              child: Stack(
-                                children: [
-                                  CircleAvatar(
-                                    radius: 24,
-                                    backgroundColor: pcdfGold.withOpacity(0.12),
-                                    child: Text(
-                                      _getInitials(user),
-                                      style: const TextStyle(
+                        return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          leading: Opacity(
+                            opacity: isActive ? 1.0 : 0.5,
+                            child: Stack(
+                              children: [
+                                Container(
+                                  width: 48,
+                                  height: 48,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF5F5F7),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    _getInitials(user),
+                                    style: const TextStyle(
+                                      color: pcdfGold,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 18,
+                                    ),
+                                  ),
+                                ),
+                                if (isAdmin)
+                                  Positioned(
+                                    right: 0,
+                                    bottom: 0,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(2),
+                                      decoration: const BoxDecoration(
                                         color: pcdfGold,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 18,
+                                        shape: BoxShape.circle,
                                       ),
+                                      child: const Icon(Icons.star, size: 8, color: Colors.white),
                                     ),
                                   ),
-                                  if (isAdmin)
-                                    Positioned(
-                                      right: 0,
-                                      bottom: 0,
-                                      child: Container(
-                                        padding: const EdgeInsets.all(3),
-                                        decoration: BoxDecoration(
-                                          color: pcdfGold,
-                                          shape: BoxShape.circle,
-                                          border: Border.all(color: Colors.white, width: 2),
-                                        ),
-                                        child: const Icon(Icons.star, size: 10, color: Colors.white),
-                                      ),
-                                    ),
-                                ],
-                              ),
+                              ],
                             ),
-                            title: Text(
-                              displayName,
+                          ),
+                          title: Text(
+                            displayName,
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                              letterSpacing: 1.1,
+                              color: isActive ? Colors.black : Colors.grey[500],
+                            ),
+                          ),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              '@${user['username']} • ${role.toString()}'.toUpperCase(),
                               style: TextStyle(
+                                fontSize: 10,
                                 fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                                color: isActive ? const Color(0xFF2D3142) : Colors.grey[500],
+                                letterSpacing: 1.0,
+                                color: isActive ? Colors.grey : Colors.grey[400],
                               ),
                             ),
-                            subtitle: Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Row(
-                                children: [
-                                  Text(
-                                    '@${user['username']}',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: isActive ? Colors.grey[600] : Colors.grey[400],
+                          ),
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) => UserDetailsScreen(
+                                  user: user,
+                                  apiClient: widget.apiClient,
+                                ),
+                              ),
+                            );
+                          },
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (!isActive)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  margin: const EdgeInsets.only(right: 8),
+                                  color: Colors.red.withOpacity(0.05),
+                                  child: const Text('INATIVO', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.red, letterSpacing: 1.0)),
+                                ),
+                              if (_isCurrentUserAdmin)
+                                PopupMenuButton<String>(
+                                  icon: const Icon(Icons.more_vert_rounded, color: Colors.grey),
+                                  onSelected: (value) async {
+                                    if (value == 'edit') {
+                                      final updated = await Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (context) => UserRegistrationScreen(
+                                            apiClient: widget.apiClient,
+                                            onLogout: widget.onLogout,
+                                            userToEdit: user,
+                                          ),
+                                        ),
+                                      );
+                                      if (updated == true) _fetchUsers();
+                                    } else if (value == 'toggle_status') {
+                                      _toggleUserStatus(user);
+                                    }
+                                  },
+                                  itemBuilder: (context) => [
+                                    const PopupMenuItem(
+                                      value: 'edit',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.edit_outlined, size: 18),
+                                          SizedBox(width: 12),
+                                          Text('EDITAR', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                        ],
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text('•', style: TextStyle(color: Colors.grey.withOpacity(0.5), fontSize: 10)),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    _toSentenceCase(role.toString()),
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: role == 'delegado' ? Colors.blueGrey[700] : Colors.grey[600],
-                                    ),
-                                  ),
-                                  if (!isActive) ...[
-                                    const SizedBox(width: 8),
-                                    Text('•', style: TextStyle(color: Colors.grey.withOpacity(0.5), fontSize: 10)),
-                                    const SizedBox(width: 8),
-                                    const Text(
-                                      'Inativo',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.red,
+                                    PopupMenuItem(
+                                      value: 'toggle_status',
+                                      child: Row(
+                                        children: [
+                                          Icon(isActive ? Icons.person_off_outlined : Icons.person_add_outlined, size: 18),
+                                          SizedBox(width: 12),
+                                          Text(isActive ? 'INATIVAR' : 'ATIVAR', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                        ],
                                       ),
                                     ),
                                   ],
-                                ],
-                              ),
-                            ),
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (context) => UserDetailsScreen(
-                                    user: user,
-                                    apiClient: widget.apiClient,
-                                  ),
-                                ),
-                              );
-                            },
-                            trailing: _isCurrentUserAdmin
-                                ? PopupMenuButton<String>(
-                                    icon: const Icon(Icons.more_vert_rounded, color: Colors.grey),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                                    onSelected: (value) async {
-                                      if (value == 'edit') {
-                                        final updated = await Navigator.of(context).push(
-                                          MaterialPageRoute(
-                                            builder: (context) => UserRegistrationScreen(
-                                              apiClient: widget.apiClient,
-                                              onLogout: widget.onLogout,
-                                              userToEdit: user,
-                                            ),
-                                          ),
-                                        );
-                                        if (updated == true) _fetchUsers();
-                                      } else if (value == 'toggle_status') {
-                                        _toggleUserStatus(user);
-                                      }
-                                    },
-                                    itemBuilder: (context) => [
-                                      const PopupMenuItem(
-                                        value: 'edit',
-                                        child: ListTile(
-                                          leading: Icon(Icons.edit_outlined),
-                                          title: Text('Editar'),
-                                          contentPadding: EdgeInsets.zero,
-                                        ),
-                                      ),
-                                      PopupMenuItem(
-                                        value: 'toggle_status',
-                                        child: ListTile(
-                                          leading: Icon(isActive ? Icons.person_off_outlined : Icons.person_add_outlined),
-                                          title: Text(isActive ? 'Inativar' : 'Ativar'),
-                                          contentPadding: EdgeInsets.zero,
-                                        ),
-                                      ),
-                                    ],
-                                  )
-                                : null,
+                                )
+                              else
+                                const Icon(Icons.chevron_right, color: Color(0xFFEEEEEE)),
+                            ],
                           ),
                         );
                       },
@@ -458,9 +451,10 @@ class _UserListScreenState extends State<UserListScreen> {
                   _fetchUsers();
                 }
               },
-              label: const Text('Novo usuário', style: TextStyle(fontWeight: FontWeight.bold)),
+              label: const Text('NOVO USUÁRIO', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
               icon: const Icon(Icons.person_add_rounded),
-              elevation: 4,
+              backgroundColor: pcdfGold,
+              elevation: 0,
             )
           : null,
     );

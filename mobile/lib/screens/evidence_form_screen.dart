@@ -74,12 +74,16 @@ class _EvidenceFormScreenState extends State<EvidenceFormScreen> {
       _narrativeController.text = narrative;
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Narrativa sugerida com sucesso.')),
+        const SnackBar(
+          content: Text('NARRATIVA SUGERIDA COM SUCESSO'),
+        ),
       );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Falha ao gerar narrativa: $error')),
+        SnackBar(
+          content: Text('FALHA AO GERAR NARRATIVA: $error'.toUpperCase()),
+        ),
       );
     } finally {
       if (mounted) {
@@ -101,12 +105,16 @@ class _EvidenceFormScreenState extends State<EvidenceFormScreen> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Analise concluida em ${result.latencyMs} ms.')),
+        SnackBar(
+          content: Text('ANÁLISE CONCLUÍDA EM ${result.latencyMs} MS'),
+        ),
       );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Falha na analise da imagem: $error')),
+        SnackBar(
+          content: Text('FALHA NA ANÁLISE DA IMAGEM: $error'.toUpperCase()),
+        ),
       );
     } finally {
       if (mounted) {
@@ -164,12 +172,16 @@ class _EvidenceFormScreenState extends State<EvidenceFormScreen> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Evidencia salva com sucesso.')),
+        const SnackBar(
+          content: Text('EVIDÊNCIA SALVA COM SUCESSO'),
+        ),
       );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Falha ao salvar evidencia: $error')),
+        SnackBar(
+          content: Text('FALHA AO SALVAR EVIDÊNCIA: $error'.toUpperCase()),
+        ),
       );
     } finally {
       if (mounted) {
@@ -180,9 +192,13 @@ class _EvidenceFormScreenState extends State<EvidenceFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    const pcdfGold = Color(0xFFBEA55A);
+    const bgGrey = Color(0xFFF5F5F7);
+
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('DIFRAUDES/CORF/PCDF'),
+        title: const Text('AUTO DE APREENSÃO'),
       ),
       drawer: AppDrawer(
         apiClient: widget.apiClient,
@@ -193,146 +209,221 @@ class _EvidenceFormScreenState extends State<EvidenceFormScreen> {
         child: Form(
           key: _formKey,
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(24),
             children: [
               const Text(
-                'Assistente de Apreensao Inteligente',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
-              ElevatedButton.icon(
-                onPressed: _analyzingImage ? null : _analyzeImageAndAutofill,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0D0D0D),
-                  foregroundColor: Colors.white,
+                'ASSISTENTE DE APREENSÃO',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey,
+                  letterSpacing: 1.2,
                 ),
-                icon: _analyzingImage
-                    ? const SizedBox(
-                        height: 18,
-                        width: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.camera_alt_outlined),
-                label: const Text('Capturar e analisar evidencia'),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
+              SizedBox(
+                height: 50,
+                child: ElevatedButton.icon(
+                  onPressed: _analyzingImage ? null : _analyzeImageAndAutofill,
+                  icon: _analyzingImage
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Icon(Icons.camera_alt_outlined),
+                  label: const Text('CAPTURAR E ANALISAR EVIDÊNCIA'),
+                ),
+              ),
+              const SizedBox(height: 32),
+              const Text(
+                'DADOS DO ITEM',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey,
+                  letterSpacing: 1.2,
+                ),
+              ),
+              const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 value: _category,
-                decoration: const InputDecoration(labelText: 'Categoria'),
+                decoration: const InputDecoration(
+                  labelText: 'CATEGORIA',
+                ),
                 items: const [
-                  DropdownMenuItem(value: 'FIREARM', child: Text('Arma de Fogo')),
-                  DropdownMenuItem(value: 'PHONE', child: Text('Celular')),
-                  DropdownMenuItem(value: 'NARCOTIC', child: Text('Entorpecente')),
-                  DropdownMenuItem(value: 'VEHICLE', child: Text('Veiculo')),
-                  DropdownMenuItem(value: 'DOCUMENT', child: Text('Documento')),
-                  DropdownMenuItem(value: 'OTHER', child: Text('Outro')),
+                  DropdownMenuItem(value: 'FIREARM', child: Text('ARMA DE FOGO')),
+                  DropdownMenuItem(value: 'PHONE', child: Text('CELULAR')),
+                  DropdownMenuItem(value: 'NARCOTIC', child: Text('ENTORPECENTE')),
+                  DropdownMenuItem(value: 'VEHICLE', child: Text('VEÍCULO')),
+                  DropdownMenuItem(value: 'DOCUMENT', child: Text('DOCUMENTO')),
+                  DropdownMenuItem(value: 'OTHER', child: Text('OUTRO')),
                 ],
                 onChanged: (value) => setState(() => _category = value ?? 'PHONE'),
               ),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _brandController,
-                decoration: const InputDecoration(labelText: 'Marca'),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _brandController,
+                      decoration: const InputDecoration(
+                        labelText: 'MARCA',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _modelController,
+                      decoration: const InputDecoration(
+                        labelText: 'MODELO',
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _modelController,
-                decoration: const InputDecoration(labelText: 'Modelo'),
-              ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 16),
               TextFormField(
                 controller: _serialController,
-                decoration: const InputDecoration(labelText: 'Numero de serie'),
+                decoration: const InputDecoration(
+                  labelText: 'NÚMERO DE SÉRIE',
+                ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 16),
               TextFormField(
                 controller: _imeiController,
-                decoration: const InputDecoration(labelText: 'IMEI'),
+                decoration: const InputDecoration(
+                  labelText: 'IMEI',
+                ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 16),
               TextFormField(
                 controller: _plateController,
-                decoration: const InputDecoration(labelText: 'Placa (veiculos)'),
+                decoration: const InputDecoration(
+                  labelText: 'PLACA (VEÍCULOS)',
+                ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 16),
               TextFormField(
                 controller: _teamController,
-                decoration: const InputDecoration(labelText: 'Equipe responsavel'),
-                validator: (value) => value == null || value.isEmpty ? 'Campo obrigatorio' : null,
+                decoration: const InputDecoration(
+                  labelText: 'EQUIPE RESPONSÁVEL *',
+                ),
+                validator: (value) => value == null || value.isEmpty ? 'CAMPO OBRIGATÓRIO' : null,
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 value: _condition,
-                decoration: const InputDecoration(labelText: 'Estado de conservacao'),
+                decoration: const InputDecoration(
+                  labelText: 'ESTADO DE CONSERVAÇÃO',
+                ),
                 items: const [
-                  DropdownMenuItem(value: 'NEW', child: Text('Novo')),
-                  DropdownMenuItem(value: 'USED', child: Text('Usado')),
-                  DropdownMenuItem(value: 'DAMAGED', child: Text('Danificado/Avariado')),
+                  DropdownMenuItem(value: 'NEW', child: Text('NOVO')),
+                  DropdownMenuItem(value: 'USED', child: Text('USADO')),
+                  DropdownMenuItem(value: 'DAMAGED', child: Text('DANIFICADO/AVARIADO')),
                 ],
                 onChanged: (value) => setState(() => _condition = value ?? 'USED'),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 16),
               TextFormField(
                 controller: _notesController,
                 minLines: 2,
                 maxLines: 4,
-                decoration: const InputDecoration(labelText: 'Observacoes adicionais (OCR/analista)'),
+                decoration: const InputDecoration(
+                  labelText: 'OBSERVAÇÕES ADICIONAIS',
+                ),
               ),
               if (_checklistItems.isNotEmpty) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 32),
                 const Text(
-                  'Checklist sugerido',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  'CHECKLIST SUGERIDO',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.grey,
+                    letterSpacing: 1.2,
+                  ),
                 ),
-                const SizedBox(height: 6),
-                ..._checklistItems.map(
-                  (item) => CheckboxListTile(
-                    value: _checklistState[item] ?? false,
-                    onChanged: (value) {
-                      setState(() {
-                        _checklistState[item] = value ?? false;
-                      });
-                    },
-                    title: Text(item),
-                    controlAffinity: ListTileControlAffinity.leading,
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
+                const SizedBox(height: 8),
+                Container(
+                  color: bgGrey,
+                  child: Column(
+                    children: _checklistItems.map(
+                      (item) => CheckboxListTile(
+                        activeColor: pcdfGold,
+                        value: _checklistState[item] ?? false,
+                        onChanged: (value) {
+                          setState(() {
+                            _checklistState[item] = value ?? false;
+                          });
+                        },
+                        title: Text(
+                          item.toUpperCase(),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                        ),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        dense: true,
+                      ),
+                    ).toList(),
                   ),
                 ),
               ],
-              const SizedBox(height: 8),
+              const SizedBox(height: 32),
+              const Text(
+                'NARRATIVA TÉCNICA',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey,
+                  letterSpacing: 1.2,
+                ),
+              ),
+              const SizedBox(height: 16),
               TextFormField(
                 controller: _narrativeController,
-                minLines: 3,
-                maxLines: 6,
-                decoration: const InputDecoration(labelText: 'Narrativa tecnica (editavel)'),
-              ),
-              const SizedBox(height: 12),
-              ElevatedButton(
-                onPressed: _loadingNarrative ? null : _generateNarrative,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFBEA55A),
-                  foregroundColor: const Color(0xFF0D0D0D),
+                minLines: 4,
+                maxLines: 8,
+                decoration: const InputDecoration(
+                  labelText: 'DESCRIÇÃO EDITÁVEL',
                 ),
-                child: _loadingNarrative
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Sugerir narrativa com IA local'),
               ),
-              const SizedBox(height: 8),
-              FilledButton(
-                onPressed: _saving ? null : _saveEvidence,
-                child: _saving
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Salvar item validado manualmente'),
+              const SizedBox(height: 16),
+              SizedBox(
+                height: 50,
+                child: OutlinedButton(
+                  onPressed: _loadingNarrative ? null : _generateNarrative,
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: pcdfGold),
+                    foregroundColor: pcdfGold,
+                  ),
+                  child: _loadingNarrative
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: pcdfGold),
+                        )
+                      : const Text('SUGERIR NARRATIVA COM IA LOCAL'),
+                ),
               ),
+              const SizedBox(height: 16),
+              SizedBox(
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: _saving ? null : _saveEvidence,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: pcdfGold,
+                  ),
+                  child: _saving
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Text('SALVAR ITEM VALIDADO'),
+                ),
+              ),
+              const SizedBox(height: 40),
             ],
           ),
         ),

@@ -42,18 +42,28 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
       setState(() => _loading = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao carregar detalhes: $e')),
-        );
+        SnackBar(
+          content: Text('ERRO AO CARREGAR DETALHES: $e'.toUpperCase()),
+        ),
+      );
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    if (_operation == null) return const Scaffold(body: Center(child: Text('Operação não encontrada')));
-
     const pcdfGold = Color(0xFFBEA55A);
+    if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator(color: pcdfGold)));
+    if (_operation == null)
+      return const Scaffold(
+        body: Center(
+          child: Text(
+            'OPERAÇÃO NÃO ENCONTRADA',
+            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.1),
+          ),
+        ),
+      );
+
     final lat = double.tryParse(_operation!['latitude']?.toString() ?? '');
     final lon = double.tryParse(_operation!['longitude']?.toString() ?? '');
     final operationPos = (lat != null && lon != null) ? LatLng(lat, lon) : null;
@@ -61,7 +71,9 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_operation!['name']),
+        title: Text(
+          _operation!['name'].toString().toUpperCase(),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -73,21 +85,33 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const Divider(height: 1),
             _buildMap(operationPos, suspects, pcdfGold),
+            const Divider(height: 1),
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Descrição', style: Theme.of(context).textTheme.titleLarge),
+                  const Text(
+                    'DESCRIÇÃO DA OPERAÇÃO',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.2),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    _operation!['description'] ?? 'SEM DESCRIÇÃO DETALHADA.',
+                    style: const TextStyle(fontSize: 14, color: Colors.black87, height: 1.6),
+                  ),
+                  const SizedBox(height: 40),
+                  const Text(
+                    'GERENCIAMENTO OPERACIONAL',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.2),
+                  ),
                   const SizedBox(height: 8),
-                  Text(_operation!['description'] ?? 'Sem descrição'),
-                  const Divider(height: 40),
-
-                  _buildMenuCard(
+                  _buildFlatMenuAction(
                     title: 'Gestão de Equipes',
-                    subtitle: '${(_operation!['teams'] as List? ?? []).length} equipes cadastradas',
-                    icon: Icons.groups,
+                    subtitle: '${(_operation!['teams'] as List? ?? []).length} EQUIPES OPERACIONAIS',
+                    icon: Icons.groups_outlined,
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -98,11 +122,11 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
                       ),
                     ).then((_) => _fetchDetails()),
                   ),
-                  const SizedBox(height: 12),
-                  _buildMenuCard(
+                  const Divider(height: 1, color: Color(0xFFEEEEEE)),
+                  _buildFlatMenuAction(
                     title: 'Gestão de Suspeitos',
-                    subtitle: '${suspects.length} suspeitos identificados',
-                    icon: Icons.person_search,
+                    subtitle: '${suspects.length} ALVOS IDENTIFICADOS',
+                    icon: Icons.person_search_outlined,
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -113,6 +137,7 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
                       ),
                     ).then((_) => _fetchDetails()),
                   ),
+                  const Divider(height: 1, color: Color(0xFFEEEEEE)),
                 ],
               ),
             ),
@@ -122,25 +147,40 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
     );
   }
 
-  Widget _buildMenuCard({
+  Widget _buildFlatMenuAction({
     required String title,
     required String subtitle,
     required IconData icon,
     required VoidCallback onTap,
   }) {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: ListTile(
-        onTap: onTap,
-        leading: CircleAvatar(
-          backgroundColor: const Color(0xFFBEA55A).withOpacity(0.1),
-          child: Icon(icon, color: const Color(0xFFBEA55A)),
+    return ListTile(
+      onTap: onTap,
+      contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 0),
+      leading: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF5F5F7),
+          borderRadius: BorderRadius.circular(12),
         ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text(subtitle),
-        trailing: const Icon(Icons.chevron_right),
+        child: Icon(icon, color: const Color(0xFFBEA55A), size: 24),
       ),
+      title: Text(
+        title.toUpperCase(),
+        style: const TextStyle(
+          fontWeight: FontWeight.bold,
+          fontSize: 13,
+          color: Colors.black,
+          letterSpacing: 1.1,
+        ),
+      ),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(
+          subtitle.toUpperCase(),
+          style: const TextStyle(color: Colors.grey, fontSize: 10, letterSpacing: 1.0),
+        ),
+      ),
+      trailing: const Icon(Icons.chevron_right, color: Color(0xFFEEEEEE)),
     );
   }
 
@@ -196,9 +236,8 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
     ScaffoldMessenger.of(context).removeCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(info),
+        content: Text(info.toUpperCase()),
         duration: const Duration(seconds: 3),
-        behavior: SnackBarBehavior.floating,
       ),
     );
   }

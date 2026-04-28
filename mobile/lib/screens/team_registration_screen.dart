@@ -7,11 +7,13 @@ class TeamRegistrationScreen extends StatefulWidget {
     required this.operationId,
     required this.apiClient,
     this.onLogout,
+    this.teamToEdit,
   });
 
   final int operationId;
   final ApiClient apiClient;
   final VoidCallback? onLogout;
+  final Map<String, dynamic>? teamToEdit;
 
   @override
   State<TeamRegistrationScreen> createState() => _TeamRegistrationScreenState();
@@ -19,6 +21,7 @@ class TeamRegistrationScreen extends StatefulWidget {
 
 class _TeamRegistrationScreenState extends State<TeamRegistrationScreen> {
   final _nameController = TextEditingController();
+  final _descriptionController = TextEditingController();
   final _searchController = TextEditingController();
 
   List<Map<String, dynamic>> _allUsers = [];
@@ -26,12 +29,25 @@ class _TeamRegistrationScreenState extends State<TeamRegistrationScreen> {
   final Set<int> _selectedUserIds = {};
   bool _loading = true;
   bool _saving = false;
+  bool get _isEditing => widget.teamToEdit != null;
 
   @override
   void initState() {
     super.initState();
+    if (_isEditing) {
+      _nameController.text = widget.teamToEdit!['name'] ?? '';
+      _descriptionController.text = widget.teamToEdit!['description'] ?? '';
+    }
     _fetchUsers();
     _searchController.addListener(_applyFilter);
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _descriptionController.dispose();
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _fetchUsers() async {
@@ -51,54 +67,52 @@ class _TeamRegistrationScreenState extends State<TeamRegistrationScreen> {
     final query = _searchController.text.toLowerCase();
     setState(() {
       _filteredUsers = _allUsers.where((u) {
-        final name = (u['first_name'] ?? '').toString().toLowerCase();
+        final firstName = (u['first_name'] ?? '').toString().toLowerCase();
         final lastName = (u['last_name'] ?? '').toString().toLowerCase();
+        final fullName = '$firstName $lastName'.trim();
         final username = (u['username'] ?? '').toString().toLowerCase();
-        return name.contains(query) || lastName.contains(query) || username.contains(query);
+        return firstName.contains(query) ||
+               lastName.contains(query) ||
+               fullName.contains(query) ||
+               username.contains(query);
       }).toList();
     });
   }
 
   Future<void> _save() async {
     if (_nameController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Informe o nome da equipe')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('INFORME O NOME DA EQUIPE'),
+      ));
       return;
     }
 
     setState(() => _saving = true);
     try {
-      // 1. Create the team
-      // Note: We need the team ID to associate members.
-      // The current createTeam doesn't return the object. Let's adjust or assume we can list teams after.
-      // Better: Adjust backend or use a specific flow.
-      // For this task, I'll assume createTeam works and then we associate members to the operation with that team.
-
-      // Since we don't have the team ID yet (async), we'll need to fetch it or the API should return it.
-      // Re-reading the requirements, I'll just proceed with creating the team first.
-
-      // Actually, I'll use a hack if I can't get the ID: list teams, find the newest one.
-      // But let's assume the user wants me to fix the API Client too if needed.
-
-      // Let's check if createTeam returns anything. In api_client.dart it currently doesn't.
-      // I'll update createTeam to return the team map.
-
-      final team = await widget.apiClient.createTeamWithResult(
-        operationId: widget.operationId,
-        name: _nameController.text,
-        description: '',
-      );
-
-      final teamId = team['id'] as int;
-
-      // 2. Add selected users as members of the operation with this team
-      for (final userId in _selectedUserIds) {
-        await widget.apiClient.createTeamMember(
-          operationId: widget.operationId,
-          userId: userId,
-          role: 'AGENT',
-          isPrimary: false,
-          teamId: teamId,
+      if (_isEditing) {
+        await widget.apiClient.updateTeam(
+          id: widget.teamToEdit!['id'],
+          name: _nameController.text,
+          description: _descriptionController.text,
         );
+      } else {
+        final team = await widget.apiClient.createTeamWithResult(
+          operationId: widget.operationId,
+          name: _nameController.text,
+          description: _descriptionController.text,
+        );
+
+        final teamId = team['id'] as int;
+
+        for (final userId in _selectedUserIds) {
+          await widget.apiClient.createTeamMember(
+            operationId: widget.operationId,
+            userId: userId,
+            role: 'AGENT',
+            isPrimary: false,
+            teamId: teamId,
+          );
+        }
       }
 
       if (mounted) {
@@ -107,7 +121,9 @@ class _TeamRegistrationScreenState extends State<TeamRegistrationScreen> {
     } catch (e) {
       setState(() => _saving = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro ao salvar: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('ERRO AO SALVAR: $e'.toUpperCase()),
+        ));
       }
     }
   }
@@ -117,82 +133,128 @@ class _TeamRegistrationScreenState extends State<TeamRegistrationScreen> {
     const pcdfGold = Color(0xFFBEA55A);
 
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Nova Equipe'),
+        title: Text(
+          (_isEditing ? 'Editar Equipe' : 'Nova Equipe').toUpperCase(),
+        ),
         actions: [
           if (_saving)
-            const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator(color: Colors.white)))
+            const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator(strokeWidth: 2, color: pcdfGold)))
           else
-            IconButton(onPressed: _save, icon: const Icon(Icons.check)),
+            TextButton(
+              onPressed: _save,
+              child: const Text('SALVAR', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 1.1)),
+            ),
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CircularProgressIndicator(color: pcdfGold))
           : Column(
               children: [
+                const Divider(height: 1),
                 Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: TextField(
-                    controller: _nameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Nome da Equipe',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.group_add),
-                    ),
-                  ),
-                ),
-                const Divider(),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: Row(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.person_search, color: pcdfGold),
-                      const SizedBox(width: 8),
-                      Text('Vincular Policiais (${_selectedUserIds.length} selecionados)',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                      const Text('DADOS DA EQUIPE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.2)),
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: _nameController,
+                        decoration: const InputDecoration(
+                          labelText: 'NOME DA EQUIPE',
+                          labelStyle: TextStyle(fontSize: 12, letterSpacing: 1.1),
+                          floatingLabelStyle: TextStyle(color: pcdfGold),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      TextField(
+                        controller: _descriptionController,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          labelText: 'DESCRIÇÃO (OPCIONAL)',
+                          labelStyle: TextStyle(fontSize: 12, letterSpacing: 1.1),
+                          floatingLabelStyle: TextStyle(color: pcdfGold),
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: TextField(
-                    controller: _searchController,
-                    decoration: InputDecoration(
-                      hintText: 'Filtrar por nome ou usuário...',
-                      prefixIcon: const Icon(Icons.filter_list),
-                      filled: true,
-                      fillColor: Colors.grey[100],
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+                if (!_isEditing) ...[
+                  const Divider(height: 1),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Text('VINCULAR POLICIAIS', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Colors.grey, letterSpacing: 1.2)),
+                            const Spacer(),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              color: pcdfGold.withOpacity(0.1),
+                              child: Text('${_selectedUserIds.length} SELECIONADOS', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: pcdfGold)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        TextField(
+                          controller: _searchController,
+                          decoration: InputDecoration(
+                            hintText: 'FILTRAR POR NOME...',
+                            hintStyle: const TextStyle(fontSize: 12, letterSpacing: 1.1),
+                            prefixIcon: const Icon(Icons.search, size: 20),
+                            filled: true,
+                            fillColor: const Color(0xFFF5F5F7),
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-                Expanded(
-                  child: ListView.builder(
-                    itemCount: _filteredUsers.length,
-                    itemBuilder: (context, index) {
-                      final user = _filteredUsers[index];
-                      final userId = user['id'] as int;
-                      final isSelected = _selectedUserIds.contains(userId);
+                  Expanded(
+                    child: ListView.separated(
+                      padding: EdgeInsets.zero,
+                      itemCount: _filteredUsers.length,
+                      separatorBuilder: (ctx, i) => const Divider(height: 1, indent: 24),
+                      itemBuilder: (context, index) {
+                        final user = _filteredUsers[index];
+                        final userId = user['id'] as int;
+                        final isSelected = _selectedUserIds.contains(userId);
 
-                      return CheckboxListTile(
-                        value: isSelected,
-                        title: Text('${user['first_name']} ${user['last_name']}'),
-                        subtitle: Text('@${user['username']}'),
-                        activeColor: pcdfGold,
-                        onChanged: (val) {
-                          setState(() {
-                            if (val == true) {
-                              _selectedUserIds.add(userId);
-                            } else {
-                              _selectedUserIds.remove(userId);
-                            }
-                          });
-                        },
-                      );
-                    },
+                        return CheckboxListTile(
+                          value: isSelected,
+                          title: Text(
+                            '${user['first_name'] ?? ''} ${user['last_name'] ?? ''}'.toUpperCase(),
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.0),
+                          ),
+                          subtitle: Text('@${user['username']}'.toUpperCase(), style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                          activeColor: pcdfGold,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          onChanged: (val) {
+                            setState(() {
+                              if (val == true) {
+                                _selectedUserIds.add(userId);
+                              } else {
+                                _selectedUserIds.remove(userId);
+                              }
+                            });
+                          },
+                        );
+                      },
+                    ),
                   ),
-                ),
+                ] else
+                  const Expanded(
+                    child: Center(
+                      child: Text(
+                        'PARA GERENCIAR MEMBROS,\nUSE A TELA DE LISTAGEM DE EQUIPES.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.grey, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.2, height: 1.5),
+                      ),
+                    ),
+                  ),
               ],
             ),
     );

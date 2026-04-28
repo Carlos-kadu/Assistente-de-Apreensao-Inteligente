@@ -200,6 +200,7 @@ class ApiClient {
     required String lastName,
     required String email,
     required String role,
+    String? registrationNumber,
     bool? isAdmin,
     bool? isActive,
     String? password,
@@ -211,6 +212,9 @@ class ApiClient {
       'email': email,
       'role': role,
     };
+    if (registrationNumber != null) {
+      body['registration_number'] = registrationNumber;
+    }
     if (isAdmin != null) {
       body['is_admin'] = isAdmin;
     }
@@ -252,6 +256,7 @@ class ApiClient {
     required String email,
     required String password,
     required String role,
+    String? registrationNumber,
     bool isAdmin = false,
   }) async {
     final response = await _sendWithAuth(() => http.post(
@@ -264,11 +269,86 @@ class ApiClient {
             'email': email,
             'password': password,
             'role': role,
+            'registration_number': registrationNumber,
             'is_admin': isAdmin,
           }),
         ));
     if (response.statusCode >= 400) {
       throw Exception('Erro ao cadastrar usuario: ${response.body}');
+    }
+  }
+
+  Future<void> deleteTeam(int id) async {
+    final response = await _sendWithAuth(() => http.delete(
+          Uri.parse('$baseUrl/api/operations/teams/$id/'),
+          headers: _authHeadersOnly(),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao remover equipe: ${response.body}');
+    }
+  }
+
+  Future<void> updateTeam({
+    required int id,
+    required String name,
+    required String description,
+  }) async {
+    final response = await _sendWithAuth(() => http.patch(
+          Uri.parse('$baseUrl/api/operations/teams/$id/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({
+            'name': name,
+            'description': description,
+          }),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao atualizar equipe: ${response.body}');
+    }
+  }
+
+  Future<void> deleteSuspect(int id) async {
+    final response = await _sendWithAuth(() => http.delete(
+          Uri.parse('$baseUrl/api/operations/suspects/$id/'),
+          headers: _authHeadersOnly(),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao remover suspeito: ${response.body}');
+    }
+  }
+
+  Future<void> updateSuspect({
+    required int id,
+    required String name,
+    String? nickname,
+    String? cpf,
+    double? latitude,
+    double? longitude,
+    String? type,
+  }) async {
+    final response = await _sendWithAuth(() => http.patch(
+          Uri.parse('$baseUrl/api/operations/suspects/$id/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({
+            'name': name,
+            'nickname': nickname,
+            'cpf': cpf,
+            'latitude': latitude,
+            'longitude': longitude,
+            'type': type,
+          }),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao atualizar suspeito: ${response.body}');
+    }
+  }
+
+  Future<void> deleteTeamMember(int id) async {
+    final response = await _sendWithAuth(() => http.delete(
+          Uri.parse('$baseUrl/api/operations/members/$id/'),
+          headers: _authHeadersOnly(),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao remover integrante: ${response.body}');
     }
   }
 
@@ -316,6 +396,7 @@ class ApiClient {
     double? latitude,
     double? longitude,
     String? notes,
+    String? type,
   }) async {
     final response = await _sendWithAuth(() => http.post(
           Uri.parse('$baseUrl/api/operations/suspects/'),
@@ -329,6 +410,7 @@ class ApiClient {
             'latitude': latitude,
             'longitude': longitude,
             'notes': notes,
+            'type': type,
           }),
         ));
     if (response.statusCode >= 400) {
@@ -463,6 +545,27 @@ class ApiClient {
     }
   }
 
+  Future<void> updateTeamMember({
+    required int id,
+    int? teamId,
+    String? role,
+    bool? isPrimary,
+  }) async {
+    final body = <String, dynamic>{};
+    if (teamId != null) body['team'] = teamId;
+    if (role != null) body['role'] = role;
+    if (isPrimary != null) body['is_primary'] = isPrimary;
+
+    final response = await _sendWithAuth(() => http.patch(
+          Uri.parse('$baseUrl/api/operations/members/$id/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode(body),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao atualizar integrante: ${response.body}');
+    }
+  }
+
   Future<List<Map<String, dynamic>>> listCategories() => _getList('/api/catalog/categories/');
 
   Future<void> createCategory({
@@ -510,6 +613,53 @@ class ApiClient {
         ));
     if (response.statusCode >= 400) {
       throw Exception('Erro ao cadastrar checklist: ${response.body}');
+    }
+  }
+
+  Future<void> updateCategory({
+    required int id,
+    required String code,
+    required String name,
+    required String description,
+    required bool isDefault,
+  }) async {
+    final response = await _sendWithAuth(() => http.patch(
+          Uri.parse('$baseUrl/api/catalog/categories/$id/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({
+            'code': code,
+            'name': name,
+            'description': description,
+            'is_default': isDefault,
+          }),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao atualizar categoria: ${response.body}');
+    }
+  }
+
+  Future<void> updateChecklist({
+    required int id,
+    required int? categoryId,
+    required String name,
+    required String description,
+    required List<String> checklistItems,
+    required bool isDefault,
+  }) async {
+    final schema = checklistItems.map((item) => {'type': 'checkbox', 'label': item, 'required': false}).toList();
+    final response = await _sendWithAuth(() => http.patch(
+          Uri.parse('$baseUrl/api/catalog/forms/$id/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({
+            'category': categoryId,
+            'name': name,
+            'description': description,
+            'schema': schema,
+            'is_default': isDefault,
+          }),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao atualizar checklist: ${response.body}');
     }
   }
 

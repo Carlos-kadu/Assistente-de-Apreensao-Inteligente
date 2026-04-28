@@ -1,35 +1,60 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import '../services/api_client.dart';
+import 'location_picker_screen.dart';
 
 class SuspectRegistrationScreen extends StatefulWidget {
   const SuspectRegistrationScreen({
     super.key,
     required this.operationId,
     required this.apiClient,
+    this.suspectToEdit,
   });
 
   final int operationId;
   final ApiClient apiClient;
+  final Map<String, dynamic>? suspectToEdit;
 
   @override
   State<SuspectRegistrationScreen> createState() => _SuspectRegistrationScreenState();
 }
 
 class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
-  final _nameController = TextEditingController();
-  final _nickController = TextEditingController();
-  final _cpfController = TextEditingController();
-  final _latController = TextEditingController();
-  final _lonController = TextEditingController();
+  late final TextEditingController _nameController;
+  late final TextEditingController _nickController;
+  late final TextEditingController _cpfController;
+  late final TextEditingController _latController;
+  late final TextEditingController _lonController;
+  String _suspectType = 'PERSON'; // PERSON or COMPANY
   int? _selectedTeamId;
   List<dynamic> _teams = [];
   bool _loading = true;
   bool _saving = false;
 
+  bool get _isEditing => widget.suspectToEdit != null;
+
   @override
   void initState() {
     super.initState();
+    final s = widget.suspectToEdit;
+    _nameController = TextEditingController(text: s?['name']?.toString());
+    _nickController = TextEditingController(text: s?['nickname']?.toString());
+    _cpfController = TextEditingController(text: s?['cpf']?.toString());
+    _latController = TextEditingController(text: s?['latitude']?.toString());
+    _lonController = TextEditingController(text: s?['longitude']?.toString());
+    _suspectType = s?['type'] ?? 'PERSON';
+    _selectedTeamId = s?['team'];
     _fetchTeams();
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _nickController.dispose();
+    _cpfController.dispose();
+    _latController.dispose();
+    _lonController.dispose();
+    super.dispose();
   }
 
   Future<void> _fetchTeams() async {
@@ -45,97 +70,260 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
   }
 
   Future<void> _save() async {
-    if (_nameController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Informe o nome do suspeito')));
+    final name = _nameController.text.trim();
+    final identifier = _cpfController.text.trim().replaceAll(RegExp(r'[^0-9]'), '');
+
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('INFORME O NOME/RAZÃO SOCIAL'),
+      ));
       return;
+    }
+
+    if (identifier.isNotEmpty) {
+      if (_suspectType == 'PERSON' && identifier.length != 11) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('CPF INVÁLIDO (DEVE TER 11 DÍGITOS)'),
+      ));
+        return;
+      } else if (_suspectType == 'COMPANY' && identifier.length != 14) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('CNPJ INVÁLIDO (DEVE TER 14 DÍGITOS)'),
+      ));
+        return;
+      }
     }
 
     setState(() => _saving = true);
     try {
-      await widget.apiClient.createSuspectWithResult(
-        operationId: widget.operationId,
-        teamId: _selectedTeamId,
-        name: _nameController.text,
-        nickname: _nickController.text,
-        cpf: _cpfController.text,
-        latitude: double.tryParse(_latController.text),
-        longitude: double.tryParse(_lonController.text),
-      );
+      if (_isEditing) {
+        await widget.apiClient.updateSuspect(
+          id: widget.suspectToEdit!['id'],
+          name: _nameController.text,
+          nickname: _nickController.text,
+          cpf: _cpfController.text,
+          latitude: double.tryParse(_latController.text),
+          longitude: double.tryParse(_lonController.text),
+          type: _suspectType,
+        );
+      } else {
+        await widget.apiClient.createSuspectWithResult(
+          operationId: widget.operationId,
+          teamId: _selectedTeamId,
+          name: _nameController.text,
+          nickname: _nickController.text,
+          cpf: _cpfController.text,
+          latitude: double.tryParse(_latController.text),
+          longitude: double.tryParse(_lonController.text),
+          type: _suspectType,
+        );
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       setState(() => _saving = false);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro ao salvar: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('ERRO AO SALVAR: $e'.toUpperCase()),
+        ));
+      }
+    }
+  }
+
+  Future<void> _pickLocation() async {
+    final lat = double.tryParse(_latController.text);
+    final lon = double.tryParse(_lonController.text);
+    LatLng? initial;
+    if (lat != null && lon != null) {
+      initial = LatLng(lat, lon);
+    }
+
+    final LatLng? picked = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => LocationPickerScreen(initialLocation: initial),
+      ),
+    );
+
+    if (picked != null) {
+      setState(() {
+        _latController.text = picked.latitude.toStringAsFixed(6);
+        _lonController.text = picked.longitude.toStringAsFixed(6);
+      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
     const pcdfGold = Color(0xFFBEA55A);
+    const darkBlue = Color(0xFF2D3142);
 
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Cadastrar Suspeito'),
+        title: Text(
+          (_isEditing ? 'Editar Suspeito' : 'Novo Suspeito').toUpperCase(),
+        ),
         actions: [
           if (_saving)
-            const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator(color: Colors.white)))
+            const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator(strokeWidth: 2, color: pcdfGold)))
           else
-            IconButton(onPressed: _save, icon: const Icon(Icons.check)),
+            TextButton(
+              onPressed: _save,
+              child: const Text('SALVAR', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 1.1)),
+            ),
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CircularProgressIndicator(color: pcdfGold))
           : SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildSectionTitle('Dados Identificatórios', Icons.person),
-                  const SizedBox(height: 16),
-                  TextField(controller: _nameController, decoration: const InputDecoration(labelText: 'Nome Completo', border: OutlineInputBorder())),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(child: TextField(controller: _nickController, decoration: const InputDecoration(labelText: 'Apelido', border: OutlineInputBorder()))),
-                      const SizedBox(width: 12),
-                      Expanded(child: TextField(controller: _cpfController, decoration: const InputDecoration(labelText: 'CPF', border: OutlineInputBorder()))),
-                    ],
-                  ),
-                  const SizedBox(height: 32),
-                  _buildSectionTitle('Localização (Mapa)', Icons.map_outlined),
+                  const Divider(height: 1),
+                  const SizedBox(height: 24),
+                  const Text('TIPO DE SUSPEITO', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.1)),
                   const SizedBox(height: 16),
                   Row(
                     children: [
-                      Expanded(child: TextField(controller: _latController, decoration: const InputDecoration(labelText: 'Latitude', border: OutlineInputBorder()), keyboardType: TextInputType.number)),
+                      _buildTypeOption('PERSON', 'PESSOA FÍSICA', Icons.person_outline),
                       const SizedBox(width: 12),
-                      Expanded(child: TextField(controller: _lonController, decoration: const InputDecoration(labelText: 'Longitude', border: OutlineInputBorder()), keyboardType: TextInputType.number)),
+                      _buildTypeOption('COMPANY', 'EMPRESA / PJ', Icons.business_outlined),
                     ],
                   ),
                   const SizedBox(height: 32),
-                  _buildSectionTitle('Alocação de Equipe', Icons.groups_outlined),
+                  const Text('DADOS IDENTIFICATÓRIOS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.1)),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _nameController,
+                    decoration: InputDecoration(
+                      labelText: (_suspectType == 'PERSON' ? 'NOME COMPLETO' : 'RAZÃO SOCIAL').toUpperCase(),
+                      labelStyle: const TextStyle(fontSize: 12, letterSpacing: 1.1),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _nickController,
+                          decoration: InputDecoration(
+                            labelText: (_suspectType == 'PERSON' ? 'APELIDO' : 'NOME FANTASIA').toUpperCase(),
+                            labelStyle: const TextStyle(fontSize: 12, letterSpacing: 1.1),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: TextField(
+                          controller: _cpfController,
+                          decoration: InputDecoration(
+                            labelText: (_suspectType == 'PERSON' ? 'CPF' : 'CNPJ').toUpperCase(),
+                            labelStyle: const TextStyle(fontSize: 12, letterSpacing: 1.1),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 32),
+                  const Text('LOCALIZAÇÃO OPERACIONAL', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.1)),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _latController,
+                          decoration: const InputDecoration(
+                            labelText: 'LATITUDE',
+                            labelStyle: TextStyle(fontSize: 12, letterSpacing: 1.1),
+                          ),
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: TextField(
+                          controller: _lonController,
+                          decoration: const InputDecoration(
+                            labelText: 'LONGITUDE',
+                            labelStyle: TextStyle(fontSize: 12, letterSpacing: 1.1),
+                          ),
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Container(
+                        height: 56,
+                        width: 56,
+                        decoration: BoxDecoration(
+                          color: pcdfGold.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: IconButton(
+                          onPressed: _pickLocation,
+                          icon: const Icon(Icons.map_outlined, color: pcdfGold),
+                          tooltip: 'SELECIONAR NO MAPA',
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 32),
+                  const Text('ALOCAÇÃO DE EQUIPE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.1)),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<int?>(
                     value: _selectedTeamId,
-                    decoration: const InputDecoration(border: OutlineInputBorder(), labelText: 'Selecione uma equipe (Opcional)'),
+                    style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.bold),
+                    decoration: const InputDecoration(
+                      labelText: 'EQUIPE RESPONSÁVEL',
+                      labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
+                    ),
                     items: [
-                      const DropdownMenuItem(value: null, child: Text('Permanecer sem equipe')),
-                      ..._teams.map((t) => DropdownMenuItem<int>(value: t['id'], child: Text(t['name']))),
+                      const DropdownMenuItem(value: null, child: Text('PERMANECER SEM EQUIPE', style: TextStyle(fontSize: 11))),
+                      ..._teams.map((t) => DropdownMenuItem<int>(
+                            value: t['id'],
+                            child: Text(t['name'].toString().toUpperCase(), style: const TextStyle(fontSize: 11)),
+                          )),
                     ],
                     onChanged: (val) => setState(() => _selectedTeamId = val),
                   ),
+                  const SizedBox(height: 40),
                 ],
               ),
             ),
     );
   }
 
-  Widget _buildSectionTitle(String title, IconData icon) {
-    return Row(
-      children: [
-        Icon(icon, color: const Color(0xFFBEA55A), size: 20),
-        const SizedBox(width: 8),
-        Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2D3142))),
-      ],
+  Widget _buildTypeOption(String type, String label, IconData icon) {
+    final isSelected = _suspectType == type;
+    const pcdfGold = Color(0xFFBEA55A);
+
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => _suspectType = type),
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 20),
+          decoration: BoxDecoration(
+            color: isSelected ? pcdfGold.withOpacity(0.05) : Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: isSelected ? pcdfGold : const Color(0xFFEEEEEE), width: 1.5),
+          ),
+          child: Column(
+            children: [
+              Icon(icon, color: isSelected ? pcdfGold : Colors.grey, size: 28),
+              const SizedBox(height: 12),
+              Text(
+                label.toUpperCase(),
+                style: TextStyle(
+                  color: isSelected ? pcdfGold : Colors.grey,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 10,
+                  letterSpacing: 1.2,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

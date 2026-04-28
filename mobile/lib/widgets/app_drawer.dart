@@ -33,29 +33,30 @@ class AppDrawer extends StatelessWidget {
           children: [
             DrawerHeader(
               margin: EdgeInsets.zero,
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(24),
               decoration: const BoxDecoration(
                 color: Colors.white,
-                border: Border(),
+                border: Border(
+                  bottom: BorderSide(color: Color(0xFFEEEEEE), width: 1),
+                ),
               ),
-              child: Row(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Image.asset(
                     'assets/images/brasao-pcdf.png',
-                    height: 56,
-                    width: 56,
+                    height: 60,
                     fit: BoxFit.contain,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'PCDF\nCORF\nDIFRAUDES',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: pcdfBlack,
-                            fontWeight: FontWeight.bold,
-                            height: 1.3,
-                          ),
-                    ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'PCDF - CORF - DIFRAUDES',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: pcdfBlack,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1.2,
+                        ),
+                    textAlign: TextAlign.center,
                   ),
                 ],
               ),
@@ -103,14 +104,24 @@ class AppDrawer extends StatelessWidget {
               iconColor: pcdfGold,
             ),
             const Spacer(),
+            const Divider(height: 1, color: Color(0xFFEEEEEE)),
             ListTile(
-              leading: const Icon(Icons.logout, color: Color(0xFFBEA55A)),
-              title: const Text('Sair', style: TextStyle(color: Colors.black87)),
+              leading: const Icon(Icons.logout, color: Colors.grey, size: 22),
+              title: const Text(
+                'SAIR',
+                style: TextStyle(
+                  color: Colors.grey,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  letterSpacing: 1.1,
+                ),
+              ),
               onTap: () {
                 Navigator.of(context).pop();
                 onLogout();
               },
             ),
+            const SizedBox(height: 16),
           ],
         ),
       ),
@@ -127,20 +138,27 @@ class AppDrawer extends StatelessWidget {
     final bool selected = selectedLabel == label;
     return Container(
       decoration: selected
-          ? BoxDecoration(
-              color: const Color(0xFFFBF3D6),
-              border: Border.all(color: const Color(0xFFD4B85A), width: 2),
-              borderRadius: BorderRadius.circular(15),
+          ? const BoxDecoration(
+              color: Color(0xFFF5F5F7),
+              border: Border(
+                left: BorderSide(color: Color(0xFFBEA55A), width: 4),
+              ),
             )
           : null,
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      margin: const EdgeInsets.symmetric(vertical: 2),
       child: ListTile(
-        leading: Icon(icon, color: selected ? const Color(0xFFD4B85A) : iconColor),
+        leading: Icon(
+          icon,
+          color: selected ? const Color(0xFFBEA55A) : Colors.grey[600],
+          size: 22,
+        ),
         title: Text(
-          label,
+          label.toUpperCase(),
           style: TextStyle(
-            color: selected ? const Color(0xFF0D0D0D) : Colors.black87,
-            fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+            color: selected ? const Color(0xFF0D0D0D) : Colors.grey[800],
+            fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+            fontSize: 12,
+            letterSpacing: 1.1,
           ),
         ),
         onTap: () {

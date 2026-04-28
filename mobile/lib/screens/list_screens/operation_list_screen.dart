@@ -25,6 +25,8 @@ class _OperationListScreenState extends State<OperationListScreen> {
   // Filtros
   bool? _isClosedFilter; // null = Todas, true = Encerradas, false = Ativas
 
+  static const pcdfGold = Color(0xFFBEA55A);
+
   @override
   void initState() {
     super.initState();
@@ -67,7 +69,9 @@ class _OperationListScreenState extends State<OperationListScreen> {
       setState(() => _loading = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao carregar operações: $e')),
+          SnackBar(
+            content: Text('ERRO AO CARREGAR OPERAÇÕES: $e'.toUpperCase()),
+          ),
         );
       }
     }
@@ -97,13 +101,16 @@ class _OperationListScreenState extends State<OperationListScreen> {
     final bool? confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('${action[0].toUpperCase()}${action.substring(1)} operação'),
+        title: Text('${action.toUpperCase()} OPERAÇÃO', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
         content: Text('Deseja realmente $action a operação "${op['name']}"?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('CANCELAR', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(action[0].toUpperCase() + action.substring(1)),
+            child: Text(action.toUpperCase(), style: TextStyle(color: isClosed ? pcdfGold : Colors.red, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -120,14 +127,18 @@ class _OperationListScreenState extends State<OperationListScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Operação ${isClosed ? 'reaberta' : 'encerrada'} com sucesso.')),
+          SnackBar(
+            content: Text('OPERAÇÃO ${isClosed ? 'REABERTA' : 'ENCERRADA'} COM SUCESSO'),
+          ),
         );
         _fetchOperations();
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao alterar status: $e')),
+          SnackBar(
+            content: Text('ERRO AO ALTERAR STATUS: $e'.toUpperCase()),
+          ),
         );
       }
     }
@@ -138,10 +149,8 @@ class _OperationListScreenState extends State<OperationListScreen> {
     const pcdfGold = Color(0xFFBEA55A);
 
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Operações'),
-        elevation: 0,
+        title: const Text('OPERAÇÕES POLICIAIS'),
       ),
       drawer: AppDrawer(
         apiClient: widget.apiClient,
@@ -150,64 +159,65 @@ class _OperationListScreenState extends State<OperationListScreen> {
       ),
       body: Column(
         children: [
-          Container(
-            color: Theme.of(context).appBarTheme.backgroundColor,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: TextField(
               controller: _searchController,
-              style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
-                hintText: 'Buscar por nome ou cidade',
-                hintStyle: const TextStyle(color: Colors.white70),
-                prefixIcon: const Icon(Icons.search, color: Colors.white70),
+                hintText: 'BUSCAR POR NOME OU CIDADE...',
+                hintStyle: const TextStyle(fontSize: 12, letterSpacing: 1.1),
+                prefixIcon: const Icon(Icons.search, size: 20),
                 filled: true,
-                fillColor: Colors.white.withOpacity(0.15),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(15),
-                  borderSide: BorderSide.none,
-                ),
+                fillColor: const Color(0xFFF5F5F7),
                 contentPadding: const EdgeInsets.symmetric(vertical: 0),
               ),
             ),
           ),
-          ExpansionTile(
-            leading: const Icon(Icons.filter_list_rounded),
-            title: const Text('Filtros', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            shape: const Border(),
-            collapsedShape: const Border(),
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: DropdownButtonFormField<bool?>(
-                  value: _isClosedFilter,
-                  decoration: const InputDecoration(
-                    labelText: 'Status da Operação',
-                    contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              leading: const Icon(Icons.filter_list_rounded, size: 20, color: Colors.grey),
+              title: const Text('FILTROS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.1)),
+              shape: const Border(),
+              collapsedShape: const Border(),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: DropdownButtonFormField<bool?>(
+                    value: _isClosedFilter,
+                    style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.bold),
+                    decoration: const InputDecoration(
+                      labelText: 'STATUS DA OPERAÇÃO',
+                      labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
+                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: null, child: Text('TODAS', style: TextStyle(fontSize: 11))),
+                      DropdownMenuItem(value: false, child: Text('EM ANDAMENTO', style: TextStyle(fontSize: 11))),
+                      DropdownMenuItem(value: true, child: Text('ENCERRADAS', style: TextStyle(fontSize: 11))),
+                    ],
+                    onChanged: (value) {
+                      setState(() {
+                        _isClosedFilter = value;
+                        _filterOperations();
+                      });
+                    },
                   ),
-                  items: const [
-                    DropdownMenuItem(value: null, child: Text('Todas')),
-                    DropdownMenuItem(value: false, child: Text('Em andamento')),
-                    DropdownMenuItem(value: true, child: Text('Encerradas')),
-                  ],
-                  onChanged: (value) {
-                    setState(() {
-                      _isClosedFilter = value;
-                      _filterOperations();
-                    });
-                  },
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
+          const Divider(height: 1, color: Color(0xFFEEEEEE)),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const Center(child: CircularProgressIndicator(color: pcdfGold))
                 : RefreshIndicator(
                     onRefresh: _fetchOperations,
                     child: ListView.separated(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: EdgeInsets.zero,
                       itemCount: _filteredOperations.length,
-                      separatorBuilder: (context, index) => const SizedBox(height: 8),
+                      separatorBuilder: (context, index) => const Divider(height: 1, color: Color(0xFFEEEEEE)),
                       itemBuilder: (context, index) {
                         final op = _filteredOperations[index];
                         final name = op['name'] ?? 'Operação';
@@ -226,99 +236,103 @@ class _OperationListScreenState extends State<OperationListScreen> {
 
                         final isClosed = op['is_closed'] ?? false;
 
-                        return Container(
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF5F5F7),
-                            borderRadius: BorderRadius.circular(15),
-                            border: Border.all(color: pcdfGold.withOpacity(0.12), width: 1),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.03),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
+                        return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          leading: Container(
+                            width: 48,
+                            height: 48,
+                            color: pcdfGold.withOpacity(0.05),
+                            child: Icon(
+                              isClosed ? Icons.lock_outline_rounded : Icons.shield_outlined,
+                              color: pcdfGold,
+                              size: 24,
+                            ),
                           ),
-                          child: ListTile(
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-                            leading: CircleAvatar(
-                              radius: 24,
-                              backgroundColor: pcdfGold.withOpacity(0.12),
-                              child: Icon(
-                                isClosed ? Icons.lock_rounded : Icons.assignment_rounded,
-                                color: pcdfGold,
-                              ),
+                          title: Text(
+                            name.toString().toUpperCase(),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                              letterSpacing: 1.1,
                             ),
-                            title: Text(
-                              name,
+                          ),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              '$displayDate • $city-$state'.toUpperCase(),
                               style: const TextStyle(
+                                fontSize: 10,
                                 fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                                color: Color(0xFF2D3142),
+                                color: Colors.grey,
+                                letterSpacing: 1.0,
                               ),
                             ),
-                            subtitle: Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text(
-                                '$displayDate • $city-$state',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: Colors.grey[600],
+                          ),
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) => OperationDetailsScreen(
+                                  operationId: op['id'] as int,
+                                  apiClient: widget.apiClient,
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
                               ),
-                            ),
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (context) => OperationDetailsScreen(
-                                    operationId: op['id'] as int,
-                                    apiClient: widget.apiClient,
-                                  ),
+                            );
+                          },
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (isClosed)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  margin: const EdgeInsets.only(right: 8),
+                                  color: const Color(0xFFF5F5F7),
+                                  child: const Text('ENCERRADA', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.0)),
                                 ),
-                              );
-                            },
-                            trailing: _canManageOperations
-                                ? PopupMenuButton<String>(
-                                    icon: const Icon(Icons.more_vert_rounded, color: Colors.grey),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                                    onSelected: (value) async {
-                                      if (value == 'edit') {
-                                        final updated = await Navigator.of(context).push(
-                                          MaterialPageRoute(
-                                            builder: (context) => OperationRegistrationScreen(
-                                              apiClient: widget.apiClient,
-                                              onLogout: widget.onLogout,
-                                              operationToEdit: op,
-                                            ),
+                              if (_canManageOperations)
+                                PopupMenuButton<String>(
+                                  icon: const Icon(Icons.more_vert_rounded, color: Colors.grey),
+                                  onSelected: (value) async {
+                                    if (value == 'edit') {
+                                      final updated = await Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (context) => OperationRegistrationScreen(
+                                            apiClient: widget.apiClient,
+                                            onLogout: widget.onLogout,
+                                            operationToEdit: op,
                                           ),
-                                        );
-                                        if (updated == true) _fetchOperations();
-                                      } else if (value == 'toggle_status') {
-                                        _toggleOperationStatus(op);
-                                      }
-                                    },
-                                    itemBuilder: (context) => [
-                                      const PopupMenuItem(
-                                        value: 'edit',
-                                        child: ListTile(
-                                          leading: Icon(Icons.edit_outlined),
-                                          title: Text('Editar'),
-                                          contentPadding: EdgeInsets.zero,
                                         ),
+                                      );
+                                      if (updated == true) _fetchOperations();
+                                    } else if (value == 'toggle_status') {
+                                      _toggleOperationStatus(op);
+                                    }
+                                  },
+                                  itemBuilder: (context) => [
+                                    const PopupMenuItem(
+                                      value: 'edit',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.edit_outlined, size: 18),
+                                          SizedBox(width: 12),
+                                          Text('EDITAR', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                        ],
                                       ),
-                                      PopupMenuItem(
-                                        value: 'toggle_status',
-                                        child: ListTile(
-                                          leading: Icon(isClosed ? Icons.lock_open_rounded : Icons.lock_outline_rounded),
-                                          title: Text(isClosed ? 'Reabrir' : 'Encerrar'),
-                                          contentPadding: EdgeInsets.zero,
-                                        ),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'toggle_status',
+                                      child: Row(
+                                        children: [
+                                          Icon(isClosed ? Icons.lock_open_rounded : Icons.lock_outline_rounded, size: 18),
+                                          SizedBox(width: 12),
+                                          Text(isClosed ? 'REABRIR' : 'ENCERRAR', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                        ],
                                       ),
-                                    ],
-                                  )
-                                : null,
+                                    ),
+                                  ],
+                                )
+                              else
+                                const Icon(Icons.chevron_right, color: Color(0xFFEEEEEE)),
+                            ],
                           ),
                         );
                       },
@@ -340,9 +354,10 @@ class _OperationListScreenState extends State<OperationListScreen> {
                 );
                 if (created == true) _fetchOperations();
               },
-              label: const Text('Nova operação', style: TextStyle(fontWeight: FontWeight.bold)),
-              icon: const Icon(Icons.add_rounded),
-              elevation: 4,
+              label: const Text('NOVA OPERAÇÃO', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+              icon: const Icon(Icons.add),
+              backgroundColor: pcdfGold,
+              elevation: 0,
             )
           : null,
     );

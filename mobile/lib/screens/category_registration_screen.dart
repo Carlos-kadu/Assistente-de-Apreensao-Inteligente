@@ -8,10 +8,12 @@ class CategoryRegistrationScreen extends StatefulWidget {
     super.key,
     required this.apiClient,
     required this.onLogout,
+    this.categoryToEdit,
   });
 
   final ApiClient apiClient;
   final VoidCallback onLogout;
+  final Map<String, dynamic>? categoryToEdit;
 
   @override
   State<CategoryRegistrationScreen> createState() => _CategoryRegistrationScreenState();
@@ -24,6 +26,17 @@ class _CategoryRegistrationScreenState extends State<CategoryRegistrationScreen>
   final _descriptionController = TextEditingController();
   bool _isDefault = false;
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.categoryToEdit != null) {
+      _codeController.text = widget.categoryToEdit!['code']?.toString() ?? '';
+      _nameController.text = widget.categoryToEdit!['name']?.toString() ?? '';
+      _descriptionController.text = widget.categoryToEdit!['description']?.toString() ?? '';
+      _isDefault = widget.categoryToEdit!['is_default'] == true;
+    }
+  }
 
   @override
   void dispose() {
@@ -40,25 +53,35 @@ class _CategoryRegistrationScreenState extends State<CategoryRegistrationScreen>
 
     setState(() => _saving = true);
     try {
-      await widget.apiClient.createCategory(
-        code: _codeController.text.trim(),
-        name: _nameController.text.trim(),
-        description: _descriptionController.text.trim(),
-        isDefault: _isDefault,
-      );
+      if (widget.categoryToEdit != null) {
+        await widget.apiClient.updateCategory(
+          id: widget.categoryToEdit!['id'] as int,
+          code: _codeController.text.trim(),
+          name: _nameController.text.trim(),
+          description: _descriptionController.text.trim(),
+          isDefault: _isDefault,
+        );
+      } else {
+        await widget.apiClient.createCategory(
+          code: _codeController.text.trim(),
+          name: _nameController.text.trim(),
+          description: _descriptionController.text.trim(),
+          isDefault: _isDefault,
+        );
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Categoria cadastrada com sucesso.')),
+        SnackBar(
+          content: Text('CATEGORIA ${widget.categoryToEdit != null ? 'ATUALIZADA' : 'CADASTRADA'} COM SUCESSO'),
+        ),
       );
-      _formKey.currentState!.reset();
-      _codeController.clear();
-      _nameController.clear();
-      _descriptionController.clear();
-      setState(() => _isDefault = false);
+      Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Falha ao cadastrar categoria: $error')),
+        SnackBar(
+          content: Text('FALHA AO SALVAR CATEGORIA: $error'.toUpperCase()),
+        ),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -67,42 +90,80 @@ class _CategoryRegistrationScreenState extends State<CategoryRegistrationScreen>
 
   @override
   Widget build(BuildContext context) {
+    const pcdfGold = Color(0xFFBEA55A);
+    const bgGrey = Color(0xFFF5F5F7);
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Cadastro de Categorias')),
+      appBar: AppBar(
+        title: Text(
+          (widget.categoryToEdit != null ? 'Editar Categoria' : 'Cadastro de Categorias').toUpperCase(),
+        ),
+      ),
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(24),
           children: [
-            TextFormField(
-              controller: _codeController,
-              decoration: const InputDecoration(labelText: 'Codigo (slug) *'),
-              validator: (value) => value == null || value.isEmpty ? 'Campo obrigatorio' : null,
-            ),
-            const SizedBox(height: 8),
-            TextFormField(
-              controller: _nameController,
-              decoration: const InputDecoration(labelText: 'Nome da categoria *'),
-              validator: (value) => value == null || value.isEmpty ? 'Campo obrigatorio' : null,
-            ),
-            const SizedBox(height: 8),
-            TextFormField(
-              controller: _descriptionController,
-              minLines: 2,
-              maxLines: 4,
-              decoration: const InputDecoration(labelText: 'Descricao'),
-            ),
-            SwitchListTile(
-              value: _isDefault,
-              title: const Text('Categoria padrao'),
-              onChanged: (value) => setState(() => _isDefault = value),
+            const Text(
+              'INFORMAÇÕES DA CATEGORIA',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: Colors.grey,
+                letterSpacing: 1.2,
+              ),
             ),
             const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _saving ? null : _save,
-              child: _saving
-                  ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Text('Cadastrar categoria'),
+            TextFormField(
+              controller: _codeController,
+              decoration: const InputDecoration(
+                labelText: 'CÓDIGO (SLUG) *',
+                labelStyle: TextStyle(fontSize: 12, letterSpacing: 1.1),
+              ),
+              validator: (value) => value == null || value.isEmpty ? 'CAMPO OBRIGATÓRIO' : null,
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _nameController,
+              decoration: const InputDecoration(
+                labelText: 'NOME DA CATEGORIA *',
+                labelStyle: TextStyle(fontSize: 12, letterSpacing: 1.1),
+              ),
+              validator: (value) => value == null || value.isEmpty ? 'CAMPO OBRIGATÓRIO' : null,
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _descriptionController,
+              minLines: 3,
+              maxLines: 5,
+              decoration: const InputDecoration(
+                labelText: 'DESCRIÇÃO',
+                labelStyle: TextStyle(fontSize: 12, letterSpacing: 1.1),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              activeColor: pcdfGold,
+              value: _isDefault,
+              title: const Text(
+                'CATEGORIA PADRÃO',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.black87),
+              ),
+              onChanged: (value) => setState(() => _isDefault = value),
+            ),
+            const SizedBox(height: 32),
+            SizedBox(
+              height: 50,
+              child: ElevatedButton(
+                onPressed: _saving ? null : _save,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: pcdfGold,
+                ),
+                child: _saving
+                    ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : Text(widget.categoryToEdit != null ? 'ATUALIZAR CATEGORIA' : 'CADASTRAR CATEGORIA', style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+              ),
             ),
           ],
         ),

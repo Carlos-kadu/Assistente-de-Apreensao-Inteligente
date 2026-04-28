@@ -34,65 +34,163 @@ class _OperationSuspectsScreenState extends State<OperationSuspectsScreen> {
     }
   }
 
+  Future<void> _deleteSuspect(int id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('REMOVER SUSPEITO', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+        content: const Text('Tem certeza que deseja remover este suspeito?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('CANCELAR', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('REMOVER', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      try {
+        await widget.apiClient.deleteSuspect(id);
+        _fetchSuspects();
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro ao remover: $e'.toUpperCase())));
+      }
+    }
+  }
+
+  Future<void> _editSuspect(Map<String, dynamic> suspect) async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => SuspectRegistrationScreen(
+          operationId: widget.operationId,
+          apiClient: widget.apiClient,
+          suspectToEdit: suspect,
+        ),
+      ),
+    );
+    if (result == true) _fetchSuspects();
+  }
+
   @override
   Widget build(BuildContext context) {
     const pcdfGold = Color(0xFFBEA55A);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F7),
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Suspeitos da Operação'),
+        title: const Text(
+          'SUSPEITOS DA OPERAÇÃO',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: 1.2),
+        ),
         elevation: 0,
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CircularProgressIndicator(color: pcdfGold))
           : _suspects.isEmpty
               ? _buildEmptyState()
               : ListView.separated(
-                  padding: const EdgeInsets.all(16),
+                  padding: EdgeInsets.zero,
                   itemCount: _suspects.length,
-                  separatorBuilder: (context, index) => const SizedBox(height: 12),
+                  separatorBuilder: (context, index) => const Divider(height: 1, color: Color(0xFFEEEEEE)),
                   itemBuilder: (context, index) {
                     final s = _suspects[index];
                     return Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(15),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.05),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
+                      color: Colors.white,
                       child: ListTile(
-                        leading: const CircleAvatar(
-                          backgroundColor: Color(0xFFFFEBEE),
-                          child: Icon(Icons.person, color: Colors.red),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        leading: Container(
+                          width: 48,
+                          height: 48,
+                          color: (s['type'] == 'COMPANY' ? Colors.blue : Colors.red).withOpacity(0.05),
+                          child: Icon(
+                            s['type'] == 'COMPANY' ? Icons.business_outlined : Icons.person_outline,
+                            color: s['type'] == 'COMPANY' ? Colors.blue[700] : Colors.red[700],
+                          ),
                         ),
-                        title: Text(s['name'], style: const TextStyle(fontWeight: FontWeight.bold)),
-                        subtitle: Text('Apelido: ${s['nickname'] ?? 'N/A'} • CPF: ${s['cpf'] ?? 'N/A'}'),
-                        trailing: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: s['team'] != null ? Colors.green[50] : Colors.orange[50],
-                            borderRadius: BorderRadius.circular(20),
-                          ),
+                        title: Text(
+                          s['name'].toString().toUpperCase(),
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, letterSpacing: 1.1),
+                        ),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 4),
                           child: Text(
-                            s['team_name'] ?? 'Sem equipe',
-                            style: TextStyle(
-                              color: s['team'] != null ? Colors.green[700] : Colors.orange[700],
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                            ),
+                            '${s['type'] == 'COMPANY' ? 'FANTASIA' : 'APELIDO'}: ${s['nickname'] ?? 'N/A'}\n${s['type'] == 'COMPANY' ? 'CNPJ' : 'CPF'}: ${s['cpf'] ?? 'N/A'}'
+                                .toUpperCase(),
+                            style: const TextStyle(fontSize: 10, color: Colors.grey, height: 1.4),
                           ),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (s['team_name'] != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                color: const Color(0xFFF5F5F7),
+                                child: Text(
+                                  s['team_name'].toString().toUpperCase(),
+                                  style: const TextStyle(
+                                    color: Colors.black54,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 1.0,
+                                  ),
+                                ),
+                              ),
+                            const SizedBox(width: 4),
+                            PopupMenuButton<String>(
+                              elevation: 2,
+                              onSelected: (val) {
+                                if (val == 'edit') {
+                                  _editSuspect(s);
+                                } else if (val == 'delete') {
+                                  _deleteSuspect(s['id']);
+                                }
+                              },
+                              itemBuilder: (ctx) => [
+                                const PopupMenuItem(
+                                  value: 'edit',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.edit_outlined, size: 18),
+                                      SizedBox(width: 12),
+                                      Text('EDITAR', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                    ],
+                                  ),
+                                ),
+                                const PopupMenuItem(
+                                  value: 'delete',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.delete_outline, color: Colors.red, size: 18),
+                                      SizedBox(width: 12),
+                                      Text('EXCLUIR', style: TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.bold)),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                              icon: const Icon(Icons.more_vert, color: Colors.grey),
+                            ),
+                          ],
                         ),
                       ),
                     );
                   },
                 ),
       floatingActionButton: FloatingActionButton.extended(
+        elevation: 0,
+        highlightElevation: 0,
         onPressed: () async {
           final result = await Navigator.push(
             context,
@@ -105,8 +203,8 @@ class _OperationSuspectsScreenState extends State<OperationSuspectsScreen> {
           );
           if (result == true) _fetchSuspects();
         },
-        label: const Text('Novo Suspeito'),
-        icon: const Icon(Icons.person_add),
+        label: const Text('NOVO SUSPEITO', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+        icon: const Icon(Icons.person_add_outlined),
         backgroundColor: pcdfGold,
       ),
     );
@@ -117,10 +215,18 @@ class _OperationSuspectsScreenState extends State<OperationSuspectsScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.person_off_outlined, size: 80, color: Colors.grey[300]),
-          const SizedBox(height: 16),
-          const Text('Nenhum suspeito cadastrado', style: TextStyle(fontSize: 18, color: Colors.grey, fontWeight: FontWeight.w500)),
+          Container(
+            width: 80,
+            height: 80,
+            color: Colors.grey[100],
+            child: Icon(Icons.person_off_outlined, size: 40, color: Colors.grey[400]),
+          ),
           const SizedBox(height: 24),
+          const Text(
+            'NENHUM SUSPEITO CADASTRADO',
+            style: TextStyle(fontSize: 14, color: Colors.grey, fontWeight: FontWeight.bold, letterSpacing: 1.1),
+          ),
+          const SizedBox(height: 32),
           ElevatedButton.icon(
             onPressed: () async {
               final result = await Navigator.push(
@@ -135,12 +241,12 @@ class _OperationSuspectsScreenState extends State<OperationSuspectsScreen> {
               if (result == true) _fetchSuspects();
             },
             icon: const Icon(Icons.add),
-            label: const Text('Cadastrar Primeiro Suspeito'),
+            label: const Text('CADASTRAR PRIMEIRO SUSPEITO', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFBEA55A),
               foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
             ),
           ),
         ],

@@ -1,0 +1,83 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+
+class LocationPickerScreen extends StatefulWidget {
+  const LocationPickerScreen({
+    super.key,
+    this.initialLocation,
+  });
+
+  final LatLng? initialLocation;
+
+  @override
+  State<LocationPickerScreen> createState() => _LocationPickerScreenState();
+}
+
+class _LocationPickerScreenState extends State<LocationPickerScreen> {
+  LatLng? _selectedLocation;
+  final MapController _mapController = MapController();
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedLocation = widget.initialLocation;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const pcdfGold = Color(0xFFBEA55A);
+    final defaultLocation = const LatLng(-15.7938, -47.8827); // Brasília
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Selecionar Localização', style: TextStyle(fontWeight: FontWeight.bold)),
+        elevation: 0,
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, _selectedLocation),
+            child: const Text('CONFIRMAR', style: TextStyle(fontWeight: FontWeight.bold, color: pcdfGold)),
+          ),
+        ],
+      ),
+      body: FlutterMap(
+        mapController: _mapController,
+        options: MapOptions(
+          initialCenter: _selectedLocation ?? defaultLocation,
+          initialZoom: 13,
+          onTap: (tapPosition, point) {
+            setState(() => _selectedLocation = point);
+          },
+        ),
+        children: [
+          TileLayer(
+            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            userAgentPackageName: 'com.example.apreensao_inteligente_mobile',
+          ),
+          if (_selectedLocation != null)
+            MarkerLayer(
+              markers: [
+                Marker(
+                  point: _selectedLocation!,
+                  width: 80,
+                  height: 80,
+                  child: const Icon(Icons.location_on, color: Colors.red, size: 40),
+                ),
+              ],
+            ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: Colors.white,
+        onPressed: () {
+          if (_selectedLocation != null) {
+            _mapController.move(_selectedLocation!, 15);
+          }
+        },
+        child: const Icon(Icons.my_location, color: pcdfGold),
+      ),
+    );
+  }
+}

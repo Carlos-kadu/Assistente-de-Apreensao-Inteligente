@@ -35,7 +35,9 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
       setState(() => _loading = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao carregar checklists: $e')),
+          SnackBar(
+            content: Text('ERRO AO CARREGAR CHECKLISTS: $e'.toUpperCase()),
+          ),
         );
       }
     }
@@ -46,10 +48,10 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
     const pcdfGold = Color(0xFFBEA55A);
 
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Checklists'),
-        elevation: 0,
+        title: const Text(
+          'CHECKLISTS',
+        ),
       ),
       drawer: AppDrawer(
         apiClient: widget.apiClient,
@@ -57,67 +59,69 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
         selectedLabel: 'Checklists',
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CircularProgressIndicator(color: pcdfGold))
           : RefreshIndicator(
               onRefresh: _fetchChecklists,
               child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: EdgeInsets.zero,
                 itemCount: _checklists.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 8),
+                separatorBuilder: (context, index) => const Divider(height: 1, color: Color(0xFFEEEEEE)),
                 itemBuilder: (context, index) {
                   final checklist = _checklists[index];
                   final name = checklist['name'] ?? 'Checklist';
                   final description = checklist['description'] ?? '';
                   final isDefault = checklist['is_default'] == true;
 
-                  return Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF5F5F7),
-                      borderRadius: BorderRadius.circular(15),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.03),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
+                  return ListTile(
+                    onTap: () async {
+                      final updated = await Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (context) => ChecklistRegistrationScreen(
+                            apiClient: widget.apiClient,
+                            onLogout: widget.onLogout,
+                            checklistToEdit: checklist,
+                          ),
                         ),
-                      ],
+                      );
+                      if (updated == true) _fetchChecklists();
+                    },
+                    leading: Container(
+                      width: 48,
+                      height: 48,
+                      color: pcdfGold.withOpacity(0.05),
+                      child: Icon(
+                        isDefault ? Icons.star_rounded : Icons.checklist_rounded,
+                        color: pcdfGold,
+                        size: 24,
+                      ),
                     ),
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-                      leading: CircleAvatar(
-                        radius: 24,
-                        backgroundColor: pcdfGold.withOpacity(0.12),
-                        child: Icon(
-                          isDefault ? Icons.star_rounded : Icons.checklist_rounded,
-                          color: pcdfGold,
-                        ),
+                    title: Text(
+                      name.toUpperCase(),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        letterSpacing: 1.1,
                       ),
-                      title: Text(
-                        name,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          color: Color(0xFF2D3142),
-                        ),
-                      ),
-                      subtitle: description.isNotEmpty
-                          ? Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text(
-                                description,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: Colors.grey[600],
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: description.isNotEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              description.toUpperCase(),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.grey,
+                                letterSpacing: 1.1,
                               ),
-                            )
-                          : null,
-                      trailing: isDefault
-                          ? const Icon(Icons.check_circle, color: Colors.green, size: 20)
-                          : null,
-                    ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          )
+                        : null,
+                    trailing: isDefault
+                        ? const Icon(Icons.check_circle, color: Colors.green, size: 20)
+                        : const Icon(Icons.chevron_right, color: Color(0xFFEEEEEE)),
                   );
                 },
               ),
@@ -134,9 +138,10 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
           );
           _fetchChecklists();
         },
-        label: const Text('Novo Checklist', style: TextStyle(fontWeight: FontWeight.bold)),
-        icon: const Icon(Icons.add_rounded),
-        elevation: 4,
+        label: const Text('NOVO CHECKLIST', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+        icon: const Icon(Icons.add),
+        backgroundColor: pcdfGold,
+        elevation: 0,
       ),
     );
   }

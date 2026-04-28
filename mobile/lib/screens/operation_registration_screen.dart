@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:latlong2/latlong.dart';
 import '../services/api_client.dart';
+import 'location_picker_screen.dart';
 
 class OperationRegistrationScreen extends StatefulWidget {
   const OperationRegistrationScreen({
@@ -171,62 +173,117 @@ class _OperationRegistrationScreenState extends State<OperationRegistrationScree
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_isEditing ? 'Operação atualizada com sucesso.' : 'Operação cadastrada com sucesso.')),
+        SnackBar(
+          content: Text((_isEditing ? 'Operação atualizada com sucesso' : 'Operação cadastrada com sucesso').toUpperCase()),
+        ),
       );
       Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Falha ao salvar operação: $error')),
+        SnackBar(
+          content: Text('FALHA AO SALVAR OPERAÇÃO: $error'.toUpperCase()),
+        ),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
+  Future<void> _pickLocation() async {
+    final lat = double.tryParse(_latitudeController.text.replaceAll(',', '.'));
+    final lon = double.tryParse(_longitudeController.text.replaceAll(',', '.'));
+    LatLng? initial;
+    if (lat != null && lon != null) {
+      initial = LatLng(lat, lon);
+    }
+
+    final LatLng? picked = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => LocationPickerScreen(initialLocation: initial),
+      ),
+    );
+
+    if (picked != null) {
+      setState(() {
+        _latitudeController.text = picked.latitude.toStringAsFixed(6);
+        _longitudeController.text = picked.longitude.toStringAsFixed(6);
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    const pcdfGold = Color(0xFFBEA55A);
+
     return Scaffold(
-      appBar: AppBar(title: Text(_isEditing ? 'Editar operação' : 'Nova operação')),
+      appBar: AppBar(
+        title: Text(
+          (_isEditing ? 'Editar Operação' : 'Nova Operação').toUpperCase(),
+        ),
+      ),
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(24),
           children: [
+            _buildSectionTitle('INFORMAÇÕES BÁSICAS'),
+            const SizedBox(height: 16),
             TextFormField(
               controller: _nameController,
-              decoration: const InputDecoration(labelText: 'Nome da Operação *', hintText: 'Ex: Operação Shark'),
-              validator: (value) => value == null || value.isEmpty ? 'Campo obrigatório' : null,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+              decoration: const InputDecoration(
+                labelText: 'NOME DA OPERAÇÃO',
+                labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
+                hintText: 'EX: OPERAÇÃO SHARK',
+                floatingLabelStyle: TextStyle(color: pcdfGold),
+              ),
+              validator: (value) => value == null || value.isEmpty ? 'CAMPO OBRIGATÓRIO' : null,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             TextFormField(
               controller: _dateController,
               readOnly: true,
               onTap: _selectDate,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
               decoration: const InputDecoration(
-                labelText: 'Data *',
-                prefixIcon: Icon(Icons.calendar_today_rounded),
+                labelText: 'DATA',
+                labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
+                prefixIcon: Icon(Icons.calendar_today_rounded, size: 20),
                 hintText: 'DD/MM/AAAA',
+                floatingLabelStyle: TextStyle(color: pcdfGold),
               ),
-              validator: (value) => value == null || value.isEmpty ? 'Campo obrigatório' : null,
+              validator: (value) => value == null || value.isEmpty ? 'CAMPO OBRIGATÓRIO' : null,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             TextFormField(
               controller: _descriptionController,
               maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Descrição / Objetivo', alignLabelWithHint: true),
+              style: const TextStyle(fontSize: 14),
+              decoration: const InputDecoration(
+                labelText: 'DESCRIÇÃO / OBJETIVO',
+                labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
+                alignLabelWithHint: true,
+                floatingLabelStyle: TextStyle(color: pcdfGold),
+              ),
             ),
-            const SizedBox(height: 24),
-            const Text('Localização', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            const Divider(),
-            const SizedBox(height: 8),
+            const SizedBox(height: 32),
+            _buildSectionTitle('LOCALIZAÇÃO'),
+            const SizedBox(height: 16),
             Row(
               children: [
                 Expanded(
                   flex: 2,
                   child: TextFormField(
                     controller: _cepController,
-                    decoration: const InputDecoration(labelText: 'CEP', hintText: '00000-000'),
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                    decoration: const InputDecoration(
+                      labelText: 'CEP',
+                      labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
+                      hintText: '00000-000',
+                      floatingLabelStyle: TextStyle(color: pcdfGold),
+                    ),
                     keyboardType: TextInputType.number,
                   ),
                 ),
@@ -234,35 +291,61 @@ class _OperationRegistrationScreenState extends State<OperationRegistrationScree
                 Expanded(
                   child: TextFormField(
                     controller: _stateController,
-                    decoration: const InputDecoration(labelText: 'UF', hintText: 'Ex: DF'),
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                    decoration: const InputDecoration(
+                      labelText: 'UF',
+                      labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
+                      hintText: 'EX: DF',
+                      floatingLabelStyle: TextStyle(color: pcdfGold),
+                    ),
                     maxLength: 2,
                     buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             TextFormField(
               controller: _cityController,
-              decoration: const InputDecoration(labelText: 'Cidade'),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+              decoration: const InputDecoration(
+                labelText: 'CIDADE',
+                labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
+                floatingLabelStyle: TextStyle(color: pcdfGold),
+              ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             TextFormField(
               controller: _neighborhoodController,
-              decoration: const InputDecoration(labelText: 'Bairro'),
+              style: const TextStyle(fontSize: 14),
+              decoration: const InputDecoration(
+                labelText: 'BAIRRO',
+                labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
+                floatingLabelStyle: TextStyle(color: pcdfGold),
+              ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             TextFormField(
               controller: _streetController,
-              decoration: const InputDecoration(labelText: 'Logradouro (Rua/Avenida)'),
+              style: const TextStyle(fontSize: 14),
+              decoration: const InputDecoration(
+                labelText: 'LOGRADOURO (RUA/AVENIDA)',
+                labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
+                floatingLabelStyle: TextStyle(color: pcdfGold),
+              ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             Row(
               children: [
                 Expanded(
                   child: TextFormField(
                     controller: _numberController,
-                    decoration: const InputDecoration(labelText: 'Número'),
+                    style: const TextStyle(fontSize: 14),
+                    decoration: const InputDecoration(
+                      labelText: 'NÚMERO',
+                      labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
+                      floatingLabelStyle: TextStyle(color: pcdfGold),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -270,21 +353,28 @@ class _OperationRegistrationScreenState extends State<OperationRegistrationScree
                   flex: 2,
                   child: TextFormField(
                     controller: _complementController,
-                    decoration: const InputDecoration(labelText: 'Complemento'),
+                    style: const TextStyle(fontSize: 14),
+                    decoration: const InputDecoration(
+                      labelText: 'COMPLEMENTO',
+                      labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
+                      floatingLabelStyle: TextStyle(color: pcdfGold),
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             Row(
               children: [
                 Expanded(
                   child: TextFormField(
                     controller: _latitudeController,
+                    style: const TextStyle(fontSize: 14),
                     decoration: const InputDecoration(
-                      labelText: 'Latitude',
-                      hintText: 'Ex: -15.7938',
-                      helperText: 'Ex: -15.7938',
+                      labelText: 'LATITUDE',
+                      labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
+                      hintText: 'EX: -15.7938',
+                      floatingLabelStyle: TextStyle(color: pcdfGold),
                     ),
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   ),
@@ -293,31 +383,66 @@ class _OperationRegistrationScreenState extends State<OperationRegistrationScree
                 Expanded(
                   child: TextFormField(
                     controller: _longitudeController,
+                    style: const TextStyle(fontSize: 14),
                     decoration: const InputDecoration(
-                      labelText: 'Longitude',
-                      hintText: 'Ex: -47.8827',
-                      helperText: 'Ex: -47.8827',
+                      labelText: 'LONGITUDE',
+                      labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
+                      hintText: 'EX: -47.8827',
+                      floatingLabelStyle: TextStyle(color: pcdfGold),
                     ),
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   ),
                 ),
+                const SizedBox(width: 8),
+                Container(
+                  height: 56,
+                  width: 56,
+                  decoration: BoxDecoration(
+                    color: pcdfGold.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: IconButton(
+                    onPressed: _pickLocation,
+                    icon: const Icon(Icons.map_rounded),
+                    color: pcdfGold,
+                    tooltip: 'Selecionar no mapa',
+                  ),
+                ),
               ],
             ),
-            const SizedBox(height: 32),
-            FilledButton.icon(
-              onPressed: _saving ? null : _save,
-              icon: _saving
-                  ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : Icon(_isEditing ? Icons.save_rounded : Icons.check_circle_rounded),
-              label: Text(_isEditing ? 'Salvar alterações' : 'Cadastrar operação'),
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+            const SizedBox(height: 40),
+            SizedBox(
+              width: double.infinity,
+              height: 54,
+              child: ElevatedButton(
+                onPressed: _saving ? null : _save,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: pcdfGold,
+                  foregroundColor: Colors.white,
+                ),
+                child: _saving
+                    ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : Text(
+                        (_isEditing ? 'SALVAR ALTERAÇÕES' : 'CADASTRAR OPERAÇÃO').toUpperCase(),
+                        style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2),
+                      ),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 32),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildSectionTitle(String title) {
+    return Text(
+      title,
+      style: const TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.bold,
+        color: Colors.grey,
+        letterSpacing: 1.2,
       ),
     );
   }
