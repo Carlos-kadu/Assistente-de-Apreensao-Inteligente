@@ -15,7 +15,7 @@ from apps.users.permissions import IsDelegateOrAdmin
 
 
 class OperationViewSet(viewsets.ModelViewSet):
-    queryset = Operation.objects.prefetch_related("members__user", "teams", "suspects").all()
+    queryset = Operation.objects.prefetch_related("members__user", "teams", "operation_suspects").all()
     serializer_class = OperationSerializer
     permission_classes = [IsDelegateOrAdmin]
 

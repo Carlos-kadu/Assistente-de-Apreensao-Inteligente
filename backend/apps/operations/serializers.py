@@ -32,8 +32,7 @@ class TeamSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "created_at", "members_count"]
 
 class OperationMemberSerializer(serializers.ModelSerializer):
-    role_display = serializers.CharField(source="get_role_display", read_only=True)
-    user_display = serializers.CharField(source="user.get_username", read_only=True)
+    user_display = serializers.SerializerMethodField()
     operation_name = serializers.CharField(source="operation.name", read_only=True)
     team_name = serializers.CharField(source="team.name", read_only=True, default="Sem equipe")
 
@@ -47,12 +46,13 @@ class OperationMemberSerializer(serializers.ModelSerializer):
             "team_name",
             "user",
             "user_display",
-            "role",
-            "role_display",
-            "is_primary",
             "created_at",
         ]
-        read_only_fields = ["id", "created_at", "user_display", "role_display", "operation_name", "team_name"]
+        read_only_fields = ["id", "created_at", "user_display", "operation_name", "team_name"]
+
+    def get_user_display(self, obj):
+        user = obj.user
+        return user.get_full_name() or user.username
 
 class OperationSerializer(serializers.ModelSerializer):
     members = OperationMemberSerializer(many=True, read_only=True)

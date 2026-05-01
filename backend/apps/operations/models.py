@@ -1,38 +1,35 @@
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
-
-
-class OperationRole(models.TextChoices):
-    DELEGATE = "DELEGATE", "Delegado"
-    AGENT = "AGENT", "Agente"
+from django.utils.translation import gettext_lazy as _
 
 
 class Operation(models.Model):
-    name = models.CharField(max_length=180)
-    date = models.DateField()
-    description = models.TextField(blank=True, null=True)
+    name = models.CharField(max_length=180, verbose_name=_("Nome"))
+    date = models.DateField(verbose_name=_("Data"))
+    description = models.TextField(blank=True, null=True, verbose_name=_("Descrição"))
 
-    # Detailed Address
-    cep = models.CharField(max_length=9, blank=True, null=True)
-    state = models.CharField(max_length=2, blank=True, null=True)  # UF
-    city = models.CharField(max_length=100, blank=True, null=True)
-    neighborhood = models.CharField(max_length=100, blank=True, null=True)
-    street = models.CharField(max_length=200, blank=True, null=True)
-    number = models.CharField(max_length=20, blank=True, null=True)
-    complement = models.CharField(max_length=200, blank=True, null=True)
+    # Endereço Detalhado
+    cep = models.CharField(max_length=9, blank=True, null=True, verbose_name=_("CEP"))
+    state = models.CharField(max_length=2, blank=True, null=True, verbose_name=_("UF"))
+    city = models.CharField(max_length=100, blank=True, null=True, verbose_name=_("Cidade"))
+    neighborhood = models.CharField(max_length=100, blank=True, null=True, verbose_name=_("Bairro"))
+    street = models.CharField(max_length=200, blank=True, null=True, verbose_name=_("Logradouro"))
+    number = models.CharField(max_length=20, blank=True, null=True, verbose_name=_("Número"))
+    complement = models.CharField(max_length=200, blank=True, null=True, verbose_name=_("Complemento"))
 
-    # Legacy/Full address field (optional, can be kept for compatibility or removed)
-    address = models.CharField(max_length=255, blank=True, null=True)
+    address = models.CharField(max_length=255, blank=True, null=True, verbose_name=_("Endereço Completo"))
 
-    latitude = models.DecimalField(max_digits=12, decimal_places=9, null=True, blank=True)
-    longitude = models.DecimalField(max_digits=12, decimal_places=9, null=True, blank=True)
-    is_closed = models.BooleanField(default=False)
-    closed_at = models.DateTimeField(null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    latitude = models.DecimalField(max_digits=12, decimal_places=9, null=True, blank=True, verbose_name=_("Latitude"))
+    longitude = models.DecimalField(max_digits=12, decimal_places=9, null=True, blank=True, verbose_name=_("Longitude"))
+    is_closed = models.BooleanField(default=False, verbose_name=_("Encerrada"))
+    closed_at = models.DateTimeField(null=True, blank=True, verbose_name=_("Encerrada em"))
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name=_("Criada em"))
+    updated_at = models.DateTimeField(auto_now=True, verbose_name=_("Atualizada em"))
 
     class Meta:
+        verbose_name = _("Operação")
+        verbose_name_plural = _("Operações")
         ordering = ["-date", "-id"]
 
     def __str__(self) -> str:
@@ -50,12 +47,16 @@ class Operation(models.Model):
 
 
 class Team(models.Model):
-    operation = models.ForeignKey(Operation, on_delete=models.CASCADE, related_name="teams")
-    name = models.CharField(max_length=100)
-    description = models.TextField(blank=True, null=True)
-    created_at = models.DateTimeField(auto_now_add=True)
+    operation = models.ForeignKey(
+        Operation, on_delete=models.CASCADE, related_name="teams", verbose_name=_("Operação")
+    )
+    name = models.CharField(max_length=100, verbose_name=_("Nome"))
+    description = models.TextField(blank=True, null=True, verbose_name=_("Descrição"))
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name=_("Criada em"))
 
     class Meta:
+        verbose_name = _("Equipe")
+        verbose_name_plural = _("Equipes")
         ordering = ["name"]
 
     def __str__(self) -> str:
@@ -63,23 +64,31 @@ class Team(models.Model):
 
 
 class SuspectType(models.TextChoices):
-    PERSON = "PERSON", "Pessoa Física"
-    COMPANY = "COMPANY", "Pessoa Jurídica"
+    PERSON = "PERSON", _("Pessoa Física")
+    COMPANY = "COMPANY", _("Pessoa Jurídica")
 
 
 class Suspect(models.Model):
-    operation = models.ForeignKey(Operation, on_delete=models.CASCADE, related_name="operation_suspects")
-    team = models.ForeignKey(Team, on_delete=models.SET_NULL, null=True, blank=True, related_name="suspects")
-    type = models.CharField(max_length=10, choices=SuspectType.choices, default=SuspectType.PERSON)
-    name = models.CharField(max_length=200)
-    nickname = models.CharField(max_length=100, blank=True, null=True)
-    cpf = models.CharField(max_length=20, blank=True, null=True, verbose_name="CPF/CNPJ")
-    latitude = models.DecimalField(max_digits=12, decimal_places=9, null=True, blank=True)
-    longitude = models.DecimalField(max_digits=12, decimal_places=9, null=True, blank=True)
-    notes = models.TextField(blank=True, null=True)
-    created_at = models.DateTimeField(auto_now_add=True)
+    operation = models.ForeignKey(
+        Operation, on_delete=models.CASCADE, related_name="operation_suspects", verbose_name=_("Operação")
+    )
+    team = models.ForeignKey(
+        Team, on_delete=models.SET_NULL, null=True, blank=True, related_name="suspects", verbose_name=_("Equipe")
+    )
+    type = models.CharField(
+        max_length=10, choices=SuspectType.choices, default=SuspectType.PERSON, verbose_name=_("Tipo")
+    )
+    name = models.CharField(max_length=200, verbose_name=_("Nome"))
+    nickname = models.CharField(max_length=100, blank=True, null=True, verbose_name=_("Apelido/Nome Fantasia"))
+    cpf = models.CharField(max_length=20, blank=True, null=True, verbose_name=_("CPF/CNPJ"))
+    latitude = models.DecimalField(max_digits=12, decimal_places=9, null=True, blank=True, verbose_name=_("Latitude"))
+    longitude = models.DecimalField(max_digits=12, decimal_places=9, null=True, blank=True, verbose_name=_("Longitude"))
+    notes = models.TextField(blank=True, null=True, verbose_name=_("Observações"))
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name=_("Criado em"))
 
     class Meta:
+        verbose_name = _("Suspeito/Alvo")
+        verbose_name_plural = _("Suspeitos/Alvos")
         ordering = ["name"]
 
     def __str__(self) -> str:
@@ -87,16 +96,25 @@ class Suspect(models.Model):
 
 
 class OperationMember(models.Model):
-    operation = models.ForeignKey(Operation, on_delete=models.CASCADE, related_name="members")
-    team = models.ForeignKey(Team, on_delete=models.SET_NULL, null=True, blank=True, related_name="members")
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="operation_memberships")
-    role = models.CharField(max_length=20, choices=OperationRole.choices)
-    is_primary = models.BooleanField(default=False)
-    created_at = models.DateTimeField(auto_now_add=True)
+    operation = models.ForeignKey(
+        Operation, on_delete=models.CASCADE, related_name="members", verbose_name=_("Operação")
+    )
+    team = models.ForeignKey(
+        Team, on_delete=models.SET_NULL, null=True, blank=True, related_name="members", verbose_name=_("Equipe")
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="operation_memberships",
+        verbose_name=_("Usuário"),
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name=_("Criado em"))
 
     class Meta:
+        verbose_name = _("Membro da Operação")
+        verbose_name_plural = _("Membros das Operações")
         unique_together = [("operation", "user")]
         ordering = ["operation_id", "user_id"]
 
     def __str__(self) -> str:
-        return f"{self.user} - {self.get_role_display()}"
+        return f"{self.user} - {self.operation.name}"
