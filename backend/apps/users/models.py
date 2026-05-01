@@ -6,6 +6,7 @@ from django.utils.translation import gettext_lazy as _
 class UserRole(models.TextChoices):
     DELEGADO = "delegado", _("Delegado")
     AGENTE = "agente", _("Agente")
+    ESCRIVAO = "escrivao", _("Escrivão")
 
 
 class User(AbstractUser):
