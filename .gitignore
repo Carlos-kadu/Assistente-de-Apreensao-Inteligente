@@ -22,6 +22,9 @@ htmlcov/
 build/
 dist/
 
+# Flutter/Dart generated files
+mobile/.dart_tool/
+
 # IDE
 .vscode/
 .idea/
