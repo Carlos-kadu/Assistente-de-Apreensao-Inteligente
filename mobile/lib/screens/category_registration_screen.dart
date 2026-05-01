@@ -21,26 +21,25 @@ class CategoryRegistrationScreen extends StatefulWidget {
 
 class _CategoryRegistrationScreenState extends State<CategoryRegistrationScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _codeController = TextEditingController();
   final _nameController = TextEditingController();
   final _descriptionController = TextEditingController();
   bool _isDefault = false;
+  bool _isActive = true;
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
     if (widget.categoryToEdit != null) {
-      _codeController.text = widget.categoryToEdit!['code']?.toString() ?? '';
       _nameController.text = widget.categoryToEdit!['name']?.toString() ?? '';
       _descriptionController.text = widget.categoryToEdit!['description']?.toString() ?? '';
       _isDefault = widget.categoryToEdit!['is_default'] == true;
+      _isActive = widget.categoryToEdit!['is_active'] ?? true;
     }
   }
 
   @override
   void dispose() {
-    _codeController.dispose();
     _nameController.dispose();
     _descriptionController.dispose();
     super.dispose();
@@ -56,17 +55,17 @@ class _CategoryRegistrationScreenState extends State<CategoryRegistrationScreen>
       if (widget.categoryToEdit != null) {
         await widget.apiClient.updateCategory(
           id: widget.categoryToEdit!['id'] as int,
-          code: _codeController.text.trim(),
           name: _nameController.text.trim(),
           description: _descriptionController.text.trim(),
           isDefault: _isDefault,
+          isActive: _isActive,
         );
       } else {
         await widget.apiClient.createCategory(
-          code: _codeController.text.trim(),
           name: _nameController.text.trim(),
           description: _descriptionController.text.trim(),
           isDefault: _isDefault,
+          isActive: _isActive,
         );
       }
       if (!mounted) return;
@@ -115,15 +114,6 @@ class _CategoryRegistrationScreenState extends State<CategoryRegistrationScreen>
             ),
             const SizedBox(height: 16),
             TextFormField(
-              controller: _codeController,
-              decoration: const InputDecoration(
-                labelText: 'CÓDIGO (SLUG) *',
-                labelStyle: TextStyle(fontSize: 12, letterSpacing: 1.1),
-              ),
-              validator: (value) => value == null || value.isEmpty ? 'CAMPO OBRIGATÓRIO' : null,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
               controller: _nameController,
               decoration: const InputDecoration(
                 labelText: 'NOME DA CATEGORIA *',
@@ -142,6 +132,17 @@ class _CategoryRegistrationScreenState extends State<CategoryRegistrationScreen>
               ),
             ),
             const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              activeColor: pcdfGold,
+              value: _isActive,
+              title: const Text(
+                'CATEGORIA ATIVA',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.black87),
+              ),
+              subtitle: const Text('CATEGORIAS INATIVAS NÃO APARECEM NO REGISTRO DE APREENSÕES', style: TextStyle(fontSize: 10)),
+              onChanged: (value) => setState(() => _isActive = value),
+            ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               activeColor: pcdfGold,

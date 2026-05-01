@@ -25,6 +25,7 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
   late final TextEditingController _cpfController;
   late final TextEditingController _latController;
   late final TextEditingController _lonController;
+  late final TextEditingController _notesController;
   String _suspectType = 'PERSON'; // PERSON or COMPANY
   int? _selectedTeamId;
   List<dynamic> _teams = [];
@@ -42,6 +43,7 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
     _cpfController = TextEditingController(text: s?['cpf']?.toString());
     _latController = TextEditingController(text: s?['latitude']?.toString());
     _lonController = TextEditingController(text: s?['longitude']?.toString());
+    _notesController = TextEditingController(text: s?['notes']?.toString());
     _suspectType = s?['type'] ?? 'PERSON';
     _selectedTeamId = s?['team'];
     _fetchTeams();
@@ -54,6 +56,7 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
     _cpfController.dispose();
     _latController.dispose();
     _lonController.dispose();
+    _notesController.dispose();
     super.dispose();
   }
 
@@ -105,6 +108,8 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
           latitude: double.tryParse(_latController.text),
           longitude: double.tryParse(_lonController.text),
           type: _suspectType,
+          teamId: _selectedTeamId,
+          notes: _notesController.text,
         );
       } else {
         await widget.apiClient.createSuspectWithResult(
@@ -116,6 +121,7 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
           latitude: double.tryParse(_latController.text),
           longitude: double.tryParse(_lonController.text),
           type: _suspectType,
+          notes: _notesController.text,
         );
       }
       if (mounted) Navigator.pop(context, true);
@@ -284,6 +290,17 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
                           )),
                     ],
                     onChanged: (val) => setState(() => _selectedTeamId = val),
+                  ),
+                  const SizedBox(height: 32),
+                  const Text('OBSERVAÇÕES ADICIONAIS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.1)),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _notesController,
+                    maxLines: 4,
+                    decoration: const InputDecoration(
+                      hintText: 'INFORMAÇÕES RELEVANTES SOBRE O SUSPEITO...',
+                      hintStyle: TextStyle(fontSize: 12),
+                    ),
                   ),
                   const SizedBox(height: 40),
                 ],

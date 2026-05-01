@@ -53,9 +53,14 @@ class _TeamRegistrationScreenState extends State<TeamRegistrationScreen> {
   Future<void> _fetchUsers() async {
     try {
       final users = await widget.apiClient.listUsers();
+      final op = await widget.apiClient.getOperation(widget.operationId);
+      final opMemberUserIds = (op['members'] as List? ?? [])
+          .map((m) => m['user'] as int)
+          .toSet();
+
       setState(() {
-        _allUsers = users;
-        _filteredUsers = users;
+        _allUsers = users.where((u) => !opMemberUserIds.contains(u['id'])).toList();
+        _filteredUsers = _allUsers;
         _loading = false;
       });
     } catch (e) {
@@ -191,9 +196,34 @@ class _TeamRegistrationScreenState extends State<TeamRegistrationScreen> {
                           children: [
                             const Text('VINCULAR POLICIAIS', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Colors.grey, letterSpacing: 1.2)),
                             const Spacer(),
+                            TextButton(
+                              onPressed: _filteredUsers.isEmpty ? null : () {
+                                setState(() {
+                                  final allFilteredSelected = _filteredUsers.every((u) => _selectedUserIds.contains(u['id']));
+                                  if (allFilteredSelected) {
+                                    for (var u in _filteredUsers) {
+                                      _selectedUserIds.remove(u['id']);
+                                    }
+                                  } else {
+                                    for (var u in _filteredUsers) {
+                                      _selectedUserIds.add(u['id']);
+                                    }
+                                  }
+                                });
+                              },
+                              style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(50, 30), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                              child: Text(
+                                _filteredUsers.isNotEmpty && _filteredUsers.every((u) => _selectedUserIds.contains(u['id'])) ? 'DESMARCAR' : 'TODOS',
+                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              color: pcdfGold.withOpacity(0.1),
+                              decoration: BoxDecoration(
+                                color: pcdfGold.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                               child: Text('${_selectedUserIds.length} SELECIONADOS', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: pcdfGold)),
                             ),
                           ],
@@ -201,14 +231,12 @@ class _TeamRegistrationScreenState extends State<TeamRegistrationScreen> {
                         const SizedBox(height: 16),
                         TextField(
                           controller: _searchController,
-                          decoration: InputDecoration(
-                            hintText: 'FILTRAR POR NOME...',
-                            hintStyle: const TextStyle(fontSize: 12, letterSpacing: 1.1),
-                            prefixIcon: const Icon(Icons.search, size: 20),
-                            filled: true,
-                            fillColor: const Color(0xFFF5F5F7),
-                            contentPadding: EdgeInsets.zero,
-                          ),
+                        decoration: const InputDecoration(
+                          hintText: 'FILTRAR POR NOME...',
+                          hintStyle: TextStyle(fontSize: 12, letterSpacing: 1.1),
+                          prefixIcon: Icon(Icons.search, size: 20),
+                          contentPadding: EdgeInsets.zero,
+                        ),
                         ),
                       ],
                     ),

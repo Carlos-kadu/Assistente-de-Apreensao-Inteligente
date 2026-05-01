@@ -212,6 +212,7 @@ class _UserRegistrationScreenState extends State<UserRegistrationScreen> {
               items: const [
                 DropdownMenuItem(value: 'agente', child: Text('AGENTE', style: TextStyle(fontSize: 11))),
                 DropdownMenuItem(value: 'delegado', child: Text('DELEGADO', style: TextStyle(fontSize: 11))),
+                DropdownMenuItem(value: 'escrivao', child: Text('ESCRIVÃO', style: TextStyle(fontSize: 11))),
               ],
               onChanged: (value) {
                 if (value != null) {

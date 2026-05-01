@@ -129,6 +129,7 @@ class _ApreensaoInteligenteAppState extends State<ApreensaoInteligenteApp> {
             borderRadius: BorderRadius.circular(12),
             borderSide: const BorderSide(color: pcdfGold, width: 2),
           ),
+          contentPadding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
           labelStyle: const TextStyle(color: Colors.black87, fontSize: 14),
           floatingLabelStyle: const TextStyle(color: pcdfGold),
         ),

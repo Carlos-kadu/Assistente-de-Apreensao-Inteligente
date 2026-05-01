@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../screens/home_screen.dart';
-import '../screens/evidence_form_screen.dart';
 import '../screens/list_screens/user_list_screen.dart';
 import '../screens/list_screens/operation_list_screen.dart';
 import '../screens/list_screens/category_list_screen.dart';
@@ -94,13 +93,6 @@ class AppDrawer extends StatelessWidget {
               icon: Icons.rule,
               label: 'Checklists',
               screen: ChecklistListScreen(apiClient: apiClient, onLogout: onLogout),
-              iconColor: pcdfGold,
-            ),
-            _drawerItem(
-              context,
-              icon: Icons.phone_iphone,
-              label: 'Auto de Celular',
-              screen: EvidenceFormScreen(apiClient: apiClient, onLogout: onLogout),
               iconColor: pcdfGold,
             ),
             const Spacer(),

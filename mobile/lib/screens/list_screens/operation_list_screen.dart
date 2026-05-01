@@ -183,14 +183,13 @@ class _OperationListScreenState extends State<OperationListScreen> {
               collapsedShape: const Border(),
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                   child: DropdownButtonFormField<bool?>(
                     value: _isClosedFilter,
                     style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.bold),
                     decoration: const InputDecoration(
                       labelText: 'STATUS DA OPERAÇÃO',
                       labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
-                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     ),
                     items: const [
                       DropdownMenuItem(value: null, child: Text('TODAS', style: TextStyle(fontSize: 11))),

@@ -1,8 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'auth_session_service.dart';
-import '../models/evidence_record.dart';
-import '../models/image_analysis_result.dart';
 
 class AuthTokens {
   const AuthTokens({required this.accessToken, required this.refreshToken});
@@ -125,72 +123,6 @@ class ApiClient {
     }
     final data = jsonDecode(response.body) as List<dynamic>;
     return data.cast<Map<String, dynamic>>();
-  }
-
-  Future<ImageAnalysisResult> analyzeEvidenceImage({required String filePath}) async {
-    Future<http.StreamedResponse> send() async {
-      final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/api/evidence/analyze-image/'));
-      request.headers.addAll(_authHeadersOnly());
-      request.files.add(await http.MultipartFile.fromPath('image', filePath));
-      return request.send();
-    }
-
-    var streamed = await send();
-    if (streamed.statusCode == 401) {
-      final refreshed = await _attemptTokenRefresh();
-      if (refreshed) {
-        streamed = await send();
-      } else {
-        onUnauthorized?.call();
-      }
-    }
-
-    final responseBody = await streamed.stream.bytesToString();
-    if (streamed.statusCode >= 400) {
-      throw Exception('Erro ao analisar imagem: $responseBody');
-    }
-    return ImageAnalysisResult.fromJson(jsonDecode(responseBody) as Map<String, dynamic>);
-  }
-
-  Future<String> suggestNarrative({
-    required String category,
-    required String brand,
-    required String modelName,
-    required String serialNumber,
-    required String imei,
-    required String licensePlate,
-    required String condition,
-    required String notes,
-  }) async {
-    final response = await _sendWithAuth(() => http.post(
-          Uri.parse('$baseUrl/api/evidence/suggest-narrative/'),
-          headers: _jsonHeaders(),
-          body: jsonEncode({
-            'category': category,
-            'brand': brand,
-            'model_name': modelName,
-            'serial_number': serialNumber,
-            'imei': imei,
-            'license_plate': licensePlate,
-            'condition': condition,
-            'notes': notes,
-          }),
-        ));
-    if (response.statusCode >= 400) {
-      throw Exception('Erro ao gerar narrativa: ${response.body}');
-    }
-    return (jsonDecode(response.body) as Map<String, dynamic>)['narrative'] as String;
-  }
-
-  Future<void> createEvidenceRecord(EvidenceRecord record) async {
-    final response = await _sendWithAuth(() => http.post(
-          Uri.parse('$baseUrl/api/evidence/records/'),
-          headers: _jsonHeaders(),
-          body: jsonEncode(record.toJson()),
-        ));
-    if (response.statusCode >= 400) {
-      throw Exception('Erro ao salvar evidencia: ${response.body}');
-    }
   }
 
   Future<void> updateUser({
@@ -324,6 +256,8 @@ class ApiClient {
     double? latitude,
     double? longitude,
     String? type,
+    int? teamId,
+    String? notes,
   }) async {
     final response = await _sendWithAuth(() => http.patch(
           Uri.parse('$baseUrl/api/operations/suspects/$id/'),
@@ -335,6 +269,8 @@ class ApiClient {
             'latitude': latitude,
             'longitude': longitude,
             'type': type,
+            'team': teamId,
+            'notes': notes,
           }),
         ));
     if (response.statusCode >= 400) {
@@ -547,12 +483,12 @@ class ApiClient {
 
   Future<void> updateTeamMember({
     required int id,
-    int? teamId,
+    dynamic teamId = -1, // -1 means no change, null means remove from team
     String? role,
     bool? isPrimary,
   }) async {
     final body = <String, dynamic>{};
-    if (teamId != null) body['team'] = teamId;
+    if (teamId != -1) body['team'] = teamId;
     if (role != null) body['role'] = role;
     if (isPrimary != null) body['is_primary'] = isPrimary;
 
@@ -569,21 +505,19 @@ class ApiClient {
   Future<List<Map<String, dynamic>>> listCategories() => _getList('/api/catalog/categories/');
 
   Future<void> createCategory({
-    required String code,
     required String name,
     required String description,
     required bool isDefault,
+    bool isActive = true,
   }) async {
     final response = await _sendWithAuth(() => http.post(
           Uri.parse('$baseUrl/api/catalog/categories/'),
           headers: _jsonHeaders(),
           body: jsonEncode({
-            'code': code,
             'name': name,
             'description': description,
             'is_default': isDefault,
-            'is_active': true,
-            'form_schema': [],
+            'is_active': isActive,
           }),
         ));
     if (response.statusCode >= 400) {
@@ -595,10 +529,10 @@ class ApiClient {
     required int? categoryId,
     required String name,
     required String description,
-    required List<String> checklistItems,
+    required Map<String, dynamic> estruturaJson,
     required bool isDefault,
+    bool isBase = false,
   }) async {
-    final schema = checklistItems.map((item) => {'type': 'checkbox', 'label': item, 'required': false}).toList();
     final response = await _sendWithAuth(() => http.post(
           Uri.parse('$baseUrl/api/catalog/forms/'),
           headers: _jsonHeaders(),
@@ -606,8 +540,9 @@ class ApiClient {
             'category': categoryId,
             'name': name,
             'description': description,
-            'schema': schema,
+            'estrutura_json': estruturaJson,
             'is_default': isDefault,
+            'is_base': isBase,
             'is_active': true,
           }),
         ));
@@ -618,20 +553,22 @@ class ApiClient {
 
   Future<void> updateCategory({
     required int id,
-    required String code,
     required String name,
     required String description,
     required bool isDefault,
+    bool? isActive,
   }) async {
+    final body = <String, dynamic>{
+      'name': name,
+      'description': description,
+      'is_default': isDefault,
+    };
+    if (isActive != null) body['is_active'] = isActive;
+
     final response = await _sendWithAuth(() => http.patch(
           Uri.parse('$baseUrl/api/catalog/categories/$id/'),
           headers: _jsonHeaders(),
-          body: jsonEncode({
-            'code': code,
-            'name': name,
-            'description': description,
-            'is_default': isDefault,
-          }),
+          body: jsonEncode(body),
         ));
     if (response.statusCode >= 400) {
       throw Exception('Erro ao atualizar categoria: ${response.body}');
@@ -643,23 +580,38 @@ class ApiClient {
     required int? categoryId,
     required String name,
     required String description,
-    required List<String> checklistItems,
+    required Map<String, dynamic> estruturaJson,
     required bool isDefault,
+    bool? isBase,
+    bool? isActive,
   }) async {
-    final schema = checklistItems.map((item) => {'type': 'checkbox', 'label': item, 'required': false}).toList();
+    final body = <String, dynamic>{
+      'category': categoryId,
+      'name': name,
+      'description': description,
+      'estrutura_json': estruturaJson,
+      'is_default': isDefault,
+    };
+    if (isBase != null) body['is_base'] = isBase;
+    if (isActive != null) body['is_active'] = isActive;
+
     final response = await _sendWithAuth(() => http.patch(
           Uri.parse('$baseUrl/api/catalog/forms/$id/'),
           headers: _jsonHeaders(),
-          body: jsonEncode({
-            'category': categoryId,
-            'name': name,
-            'description': description,
-            'schema': schema,
-            'is_default': isDefault,
-          }),
+          body: jsonEncode(body),
         ));
     if (response.statusCode >= 400) {
       throw Exception('Erro ao atualizar checklist: ${response.body}');
+    }
+  }
+
+  Future<void> duplicateChecklist(int id) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/catalog/forms/$id/duplicate/'),
+          headers: _authHeadersOnly(),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao duplicar checklist: ${response.body}');
     }
   }
 

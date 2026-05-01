@@ -204,7 +204,7 @@ class _UserListScreenState extends State<UserListScreen> {
               collapsedShape: const Border(),
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                   child: Column(
                     children: [
                       DropdownButtonFormField<String>(
@@ -213,12 +213,12 @@ class _UserListScreenState extends State<UserListScreen> {
                         decoration: const InputDecoration(
                           labelText: 'FUNÇÃO',
                           labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         ),
                         items: const [
                           DropdownMenuItem(value: 'Todos', child: Text('TODAS AS FUNÇÕES', style: TextStyle(fontSize: 11))),
                           DropdownMenuItem(value: 'Agente', child: Text('AGENTE', style: TextStyle(fontSize: 11))),
                           DropdownMenuItem(value: 'Delegado', child: Text('DELEGADO', style: TextStyle(fontSize: 11))),
+                          DropdownMenuItem(value: 'Escrivao', child: Text('ESCRIVÃO', style: TextStyle(fontSize: 11))),
                         ],
                         onChanged: (value) {
                           if (value != null) {
@@ -239,7 +239,6 @@ class _UserListScreenState extends State<UserListScreen> {
                               decoration: const InputDecoration(
                                 labelText: 'ADMINISTRADOR',
                                 labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
-                                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                               ),
                               items: const [
                                 DropdownMenuItem(value: null, child: Text('TODOS', style: TextStyle(fontSize: 11))),
@@ -262,7 +261,6 @@ class _UserListScreenState extends State<UserListScreen> {
                               decoration: const InputDecoration(
                                 labelText: 'STATUS',
                                 labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
-                                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                               ),
                               items: const [
                                 DropdownMenuItem(value: null, child: Text('TODOS', style: TextStyle(fontSize: 11))),

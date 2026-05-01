@@ -79,84 +79,74 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
     if (result == true) _fetchData();
   }
 
-  Future<void> _removeMember(int membershipId) async {
-    try {
-      await widget.apiClient.deleteTeamMember(membershipId);
-      _fetchData();
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro ao remover integrante: $e'.toUpperCase())));
+  Future<void> _removeMembers(List<int> membershipIds) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('REMOVER INTEGRANTES', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+        content: Text('Deseja remover ${membershipIds.length} integrante(s) desta equipe?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('CANCELAR', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('REMOVER', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      try {
+        for (final id in membershipIds) {
+          await widget.apiClient.updateTeamMember(id: id, teamId: null);
+        }
+        _fetchData();
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro ao remover integrantes: $e'.toUpperCase())));
+      }
     }
   }
 
-  Future<void> _addMemberToTeam(int teamId) async {
-    // Show a dialog to select from members not in this team
-    final availableMembers = _operationMembers.where((m) => m['team'] != teamId).toList();
+  Future<void> _manageTeamMembers(int teamId, String teamName, {required bool isAdding}) async {
+    final availableMembers = isAdding
+        ? _operationMembers.where((m) => m['team'] == null).toList()
+        : _operationMembers.where((m) => m['team'] == teamId).toList();
 
-    if (availableMembers.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Todos os agentes da operação já estão nesta equipe ou não há agentes disponíveis.'.toUpperCase())));
+    if (availableMembers.isEmpty && isAdding) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Não há agentes disponíveis (sem equipe) nesta operação.'.toUpperCase())));
       return;
     }
 
     await showModalBottomSheet(
       context: context,
-      builder: (ctx) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 20),
-            child: Text(
-              'SELECIONAR AGENTE',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, letterSpacing: 1.2),
-            ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: ListView.separated(
-              itemCount: availableMembers.length,
-              separatorBuilder: (ctx, i) => const Divider(height: 1),
-              itemBuilder: (ctx, i) {
-                final m = availableMembers[i];
-                return ListTile(
-                  leading: Container(
-                    width: 40,
-                    height: 40,
-                    color: Colors.black.withOpacity(0.05),
-                    child: const Icon(Icons.person_outline),
-                  ),
-                  title: Text(
-                    (m['user_display'] ?? 'Usuário').toString().toUpperCase(),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
-                  subtitle: Text(
-                    (m['role_display'] ?? 'Agente').toString().toUpperCase(),
-                    style: const TextStyle(fontSize: 11, color: Colors.grey),
-                  ),
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    try {
-                      // Actually we need to update the existing membership to point to this team
-                      // Since our API currently has createTeamMember, we might need an update method
-                      // or just create a new one if it's not already in the operation.
-                      // But the member is already in the operation. So we update the membership.
-                      // Wait, the backend OperationMemberViewSet has update.
-                      // Let's check if we have updateMember in ApiClient.
-                      // I'll add it to ApiClient if it's missing.
-
-                      await widget.apiClient.updateTeamMember(
-                        id: m['id'],
-                        teamId: teamId,
-                      );
-                      _fetchData();
-                    } catch (e) {
-                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro ao alocar: $e'.toUpperCase())));
-                    }
-                  },
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+      builder: (ctx) {
+        return _MemberSelectionSheet(
+          title: isAdding ? 'ADICIONAR À EQUIPE $teamName' : 'REMOVER DA EQUIPE $teamName',
+          members: availableMembers,
+          onConfirm: (selectedIds) async {
+            Navigator.pop(ctx);
+            try {
+              for (final id in selectedIds) {
+                await widget.apiClient.updateTeamMember(
+                  id: id,
+                  teamId: isAdding ? teamId : null,
                 );
-              },
-            ),
-          ),
-        ],
-      ),
+              }
+              _fetchData();
+            } catch (e) {
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro ao processar: $e'.toUpperCase())));
+            }
+          },
+          confirmLabel: isAdding ? 'ADICIONAR' : 'REMOVER',
+          confirmColor: isAdding ? const Color(0xFFBEA55A) : Colors.red,
+        );
+      },
     );
   }
 
@@ -167,17 +157,7 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text(
-          'GESTÃO DE EQUIPES',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: 1.2),
-        ),
-        elevation: 0,
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1),
-        ),
+        title: const Text('GESTÃO DE EQUIPES'),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: pcdfGold))
@@ -199,7 +179,10 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
                         leading: Container(
                           width: 40,
                           height: 40,
-                          color: pcdfGold.withOpacity(0.1),
+                          decoration: BoxDecoration(
+                            color: pcdfGold.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           child: const Icon(Icons.groups_outlined, color: pcdfGold),
                         ),
                         title: Text(
@@ -227,7 +210,11 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
                         children: [
                           Container(
                             width: double.infinity,
-                            color: const Color(0xFFF5F5F7),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF9F9F9),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            margin: const EdgeInsets.only(bottom: 8),
                             padding: const EdgeInsets.all(16),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -246,44 +233,59 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
                                       'INTEGRANTES',
                                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black54, letterSpacing: 1.1),
                                     ),
-                                    TextButton.icon(
-                                      onPressed: () => _addMemberToTeam(teamId),
-                                      icon: const Icon(Icons.add, size: 16),
-                                      label: const Text('ADICIONAR', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
-                                      style: TextButton.styleFrom(
-                                        foregroundColor: pcdfGold,
-                                      ),
+                                    Row(
+                                      children: [
+                                        if (members.isNotEmpty)
+                                          TextButton.icon(
+                                            onPressed: () => _manageTeamMembers(teamId, team['name'], isAdding: false),
+                                            icon: const Icon(Icons.remove_circle_outline, size: 16, color: Colors.red),
+                                            label: const Text('REMOVER', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.1, color: Colors.red)),
+                                          ),
+                                        TextButton.icon(
+                                          onPressed: () => _manageTeamMembers(teamId, team['name'], isAdding: true),
+                                          icon: const Icon(Icons.add, size: 16),
+                                          label: const Text('ADICIONAR', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+                                          style: TextButton.styleFrom(foregroundColor: pcdfGold),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
-                                const Divider(color: Color(0000000000)),
+                                const Divider(height: 24),
                                 if (members.isEmpty)
                                   const Padding(
                                     padding: EdgeInsets.symmetric(vertical: 8),
                                     child: Text('NENHUM AGENTE ALOCADO', style: TextStyle(color: Colors.grey, fontSize: 11, letterSpacing: 1.0)),
                                   )
                                 else
-                                  ...members.map((m) => ListTile(
-                                        contentPadding: EdgeInsets.zero,
-                                        leading: Container(
+                                  ...members.map((m) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: Row(
+                                      children: [
+                                        Container(
                                           width: 32,
                                           height: 32,
-                                          color: Colors.black.withOpacity(0.05),
+                                          decoration: BoxDecoration(
+                                            color: Colors.black.withOpacity(0.05),
+                                            borderRadius: BorderRadius.circular(12),
+                                          ),
                                           child: const Icon(Icons.person_outline, size: 18),
                                         ),
-                                        title: Text(
-                                          (m['user_display'] ?? 'Usuário').toString().toUpperCase(),
-                                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                (m['user_display'] ?? 'Usuário').toString().toUpperCase(),
+                                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                              ),
+                                            ],
+                                          ),
                                         ),
-                                        subtitle: Text(
-                                          (m['role_display'] ?? 'Agente').toString().toUpperCase(),
-                                          style: const TextStyle(fontSize: 10, color: Colors.grey),
-                                        ),
-                                        trailing: IconButton(
-                                          icon: const Icon(Icons.remove_circle_outline, color: Colors.red, size: 18),
-                                          onPressed: () => _removeMember(m['id']),
-                                        ),
-                                      )),
+                                      ],
+                                    ),
+                                  )),
                               ],
                             ),
                           ),
@@ -293,8 +295,6 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
                   },
                 ),
       floatingActionButton: FloatingActionButton.extended(
-        elevation: 0,
-        highlightElevation: 0,
         onPressed: () async {
           final result = await Navigator.push(
             context,
@@ -309,7 +309,6 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
         },
         label: const Text('NOVA EQUIPE', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
         icon: const Icon(Icons.add),
-        backgroundColor: pcdfGold,
       ),
     );
   }
@@ -322,7 +321,10 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
           Container(
             width: 80,
             height: 80,
-            color: Colors.grey[100],
+            decoration: BoxDecoration(
+              color: Colors.grey[100],
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: Icon(Icons.group_off_outlined, size: 40, color: Colors.grey[400]),
           ),
           const SizedBox(height: 24),
@@ -346,11 +348,171 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
             },
             icon: const Icon(Icons.add),
             label: const Text('CRIAR PRIMEIRA EQUIPE', style: TextStyle(letterSpacing: 1.1, fontWeight: FontWeight.bold)),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFBEA55A),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MemberSelectionSheet extends StatefulWidget {
+  final String title;
+  final List<dynamic> members;
+  final Function(List<int> selectedIds) onConfirm;
+  final String confirmLabel;
+  final Color confirmColor;
+
+  const _MemberSelectionSheet({
+    required this.title,
+    required this.members,
+    required this.onConfirm,
+    required this.confirmLabel,
+    required this.confirmColor,
+  });
+
+  @override
+  State<_MemberSelectionSheet> createState() => _MemberSelectionSheetState();
+}
+
+class _MemberSelectionSheetState extends State<_MemberSelectionSheet> {
+  final TextEditingController _searchController = TextEditingController();
+  final Set<int> _selectedIds = {};
+  String _searchQuery = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final filteredMembers = widget.members.where((m) {
+      final name = (m['user_display'] ?? '').toString().toLowerCase();
+      return name.contains(_searchQuery);
+    }).toList();
+
+    final allFilteredSelected = filteredMembers.isNotEmpty &&
+        filteredMembers.every((m) => _selectedIds.contains(m['id']));
+
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.85,
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.title.toUpperCase(),
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, letterSpacing: 1.2),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    decoration: InputDecoration(
+                      hintText: 'PESQUISAR AGENTE...',
+                      prefixIcon: const Icon(Icons.search),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                      fillColor: const Color(0xFFF5F5F7),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                    onChanged: (val) => setState(() => _searchQuery = val.toLowerCase()),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: filteredMembers.isEmpty ? null : () {
+                    setState(() {
+                      if (allFilteredSelected) {
+                        for (var m in filteredMembers) {
+                          _selectedIds.remove(m['id']);
+                        }
+                      } else {
+                        for (var m in filteredMembers) {
+                          _selectedIds.add(m['id']);
+                        }
+                      }
+                    });
+                  },
+                  child: Text(
+                    allFilteredSelected ? 'DESMARCAR' : 'TODOS',
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 20),
+          Expanded(
+            child: filteredMembers.isEmpty
+                ? const Center(child: Text('NENHUM AGENTE ENCONTRADO', style: TextStyle(color: Colors.grey, fontSize: 12)))
+                : ListView.separated(
+                    itemCount: filteredMembers.length,
+                    separatorBuilder: (ctx, i) => const Divider(height: 1, indent: 70),
+                    itemBuilder: (ctx, i) {
+                      final m = filteredMembers[i];
+                      final id = m['id'] as int;
+                      final isSelected = _selectedIds.contains(id);
+
+                      return CheckboxListTile(
+                        value: isSelected,
+                        activeColor: widget.confirmColor,
+                        onChanged: (val) {
+                          setState(() {
+                            if (val == true) {
+                              _selectedIds.add(id);
+                            } else {
+                              _selectedIds.remove(id);
+                            }
+                          });
+                        },
+                        secondary: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: Colors.black.withOpacity(0.05),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(Icons.person_outline),
+                        ),
+                        title: Text(
+                          (m['user_display'] ?? 'Usuário').toString().toUpperCase(),
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                        ),
+                        controlAffinity: ListTileControlAffinity.trailing,
+                      );
+                    },
+                  ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton(
+                onPressed: _selectedIds.isEmpty ? null : () => widget.onConfirm(_selectedIds.toList()),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: widget.confirmColor,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                child: Text(
+                  '${widget.confirmLabel} ${_selectedIds.length} SELECIONADO(S)',
+                  style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1),
+                ),
+              ),
             ),
           ),
         ],

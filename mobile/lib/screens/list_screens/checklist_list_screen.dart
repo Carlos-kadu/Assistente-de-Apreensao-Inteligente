@@ -43,6 +43,49 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
     }
   }
 
+  void _filterChecklists() {
+    // Implementar se necessário futuramente, por enquanto apenas recarrega
+  }
+
+  Future<void> _duplicateChecklist(int id) async {
+    try {
+      await widget.apiClient.duplicateChecklist(id);
+      _fetchChecklists();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('CHECKLIST DUPLICADO COM SUCESSO')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('ERRO AO DUPLICAR: $e'.toUpperCase())),
+        );
+      }
+    }
+  }
+
+  Future<void> _toggleStatus(Map<String, dynamic> checklist, bool value) async {
+    try {
+      await widget.apiClient.updateChecklist(
+        id: checklist['id'] as int,
+        categoryId: checklist['category'],
+        name: checklist['name'] ?? '',
+        description: checklist['description'] ?? '',
+        estruturaJson: checklist['estrutura_json'] ?? {},
+        isDefault: checklist['is_default'] ?? false,
+        isActive: value,
+      );
+      _fetchChecklists();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('ERRO AO ALTERAR STATUS: $e'.toUpperCase())),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     const pcdfGold = Color(0xFFBEA55A);
@@ -71,6 +114,8 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
                   final name = checklist['name'] ?? 'Checklist';
                   final description = checklist['description'] ?? '';
                   final isDefault = checklist['is_default'] == true;
+                  final isBase = checklist['is_base'] == true;
+                  final isActive = checklist['is_active'] ?? true;
 
                   return ListTile(
                     onTap: () async {
@@ -85,43 +130,91 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
                       );
                       if (updated == true) _fetchChecklists();
                     },
-                    leading: Container(
-                      width: 48,
-                      height: 48,
-                      color: pcdfGold.withOpacity(0.05),
-                      child: Icon(
-                        isDefault ? Icons.star_rounded : Icons.checklist_rounded,
-                        color: pcdfGold,
-                        size: 24,
+                    leading: Opacity(
+                      opacity: isActive ? 1.0 : 0.5,
+                      child: Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: pcdfGold.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          isBase ? Icons.account_tree_rounded : (isDefault ? Icons.star_rounded : Icons.checklist_rounded),
+                          color: pcdfGold,
+                          size: 24,
+                        ),
                       ),
                     ),
                     title: Text(
                       name.toUpperCase(),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 14,
                         letterSpacing: 1.1,
+                        color: isActive ? Colors.black : Colors.grey,
                       ),
                     ),
-                    subtitle: description.isNotEmpty
-                        ? Padding(
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (description.isNotEmpty)
+                          Padding(
                             padding: const EdgeInsets.only(top: 4),
                             child: Text(
                               description.toUpperCase(),
-                              style: const TextStyle(
-                                fontSize: 11,
+                              style: TextStyle(
+                                fontSize: 10,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.grey,
+                                color: isActive ? Colors.grey : Colors.grey[400],
                                 letterSpacing: 1.1,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                          )
-                        : null,
-                    trailing: isDefault
-                        ? const Icon(Icons.check_circle, color: Colors.green, size: 20)
-                        : const Icon(Icons.chevron_right, color: Color(0xFFEEEEEE)),
+                          ),
+                        if (isBase)
+                          Container(
+                            margin: const EdgeInsets.only(top: 4),
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.blue.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: const Text('FORMULÁRIO BASE', style: TextStyle(fontSize: 9, color: Colors.blue, fontWeight: FontWeight.bold)),
+                          ),
+                      ],
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Switch(
+                          value: isActive,
+                          activeColor: pcdfGold,
+                          onChanged: (val) => _toggleStatus(checklist, val),
+                        ),
+                        PopupMenuButton<String>(
+                          icon: const Icon(Icons.more_vert, color: Colors.grey),
+                          onSelected: (val) {
+                            if (val == 'duplicate') {
+                              _duplicateChecklist(checklist['id']);
+                            }
+                          },
+                          itemBuilder: (ctx) => [
+                            const PopupMenuItem(
+                              value: 'duplicate',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.copy_rounded, size: 18),
+                                  SizedBox(width: 12),
+                                  Text('DUPLICAR', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   );
                 },
               ),

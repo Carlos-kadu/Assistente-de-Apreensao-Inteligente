@@ -61,7 +61,6 @@ class _LoginScreenState extends State<LoginScreen> {
     const pcdfGold = Color(0xFFBEA55A);
 
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
         title: const Text('SISTEMA DE AUTUAÇÃO'),
       ),
