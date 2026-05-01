@@ -1,15 +1,8 @@
 from rest_framework import serializers
 
 from apps.catalog.models import ObjectCategory
-from apps.custody.models import SeizureAttachment, SeizureRecord, SeizureStatus, SeizedItem, Suspect
-from apps.operations.serializers import OperationSerializer
-
-
-class SuspectSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Suspect
-        fields = "__all__"
-        read_only_fields = ["id", "created_at"]
+from apps.custody.models import SeizureAttachment, SeizureRecord, SeizureStatus, SeizedItem
+from apps.operations.serializers import OperationSerializer, SuspectSerializer
 
 
 class SeizedItemSerializer(serializers.ModelSerializer):
@@ -46,12 +39,13 @@ class SeizureRecordSerializer(serializers.ModelSerializer):
             "suspect_display",
             "category",
             "category_name",
+            "form_template",
             "title",
             "location_address",
             "event_date",
             "status",
             "narrative",
-            "dynamic_fields",
+            "respostas_json",
             "duplicate_of",
             "created_by",
             "updated_by",
@@ -101,4 +95,4 @@ class SeizureRecordDuplicateSerializer(serializers.Serializer):
 class ObjectCategoryLookupSerializer(serializers.ModelSerializer):
     class Meta:
         model = ObjectCategory
-        fields = ["id", "code", "name", "form_schema"]
+        fields = ["id", "name"]

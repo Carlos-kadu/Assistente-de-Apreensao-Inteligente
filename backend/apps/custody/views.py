@@ -5,36 +5,14 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from apps.custody.models import SeizureAttachment, SeizureRecord, SeizedItem, Suspect
+from apps.custody.models import SeizureAttachment, SeizureRecord, SeizedItem
 from apps.custody.serializers import (
     SeizureAttachmentSerializer,
     SeizureRecordCloseSerializer,
     SeizureRecordDuplicateSerializer,
     SeizureRecordSerializer,
     SeizedItemSerializer,
-    SuspectSerializer,
 )
-
-
-class SuspectViewSet(viewsets.ModelViewSet):
-    queryset = Suspect.objects.select_related("operation").all()
-    serializer_class = SuspectSerializer
-
-    def perform_create(self, serializer):
-        operation = serializer.validated_data["operation"]
-        if operation.is_closed:
-            raise ValidationError("Nao e permitido criar suspeitos em uma operacao encerrada.")
-        serializer.save()
-
-    def perform_update(self, serializer):
-        if serializer.instance.operation.is_closed:
-            raise ValidationError("Nao e permitido editar suspeitos em uma operacao encerrada.")
-        serializer.save()
-
-    def perform_destroy(self, instance):
-        if instance.operation.is_closed:
-            raise ValidationError("Nao e permitido remover suspeitos em uma operacao encerrada.")
-        instance.delete()
 
 
 class SeizureRecordViewSet(viewsets.ModelViewSet):
@@ -79,7 +57,7 @@ class SeizureRecordViewSet(viewsets.ModelViewSet):
                 event_date=serializer.validated_data.get("event_date") or source.event_date,
                 status="DRAFT",
                 narrative=source.narrative,
-                dynamic_fields=source.dynamic_fields,
+                respostas_json=source.respostas_json,
                 duplicate_of=source,
                 created_by=request.user if request.user.is_authenticated else None,
                 updated_by=request.user if request.user.is_authenticated else None,
