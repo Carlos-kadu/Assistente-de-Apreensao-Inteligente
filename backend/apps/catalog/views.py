@@ -1,4 +1,7 @@
-from rest_framework import viewsets
+from rest_framework import viewsets, status
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from rest_framework.exceptions import ValidationError
 
 from apps.catalog.models import DynamicFormTemplate, ObjectCategory
 from apps.catalog.serializers import DynamicFormTemplateSerializer, ObjectCategorySerializer
@@ -12,3 +15,50 @@ class ObjectCategoryViewSet(viewsets.ModelViewSet):
 class DynamicFormTemplateViewSet(viewsets.ModelViewSet):
     queryset = DynamicFormTemplate.objects.select_related("category").all()
     serializer_class = DynamicFormTemplateSerializer
+
+    def perform_update(self, serializer):
+        instance = self.get_object()
+        new_structure = serializer.validated_data.get("estrutura_json")
+
+        # Se mudou a estrutura e já tem registros usando este formulário, cria nova versão
+        if new_structure and instance.estrutura_json != new_structure and instance.is_used:
+            # Desativa a versão atual
+            instance.is_active = False
+            instance.save(update_fields=["is_active"])
+
+            # Cria nova versão
+            DynamicFormTemplate.objects.create(
+                category=instance.category,
+                name=serializer.validated_data.get("name", instance.name),
+                description=serializer.validated_data.get("description", instance.description),
+                estrutura_json=new_structure,
+                versao=instance.versao + 1,
+                is_default=serializer.validated_data.get("is_default", instance.is_default),
+                is_base=serializer.validated_data.get("is_base", instance.is_base),
+                is_active=True,
+            )
+        else:
+            serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.is_used:
+            raise ValidationError(
+                "Não é permitido excluir um formulário que já possui registros vinculados. Inative-o em vez disso."
+            )
+        instance.delete()
+
+    @action(detail=True, methods=["post"])
+    def duplicate(self, request, pk=None):
+        template = self.get_object()
+        new_template = DynamicFormTemplate.objects.create(
+            category=template.category,
+            name=f"{template.name} (Cópia)",
+            description=template.description,
+            estrutura_json=template.estrutura_json,
+            versao=1,
+            is_default=False,
+            is_base=False,
+            is_active=template.is_active,
+        )
+        serializer = self.get_serializer(new_template)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)

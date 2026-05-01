@@ -1,7 +1,5 @@
 from rest_framework import serializers
-
 from apps.catalog.models import DynamicFormTemplate, ObjectCategory
-
 
 class ObjectCategorySerializer(serializers.ModelSerializer):
     class Meta:
@@ -9,11 +7,29 @@ class ObjectCategorySerializer(serializers.ModelSerializer):
         fields = "__all__"
         read_only_fields = ["id", "created_at", "updated_at"]
 
-
 class DynamicFormTemplateSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(source="category.name", read_only=True)
 
     class Meta:
         model = DynamicFormTemplate
-        fields = "__all__"
+        fields = [
+            "id",
+            "category",
+            "category_name",
+            "name",
+            "description",
+            "estrutura_json",
+            "is_default",
+            "is_base",
+            "is_active",
+            "created_at",
+            "updated_at",
+        ]
         read_only_fields = ["id", "created_at", "updated_at", "category_name"]
+
+    def validate_estrutura_json(self, value):
+        if not value:
+            raise serializers.ValidationError("A estrutura do formulário não pode estar vazia.")
+        if not value.get("sections"):
+            raise serializers.ValidationError("O formulário deve possuir ao menos uma seção.")
+        return value
