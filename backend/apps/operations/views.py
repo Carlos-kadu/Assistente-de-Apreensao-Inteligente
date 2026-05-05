@@ -1,4 +1,5 @@
-from rest_framework import viewsets, permissions
+from django.db import transaction
+from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -18,6 +19,21 @@ class OperationViewSet(viewsets.ModelViewSet):
     queryset = Operation.objects.prefetch_related("members__user", "teams", "operation_suspects").all()
     serializer_class = OperationSerializer
     permission_classes = [IsDelegateOrAdmin]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        name = self.request.query_params.get("name")
+        city = self.request.query_params.get("city")
+        is_closed = self.request.query_params.get("is_closed")
+
+        if name:
+            queryset = queryset.filter(name__icontains=name)
+        if city:
+            queryset = queryset.filter(city__icontains=city)
+        if is_closed is not None:
+            queryset = queryset.filter(is_closed=is_closed.lower() == "true")
+
+        return queryset
 
     @action(detail=True, methods=["post"])
     def close(self, request, pk=None):
@@ -54,6 +70,13 @@ class SuspectViewSet(viewsets.ModelViewSet):
     serializer_class = SuspectSerializer
     permission_classes = [IsDelegateOrAdmin]
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        operation_id = self.request.query_params.get("operation")
+        if operation_id:
+            queryset = queryset.filter(operation_id=operation_id)
+        return queryset
+
     def perform_create(self, serializer):
         operation = serializer.validated_data["operation"]
         if operation.is_closed:
@@ -83,7 +106,46 @@ class OperationMemberViewSet(viewsets.ModelViewSet):
             raise ValidationError("Nao e permitido alterar membros de uma operacao encerrada.")
         serializer.save()
 
-    def perform_destroy(self, instance):
-        if instance.operation.is_closed:
-            raise ValidationError("Nao e permitido remover membros de uma operacao encerrada.")
-        instance.delete()
+    @action(detail=False, methods=["post"], url_path="bulk-delete")
+    def bulk_delete(self, request):
+        ids = request.data.get("ids", [])
+        if not ids:
+            return Response({"error": "Campo 'ids' e obrigatorio."}, status=status.HTTP_400_BAD_REQUEST)
+
+        OperationMember.objects.filter(id__in=ids).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=False, methods=["post"], url_path="bulk-create")
+    def bulk_create(self, request):
+        operation_id = request.data.get("operation")
+        team_id = request.data.get("team")
+        user_ids = request.data.get("users", [])
+
+        if not operation_id or not team_id or not user_ids:
+            return Response(
+                {"error": "Campos 'operation', 'team' e 'users' sao obrigatorios."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        operation = Operation.objects.filter(id=operation_id).first()
+        if not operation:
+            return Response({"error": "Operacao nao encontrada."}, status=status.HTTP_404_NOT_FOUND)
+
+        if operation.is_closed:
+            return Response({"error": "Operacao encerrada."}, status=status.HTTP_400_BAD_REQUEST)
+
+        created_members = []
+        with transaction.atomic():
+            for user_id in user_ids:
+                member, created = OperationMember.objects.get_or_create(
+                    operation_id=operation_id,
+                    user_id=user_id,
+                    defaults={"team_id": team_id}
+                )
+                if not created:
+                    member.team_id = team_id
+                    member.save()
+                created_members.append(member)
+
+        serializer = self.get_serializer(created_members, many=True)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)

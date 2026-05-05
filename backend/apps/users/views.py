@@ -20,6 +20,29 @@ class UserViewSet(
 ):
     queryset = User.objects.all().order_by("username")
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        search = self.request.query_params.get("search")
+        role = self.request.query_params.get("role")
+        is_admin = self.request.query_params.get("is_admin")
+        is_active = self.request.query_params.get("is_active")
+
+        if search:
+            from django.db.models import Q
+            queryset = queryset.filter(
+                Q(username__icontains=search) |
+                Q(first_name__icontains=search) |
+                Q(last_name__icontains=search)
+            )
+        if role:
+            queryset = queryset.filter(role__iexact=role)
+        if is_admin is not None:
+            queryset = queryset.filter(is_admin=is_admin.lower() == "true")
+        if is_active is not None:
+            queryset = queryset.filter(is_active=is_active.lower() == "true")
+
+        return queryset
+
     def get_permissions(self):
         if self.action == "me":
             return [permissions.IsAuthenticated()]

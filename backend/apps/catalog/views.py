@@ -11,10 +11,35 @@ class ObjectCategoryViewSet(viewsets.ModelViewSet):
     queryset = ObjectCategory.objects.all()
     serializer_class = ObjectCategorySerializer
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        name = self.request.query_params.get("name")
+        is_active = self.request.query_params.get("is_active")
+
+        if name:
+            queryset = queryset.filter(name__icontains=name)
+        if is_active is not None:
+            queryset = queryset.filter(is_active=is_active.lower() == "true")
+        return queryset
+
 
 class DynamicFormTemplateViewSet(viewsets.ModelViewSet):
     queryset = DynamicFormTemplate.objects.select_related("category").all()
     serializer_class = DynamicFormTemplateSerializer
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        name = self.request.query_params.get("name")
+        is_active = self.request.query_params.get("is_active")
+        category = self.request.query_params.get("category")
+
+        if name:
+            queryset = queryset.filter(name__icontains=name)
+        if is_active is not None:
+            queryset = queryset.filter(is_active=is_active.lower() == "true")
+        if category:
+            queryset = queryset.filter(category_id=category)
+        return queryset
 
     def perform_update(self, serializer):
         instance = self.get_object()
@@ -34,7 +59,6 @@ class DynamicFormTemplateViewSet(viewsets.ModelViewSet):
                 estrutura_json=new_structure,
                 versao=instance.versao + 1,
                 is_default=serializer.validated_data.get("is_default", instance.is_default),
-                is_base=serializer.validated_data.get("is_base", instance.is_base),
                 is_active=True,
             )
         else:
@@ -57,7 +81,6 @@ class DynamicFormTemplateViewSet(viewsets.ModelViewSet):
             estrutura_json=template.estrutura_json,
             versao=1,
             is_default=False,
-            is_base=False,
             is_active=template.is_active,
         )
         serializer = self.get_serializer(new_template)

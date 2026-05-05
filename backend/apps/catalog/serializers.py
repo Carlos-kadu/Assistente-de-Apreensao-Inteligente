@@ -20,7 +20,6 @@ class DynamicFormTemplateSerializer(serializers.ModelSerializer):
             "description",
             "estrutura_json",
             "is_default",
-            "is_base",
             "is_active",
             "created_at",
             "updated_at",

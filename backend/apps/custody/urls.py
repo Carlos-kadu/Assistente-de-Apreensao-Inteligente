@@ -1,12 +1,12 @@
-from django.urls import include, path
+from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 
-from apps.custody.views import SeizureAttachmentViewSet, SeizureRecordViewSet, SeizedItemViewSet
+from apps.custody.views import SeizureRecordViewSet
+
+app_name = "custody"
 
 router = DefaultRouter()
 router.register("records", SeizureRecordViewSet, basename="seizure-record")
-router.register("items", SeizedItemViewSet, basename="seized-item")
-router.register("attachments", SeizureAttachmentViewSet, basename="seizure-attachment")
 
 urlpatterns = [
     path("", include(router.urls)),

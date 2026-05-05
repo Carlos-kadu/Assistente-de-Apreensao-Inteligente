@@ -1,32 +1,16 @@
 from rest_framework import serializers
 
 from apps.catalog.models import ObjectCategory
-from apps.custody.models import SeizureAttachment, SeizureRecord, SeizureStatus, SeizedItem
+from apps.custody.models import SeizureRecord, SeizureStatus
 from apps.operations.serializers import OperationSerializer, SuspectSerializer
-
-
-class SeizedItemSerializer(serializers.ModelSerializer):
-    category_name = serializers.CharField(source="category.name", read_only=True)
-
-    class Meta:
-        model = SeizedItem
-        fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at", "category_name"]
-
-
-class SeizureAttachmentSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = SeizureAttachment
-        fields = "__all__"
-        read_only_fields = ["id", "created_at"]
 
 
 class SeizureRecordSerializer(serializers.ModelSerializer):
     operation_display = OperationSerializer(source="operation", read_only=True)
     suspect_display = SuspectSerializer(source="suspect", read_only=True)
-    category_name = serializers.CharField(source="category.name", read_only=True)
-    items = SeizedItemSerializer(many=True, read_only=True)
-    attachments = SeizureAttachmentSerializer(many=True, read_only=True)
+    form_name = serializers.CharField(source="form_template.name", read_only=True)
+    creator_name = serializers.CharField(source="created_by.get_full_name", read_only=True)
+    approver_name = serializers.CharField(source="approved_by.get_full_name", read_only=True)
     is_locked = serializers.SerializerMethodField()
 
     class Meta:
@@ -37,40 +21,32 @@ class SeizureRecordSerializer(serializers.ModelSerializer):
             "operation_display",
             "suspect",
             "suspect_display",
-            "category",
-            "category_name",
             "form_template",
-            "title",
-            "location_address",
-            "event_date",
+            "form_name",
             "status",
-            "narrative",
             "respostas_json",
-            "duplicate_of",
             "created_by",
-            "updated_by",
+            "creator_name",
+            "approved_by",
+            "approver_name",
             "closed_at",
-            "locked_at",
             "created_at",
             "updated_at",
             "is_locked",
-            "items",
-            "attachments",
         ]
         read_only_fields = [
             "id",
             "created_by",
-            "updated_by",
+            "approved_by",
             "closed_at",
-            "locked_at",
             "created_at",
             "updated_at",
             "operation_display",
             "suspect_display",
-            "category_name",
+            "form_name",
+            "creator_name",
+            "approver_name",
             "is_locked",
-            "items",
-            "attachments",
         ]
 
     def get_is_locked(self, instance):

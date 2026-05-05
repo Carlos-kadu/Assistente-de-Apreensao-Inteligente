@@ -20,7 +20,6 @@ INSTALLED_APPS = [
     "rest_framework",
     "corsheaders",
     "apps.health",
-    "apps.evidence",
     "apps.operations",
     "apps.catalog",
     "apps.custody",

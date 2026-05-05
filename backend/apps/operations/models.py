@@ -100,7 +100,7 @@ class OperationMember(models.Model):
         Operation, on_delete=models.CASCADE, related_name="members", verbose_name=_("Operação")
     )
     team = models.ForeignKey(
-        Team, on_delete=models.SET_NULL, null=True, blank=True, related_name="members", verbose_name=_("Equipe")
+        Team, on_delete=models.CASCADE, related_name="members", verbose_name=_("Equipe")
     )
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,

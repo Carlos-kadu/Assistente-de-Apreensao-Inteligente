@@ -14,8 +14,8 @@ class ObjectCategoryAdmin(admin.ModelAdmin):
 
 @admin.register(DynamicFormTemplate)
 class DynamicFormTemplateAdmin(admin.ModelAdmin):
-    list_display = ["name", "versao", "category", "is_base", "is_default", "is_active", "created_at"]
-    list_filter = ["is_base", "is_default", "is_active", "category", "versao"]
+    list_display = ["name", "versao", "category", "is_default", "is_active", "created_at"]
+    list_filter = ["is_default", "is_active", "category", "versao"]
     search_fields = ["name", "category__name", "description"]
     verbose_name = _("Modelo de Formulário Dinâmico")
     verbose_name_plural = _("Modelos de Formulários Dinâmicos")

@@ -36,7 +36,6 @@ class DynamicFormTemplate(models.Model):
     estrutura_json = models.JSONField(default=dict, verbose_name=_("Estrutura JSON"))
     versao = models.PositiveIntegerField(default=1, verbose_name=_("Versão"))
     is_default = models.BooleanField(default=False, verbose_name=_("Padrão"))
-    is_base = models.BooleanField(default=False, verbose_name=_("Formulário Base"))
     is_active = models.BooleanField(default=True, verbose_name=_("Ativo"))
     created_at = models.DateTimeField(auto_now_add=True, verbose_name=_("Criado em"))
     updated_at = models.DateTimeField(auto_now=True, verbose_name=_("Atualizado em"))
@@ -50,9 +49,6 @@ class DynamicFormTemplate(models.Model):
         return f"{self.name} (v{self.versao})"
 
     def save(self, *args, **kwargs):
-        if self.is_base:
-            # Garante que apenas um formulário seja o base e esteja ativo
-            DynamicFormTemplate.objects.filter(is_base=True).exclude(id=self.id).update(is_base=False)
         super().save(*args, **kwargs)
 
     @property
