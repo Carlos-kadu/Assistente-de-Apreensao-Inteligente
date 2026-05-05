@@ -16,7 +16,6 @@ class UserListScreen extends StatefulWidget {
 
 class _UserListScreenState extends State<UserListScreen> {
   List<Map<String, dynamic>> _users = [];
-  List<Map<String, dynamic>> _filteredUsers = [];
   bool _loading = true;
   bool _isCurrentUserAdmin = false;
   final TextEditingController _searchController = TextEditingController();
@@ -30,7 +29,6 @@ class _UserListScreenState extends State<UserListScreen> {
   void initState() {
     super.initState();
     _checkPermissionsAndFetch();
-    _searchController.addListener(_filterUsers);
   }
 
   Future<void> _checkPermissionsAndFetch() async {
@@ -56,10 +54,14 @@ class _UserListScreenState extends State<UserListScreen> {
   Future<void> _fetchUsers() async {
     setState(() => _loading = true);
     try {
-      final users = await widget.apiClient.listUsers();
+      final users = await widget.apiClient.listUsers(
+        search: _searchController.text,
+        role: _selectedRoleFilter,
+        isAdmin: _isAdminFilter,
+        isActive: _isActiveFilter,
+      );
       setState(() {
         _users = users;
-        _filterUsers();
         _loading = false;
       });
     } catch (e) {
@@ -72,27 +74,6 @@ class _UserListScreenState extends State<UserListScreen> {
         );
       }
     }
-  }
-
-  void _filterUsers() {
-    final query = _searchController.text.toLowerCase();
-    setState(() {
-      _filteredUsers = _users.where((user) {
-        final username = (user['username'] ?? '').toString().toLowerCase();
-        final firstName = (user['first_name'] ?? '').toString().toLowerCase();
-        final lastName = (user['last_name'] ?? '').toString().toLowerCase();
-        final role = (user['role'] ?? '').toString().toLowerCase();
-        final isAdmin = user['is_admin'] as bool? ?? false;
-        final isActive = user['is_active'] as bool? ?? true;
-
-        final matchesSearch = username.contains(query) || firstName.contains(query) || lastName.contains(query);
-        final matchesRole = _selectedRoleFilter == 'Todos' || role == _selectedRoleFilter.toLowerCase();
-        final matchesAdmin = _isAdminFilter == null || isAdmin == _isAdminFilter;
-        final matchesActive = _isActiveFilter == null || isActive == _isActiveFilter;
-
-        return matchesSearch && matchesRole && matchesAdmin && matchesActive;
-      }).toList();
-    });
   }
 
   Future<void> _toggleUserStatus(Map<String, dynamic> user) async {
@@ -185,13 +166,18 @@ class _UserListScreenState extends State<UserListScreen> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: TextField(
               controller: _searchController,
-              decoration: const InputDecoration(
+              onSubmitted: (_) => _fetchUsers(),
+              decoration: InputDecoration(
                 hintText: 'BUSCAR POR NOME OU USERNAME...',
-                hintStyle: TextStyle(fontSize: 12, letterSpacing: 1.1),
-                prefixIcon: Icon(Icons.search, size: 20),
+                hintStyle: const TextStyle(fontSize: 12, letterSpacing: 1.1),
+                prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.send_rounded, size: 20, color: Color(0xFFBEA55A)),
+                  onPressed: _fetchUsers,
+                ),
                 filled: true,
-                fillColor: Color(0xFFF5F5F7),
-                contentPadding: EdgeInsets.symmetric(vertical: 0),
+                fillColor: const Color(0xFFF5F5F7),
+                contentPadding: const EdgeInsets.symmetric(vertical: 0),
               ),
             ),
           ),
@@ -224,8 +210,8 @@ class _UserListScreenState extends State<UserListScreen> {
                           if (value != null) {
                             setState(() {
                               _selectedRoleFilter = value;
-                              _filterUsers();
                             });
+                            _fetchUsers();
                           }
                         },
                       ),
@@ -248,8 +234,8 @@ class _UserListScreenState extends State<UserListScreen> {
                               onChanged: (value) {
                                 setState(() {
                                   _isAdminFilter = value;
-                                  _filterUsers();
                                 });
+                                _fetchUsers();
                               },
                             ),
                           ),
@@ -270,8 +256,8 @@ class _UserListScreenState extends State<UserListScreen> {
                               onChanged: (value) {
                                 setState(() {
                                   _isActiveFilter = value;
-                                  _filterUsers();
                                 });
+                                _fetchUsers();
                               },
                             ),
                           ),
@@ -291,10 +277,10 @@ class _UserListScreenState extends State<UserListScreen> {
                     onRefresh: _fetchUsers,
                     child: ListView.separated(
                       padding: EdgeInsets.zero,
-                      itemCount: _filteredUsers.length,
+                      itemCount: _users.length,
                       separatorBuilder: (context, index) => const Divider(height: 1, color: Color(0xFFEEEEEE)),
                       itemBuilder: (context, index) {
-                        final user = _filteredUsers[index];
+                        final user = _users[index];
                         final role = user['role'] ?? 'agente';
                         final isActive = user['is_active'] ?? true;
                         final isAdmin = user['is_admin'] ?? false;

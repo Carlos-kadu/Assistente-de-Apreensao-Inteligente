@@ -15,15 +15,14 @@ class CategoryListScreen extends StatefulWidget {
 
 class _CategoryListScreenState extends State<CategoryListScreen> {
   List<Map<String, dynamic>> _categories = [];
-  List<Map<String, dynamic>> _filteredCategories = [];
   bool _loading = true;
   final TextEditingController _searchController = TextEditingController();
+  bool? _isActiveFilter;
 
   @override
   void initState() {
     super.initState();
     _fetchCategories();
-    _searchController.addListener(_filterCategories);
   }
 
   @override
@@ -32,24 +31,15 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
     super.dispose();
   }
 
-  void _filterCategories() {
-    final query = _searchController.text.toLowerCase();
-    setState(() {
-      _filteredCategories = _categories.where((category) {
-        final name = (category['name'] ?? '').toString().toLowerCase();
-        final description = (category['description'] ?? '').toString().toLowerCase();
-        return name.contains(query) || description.contains(query);
-      }).toList();
-    });
-  }
-
   Future<void> _fetchCategories() async {
     setState(() => _loading = true);
     try {
-      final categories = await widget.apiClient.listCategories();
+      final categories = await widget.apiClient.listCategories(
+        name: _searchController.text,
+        isActive: _isActiveFilter,
+      );
       setState(() {
         _categories = categories;
-        _filterCategories();
         _loading = false;
       });
     } catch (e) {
@@ -86,16 +76,55 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: TextField(
               controller: _searchController,
-              decoration: const InputDecoration(
+              onSubmitted: (_) => _fetchCategories(),
+              decoration: InputDecoration(
                 hintText: 'BUSCAR CATEGORIA...',
-                hintStyle: TextStyle(fontSize: 12, letterSpacing: 1.1),
-                prefixIcon: Icon(Icons.search, size: 20),
+                hintStyle: const TextStyle(fontSize: 12, letterSpacing: 1.1),
+                prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.send_rounded, size: 20, color: pcdfGold),
+                  onPressed: _fetchCategories,
+                ),
                 filled: true,
-                fillColor: Color(0xFFF5F5F7),
-                contentPadding: EdgeInsets.symmetric(vertical: 0),
+                fillColor: const Color(0xFFF5F5F7),
+                contentPadding: const EdgeInsets.symmetric(vertical: 0),
               ),
             ),
           ),
+          Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              leading: const Icon(Icons.filter_list_rounded, size: 20, color: Colors.grey),
+              title: const Text('FILTROS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.1)),
+              shape: const Border(),
+              collapsedShape: const Border(),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  child: DropdownButtonFormField<bool?>(
+                    value: _isActiveFilter,
+                    style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.bold),
+                    decoration: const InputDecoration(
+                      labelText: 'STATUS DA CATEGORIA',
+                      labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: null, child: Text('TODAS', style: TextStyle(fontSize: 11))),
+                      DropdownMenuItem(value: true, child: Text('ATIVAS', style: TextStyle(fontSize: 11))),
+                      DropdownMenuItem(value: false, child: Text('INATIVAS', style: TextStyle(fontSize: 11))),
+                    ],
+                    onChanged: (value) {
+                      setState(() {
+                        _isActiveFilter = value;
+                      });
+                      _fetchCategories();
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: Color(0xFFEEEEEE)),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator(color: pcdfGold))
@@ -103,10 +132,10 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
                     onRefresh: _fetchCategories,
                     child: ListView.separated(
                       padding: EdgeInsets.zero,
-                      itemCount: _filteredCategories.length,
+                      itemCount: _categories.length,
                       separatorBuilder: (context, index) => const Divider(height: 1, color: Color(0xFFEEEEEE)),
                       itemBuilder: (context, index) {
-                        final category = _filteredCategories[index];
+                        final category = _categories[index];
                         final name = category['name'] ?? 'Categoria';
                         final description = category['description'] ?? '';
                         final isDefault = category['is_default'] == true;

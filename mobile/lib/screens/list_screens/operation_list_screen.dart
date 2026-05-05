@@ -17,7 +17,6 @@ class OperationListScreen extends StatefulWidget {
 
 class _OperationListScreenState extends State<OperationListScreen> {
   List<Map<String, dynamic>> _operations = [];
-  List<Map<String, dynamic>> _filteredOperations = [];
   bool _loading = true;
   bool _canManageOperations = false;
   final TextEditingController _searchController = TextEditingController();
@@ -31,7 +30,6 @@ class _OperationListScreenState extends State<OperationListScreen> {
   void initState() {
     super.initState();
     _checkPermissionsAndFetch();
-    _searchController.addListener(_filterOperations);
   }
 
   Future<void> _checkPermissionsAndFetch() async {
@@ -59,10 +57,12 @@ class _OperationListScreenState extends State<OperationListScreen> {
   Future<void> _fetchOperations() async {
     setState(() => _loading = true);
     try {
-      final operations = await widget.apiClient.listOperations();
+      final operations = await widget.apiClient.listOperations(
+        name: _searchController.text,
+        isClosed: _isClosedFilter,
+      );
       setState(() {
         _operations = operations;
-        _filterOperations();
         _loading = false;
       });
     } catch (e) {
@@ -75,23 +75,6 @@ class _OperationListScreenState extends State<OperationListScreen> {
         );
       }
     }
-  }
-
-  void _filterOperations() {
-    final query = _searchController.text.toLowerCase();
-    setState(() {
-      _filteredOperations = _operations.where((op) {
-        final name = (op['name'] ?? '').toString().toLowerCase();
-        final city = (op['city'] ?? '').toString().toLowerCase();
-        final state = (op['state'] ?? '').toString().toLowerCase();
-        final isClosed = op['is_closed'] as bool? ?? false;
-
-        final matchesSearch = name.contains(query) || city.contains(query) || state.contains(query);
-        final matchesStatus = _isClosedFilter == null || isClosed == _isClosedFilter;
-
-        return matchesSearch && matchesStatus;
-      }).toList();
-    });
   }
 
   Future<void> _toggleOperationStatus(Map<String, dynamic> op) async {
@@ -164,10 +147,15 @@ class _OperationListScreenState extends State<OperationListScreen> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: TextField(
               controller: _searchController,
+              onSubmitted: (_) => _fetchOperations(),
               decoration: InputDecoration(
                 hintText: 'BUSCAR POR NOME OU CIDADE...',
                 hintStyle: const TextStyle(fontSize: 12, letterSpacing: 1.1),
                 prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.send_rounded, size: 20, color: pcdfGold),
+                  onPressed: _fetchOperations,
+                ),
                 filled: true,
                 fillColor: const Color(0xFFF5F5F7),
                 contentPadding: const EdgeInsets.symmetric(vertical: 0),
@@ -199,8 +187,8 @@ class _OperationListScreenState extends State<OperationListScreen> {
                     onChanged: (value) {
                       setState(() {
                         _isClosedFilter = value;
-                        _filterOperations();
                       });
+                      _fetchOperations();
                     },
                   ),
                 ),
@@ -215,10 +203,10 @@ class _OperationListScreenState extends State<OperationListScreen> {
                     onRefresh: _fetchOperations,
                     child: ListView.separated(
                       padding: EdgeInsets.zero,
-                      itemCount: _filteredOperations.length,
+                      itemCount: _operations.length,
                       separatorBuilder: (context, index) => const Divider(height: 1, color: Color(0xFFEEEEEE)),
                       itemBuilder: (context, index) {
-                        final op = _filteredOperations[index];
+                        final op = _operations[index];
                         final name = op['name'] ?? 'Operação';
                         final city = op['city'] ?? '';
                         final state = op['state'] ?? '';

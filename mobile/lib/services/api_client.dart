@@ -167,7 +167,15 @@ class ApiClient {
     }
   }
 
-  Future<List<Map<String, dynamic>>> listUsers() => _getList('/api/users/users/');
+  Future<List<Map<String, dynamic>>> listUsers({String? search, String? role, bool? isAdmin, bool? isActive}) async {
+    final params = <String>[];
+    if (search != null && search.isNotEmpty) params.add('search=$search');
+    if (role != null && role != 'Todos') params.add('role=${role.toLowerCase()}');
+    if (isAdmin != null) params.add('is_admin=$isAdmin');
+    if (isActive != null) params.add('is_active=$isActive');
+    final query = params.isEmpty ? '' : '?${params.join('&')}';
+    return _getList('/api/users/users/$query');
+  }
 
   Future<List<Map<String, dynamic>>> listUserMemberships(int userId) async {
     final response = await _sendWithAuth(() => http.get(
@@ -288,7 +296,21 @@ class ApiClient {
     }
   }
 
-  Future<List<Map<String, dynamic>>> listOperations() => _getList('/api/operations/operations/');
+  Future<List<Map<String, dynamic>>> listSuspects({int? operationId}) async {
+    final params = <String>[];
+    if (operationId != null) params.add('operation=$operationId');
+    final query = params.isEmpty ? '' : '?${params.join('&')}';
+    return _getList('/api/operations/suspects/$query');
+  }
+
+  Future<List<Map<String, dynamic>>> listOperations({String? name, String? city, bool? isClosed}) async {
+    final params = <String>[];
+    if (name != null && name.isNotEmpty) params.add('name=$name');
+    if (city != null && city.isNotEmpty) params.add('city=$city');
+    if (isClosed != null) params.add('is_closed=$isClosed');
+    final query = params.isEmpty ? '' : '?${params.join('&')}';
+    return _getList('/api/operations/operations/$query');
+  }
 
   Future<Map<String, dynamic>> getOperation(int id) async {
     final response = await _sendWithAuth(() => http.get(
@@ -481,6 +503,36 @@ class ApiClient {
     }
   }
 
+  Future<void> createTeamMembersBulk({
+    required int operationId,
+    required int teamId,
+    required List<int> userIds,
+  }) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/operations/members/bulk-create/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({
+            'operation': operationId,
+            'team': teamId,
+            'users': userIds,
+          }),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao cadastrar membros em lote: ${response.body}');
+    }
+  }
+
+  Future<void> deleteTeamMembersBulk(List<int> ids) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/operations/members/bulk-delete/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({'ids': ids}),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao remover membros em lote: ${response.body}');
+    }
+  }
+
   Future<void> updateTeamMember({
     required int id,
     dynamic teamId = -1, // -1 means no change, null means remove from team
@@ -502,7 +554,13 @@ class ApiClient {
     }
   }
 
-  Future<List<Map<String, dynamic>>> listCategories() => _getList('/api/catalog/categories/');
+  Future<List<Map<String, dynamic>>> listCategories({String? name, bool? isActive}) async {
+    final params = <String>[];
+    if (name != null && name.isNotEmpty) params.add('name=$name');
+    if (isActive != null) params.add('is_active=$isActive');
+    final query = params.isEmpty ? '' : '?${params.join('&')}';
+    return _getList('/api/catalog/categories/$query');
+  }
 
   Future<void> createCategory({
     required String name,
@@ -531,7 +589,6 @@ class ApiClient {
     required String description,
     required Map<String, dynamic> estruturaJson,
     required bool isDefault,
-    bool isBase = false,
   }) async {
     final response = await _sendWithAuth(() => http.post(
           Uri.parse('$baseUrl/api/catalog/forms/'),
@@ -542,7 +599,6 @@ class ApiClient {
             'description': description,
             'estrutura_json': estruturaJson,
             'is_default': isDefault,
-            'is_base': isBase,
             'is_active': true,
           }),
         ));
@@ -582,7 +638,6 @@ class ApiClient {
     required String description,
     required Map<String, dynamic> estruturaJson,
     required bool isDefault,
-    bool? isBase,
     bool? isActive,
   }) async {
     final body = <String, dynamic>{
@@ -592,7 +647,6 @@ class ApiClient {
       'estrutura_json': estruturaJson,
       'is_default': isDefault,
     };
-    if (isBase != null) body['is_base'] = isBase;
     if (isActive != null) body['is_active'] = isActive;
 
     final response = await _sendWithAuth(() => http.patch(
@@ -615,6 +669,47 @@ class ApiClient {
     }
   }
 
+  // Custody / Seizure Records
+  Future<List<Map<String, dynamic>>> listSeizureRecords({int? operationId, int? suspectId}) async {
+    var query = '';
+    if (operationId != null || suspectId != null) {
+      final params = <String>[];
+      if (operationId != null) params.add('operation=$operationId');
+      if (suspectId != null) params.add('suspect=$suspectId');
+      query = '?${params.join('&')}';
+    }
+    return _getList('/api/custody/records/$query');
+  }
+
+  Future<Map<String, dynamic>> createSeizureRecord({
+    required int operationId,
+    int? suspectId,
+    required int? formTemplateId,
+    Map<String, dynamic>? respostasJson,
+  }) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/custody/records/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({
+            'operation': operationId,
+            'suspect': suspectId,
+            'form_template': formTemplateId,
+            'respostas_json': respostasJson,
+          }),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao criar auto de apreensão: ${response.body}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
   Future<List<Map<String, dynamic>>> listTeamMembers() => _getList('/api/operations/members/');
-  Future<List<Map<String, dynamic>>> listChecklists() => _getList('/api/catalog/forms/');
+  Future<List<Map<String, dynamic>>> listChecklists({String? name, bool? isActive, int? categoryId}) async {
+    final params = <String>[];
+    if (name != null && name.isNotEmpty) params.add('name=$name');
+    if (isActive != null) params.add('is_active=$isActive');
+    if (categoryId != null) params.add('category=$categoryId');
+    final query = params.isEmpty ? '' : '?${params.join('&')}';
+    return _getList('/api/catalog/forms/$query');
+  }
 }

@@ -99,55 +99,124 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
     );
 
     if (confirmed == true) {
+      _showLoadingOverlay();
       try {
-        for (final id in membershipIds) {
-          await widget.apiClient.updateTeamMember(id: id, teamId: null);
-        }
+        await widget.apiClient.deleteTeamMembersBulk(membershipIds);
         _fetchData();
       } catch (e) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro ao remover integrantes: $e'.toUpperCase())));
+      } finally {
+        _hideLoadingOverlay();
       }
     }
   }
 
   Future<void> _manageTeamMembers(int teamId, String teamName, {required bool isAdding}) async {
-    final availableMembers = isAdding
-        ? _operationMembers.where((m) => m['team'] == null).toList()
-        : _operationMembers.where((m) => m['team'] == teamId).toList();
+    if (!isAdding) {
+      final members = _operationMembers.where((m) => m['team'] == teamId).toList();
+      if (members.isEmpty) return;
 
-    if (availableMembers.isEmpty && isAdding) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Não há agentes disponíveis (sem equipe) nesta operação.'.toUpperCase())));
+      await showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+        builder: (ctx) {
+          return _MemberSelectionSheet(
+            title: 'REMOVER DA EQUIPE $teamName',
+            members: members,
+            onConfirm: (selectedIds) async {
+              Navigator.pop(ctx);
+              _showLoadingOverlay();
+              try {
+                await widget.apiClient.deleteTeamMembersBulk(selectedIds);
+                _fetchData();
+              } catch (e) {
+                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro ao processar: $e'.toUpperCase())));
+              } finally {
+                _hideLoadingOverlay();
+              }
+            },
+            confirmLabel: 'REMOVER',
+            confirmColor: Colors.red,
+          );
+        },
+      );
       return;
     }
 
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-      builder: (ctx) {
-        return _MemberSelectionSheet(
-          title: isAdding ? 'ADICIONAR À EQUIPE $teamName' : 'REMOVER DA EQUIPE $teamName',
-          members: availableMembers,
-          onConfirm: (selectedIds) async {
-            Navigator.pop(ctx);
-            try {
-              for (final id in selectedIds) {
-                await widget.apiClient.updateTeamMember(
-                  id: id,
-                  teamId: isAdding ? teamId : null,
+    // Caso de Adicionar: Buscar usuários que não estão na operação
+    _showLoadingOverlay();
+    try {
+      final allUsers = await widget.apiClient.listUsers();
+      final opMemberUserIds = _operationMembers.map((m) => m['user'] as int).toSet();
+      final availableUsers = allUsers.where((u) => !opMemberUserIds.contains(u['id'])).toList();
+
+      _hideLoadingOverlay();
+
+      if (availableUsers.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Não há agentes disponíveis no sistema para esta operação.'.toUpperCase())));
+        return;
+      }
+
+      await showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+        builder: (ctx) {
+          return _MemberSelectionSheet(
+            title: 'ADICIONAR À EQUIPE $teamName',
+            members: availableUsers.map((u) => {
+              'id': u['id'],
+              'user_display': '${u['first_name'] ?? ''} ${u['last_name'] ?? ''}'.trim().isEmpty ? u['username'] : '${u['first_name'] ?? ''} ${u['last_name'] ?? ''}'.trim(),
+            }).toList(),
+            onConfirm: (selectedUserIds) async {
+              Navigator.pop(ctx);
+              _showLoadingOverlay();
+              try {
+                await widget.apiClient.createTeamMembersBulk(
+                  operationId: widget.operationId,
+                  teamId: teamId,
+                  userIds: selectedUserIds,
                 );
+                _fetchData();
+              } catch (e) {
+                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro ao processar: $e'.toUpperCase())));
+              } finally {
+                _hideLoadingOverlay();
               }
-              _fetchData();
-            } catch (e) {
-              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro ao processar: $e'.toUpperCase())));
-            }
-          },
-          confirmLabel: isAdding ? 'ADICIONAR' : 'REMOVER',
-          confirmColor: isAdding ? const Color(0xFFBEA55A) : Colors.red,
+            },
+            confirmLabel: 'ADICIONAR',
+            confirmColor: const Color(0xFFBEA55A),
+          );
+        },
+      );
+    } catch (e) {
+      _hideLoadingOverlay();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro ao carregar usuários: $e'.toUpperCase())));
+    }
+  }
+
+  void _showLoadingOverlay() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return const PopScope(
+          canPop: false,
+          child: Center(
+            child: CircularProgressIndicator(color: Color(0xFFBEA55A)),
+          ),
         );
       },
     );
+  }
+
+  void _hideLoadingOverlay() {
+    if (Navigator.canPop(context)) {
+      Navigator.pop(context);
+    }
   }
 
   @override

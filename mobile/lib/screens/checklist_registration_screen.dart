@@ -28,7 +28,6 @@ class _ChecklistRegistrationScreenState extends State<ChecklistRegistrationScree
   List<Map<String, dynamic>> _categories = [];
   int? _selectedCategory;
   bool _isDefault = false;
-  bool _isBase = false;
   bool _isActive = true;
 
   final List<SectionModel> _sections = [];
@@ -40,7 +39,6 @@ class _ChecklistRegistrationScreenState extends State<ChecklistRegistrationScree
       _nameController.text = widget.checklistToEdit!['name']?.toString() ?? '';
       _descriptionController.text = widget.checklistToEdit!['description']?.toString() ?? '';
       _isDefault = widget.checklistToEdit!['is_default'] == true;
-      _isBase = widget.checklistToEdit!['is_base'] == true;
       _isActive = widget.checklistToEdit!['is_active'] ?? true;
       _selectedCategory = widget.checklistToEdit!['category'] as int?;
 
@@ -100,8 +98,8 @@ class _ChecklistRegistrationScreenState extends State<ChecklistRegistrationScree
 
     final estruturaJson = {
       "version": 1,
-      "tipo": _isBase ? "base" : (_selectedCategory != null ? "especifico" : "custom"),
-      "herda_base": !_isBase,
+      "tipo": _selectedCategory != null ? "especifico" : "custom",
+      "herda_base": false,
       "sections": _sections.map((s) => s.toJson()).toList(),
     };
 
@@ -122,7 +120,6 @@ class _ChecklistRegistrationScreenState extends State<ChecklistRegistrationScree
           description: _descriptionController.text.trim(),
           estruturaJson: estruturaJson,
           isDefault: _isDefault,
-          isBase: _isBase,
           isActive: _isActive,
         );
       } else {
@@ -132,7 +129,6 @@ class _ChecklistRegistrationScreenState extends State<ChecklistRegistrationScree
           description: _descriptionController.text.trim(),
           estruturaJson: estruturaJson,
           isDefault: _isDefault,
-          isBase: _isBase,
         );
       }
       if (!mounted) return;
@@ -296,14 +292,6 @@ class _ChecklistRegistrationScreenState extends State<ChecklistRegistrationScree
           value: _isActive,
           title: const Text('CHECKLIST ATIVO', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
           onChanged: (value) => setState(() => _isActive = value),
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          activeColor: pcdfGold,
-          value: _isBase,
-          title: const Text('FORMULÁRIO BASE', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-          subtitle: const Text('SELECIONE SE ESTE FOR O FORMULÁRIO COM CAMPOS COMUNS', style: TextStyle(fontSize: 10)),
-          onChanged: (value) => setState(() => _isBase = value),
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,

@@ -15,18 +15,54 @@ class ChecklistListScreen extends StatefulWidget {
 
 class _ChecklistListScreenState extends State<ChecklistListScreen> {
   List<Map<String, dynamic>> _checklists = [];
+  List<Map<String, dynamic>> _categories = [];
   bool _loading = true;
+  final TextEditingController _searchController = TextEditingController();
+  bool? _isActiveFilter;
+  int? _selectedCategory;
 
   @override
   void initState() {
     super.initState();
-    _fetchChecklists();
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    setState(() => _loading = true);
+    try {
+      final results = await Future.wait([
+        widget.apiClient.listChecklists(
+          name: _searchController.text,
+          isActive: _isActiveFilter,
+          categoryId: _selectedCategory,
+        ),
+        widget.apiClient.listCategories(),
+      ]);
+      setState(() {
+        _checklists = results[0];
+        _categories = results[1];
+        _loading = false;
+      });
+    } catch (e) {
+      setState(() => _loading = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('ERRO AO CARREGAR DADOS: $e'.toUpperCase()),
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _fetchChecklists() async {
     setState(() => _loading = true);
     try {
-      final checklists = await widget.apiClient.listChecklists();
+      final checklists = await widget.apiClient.listChecklists(
+        name: _searchController.text,
+        isActive: _isActiveFilter,
+        categoryId: _selectedCategory,
+      );
       setState(() {
         _checklists = checklists;
         _loading = false;
@@ -43,8 +79,10 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
     }
   }
 
-  void _filterChecklists() {
-    // Implementar se necessário futuramente, por enquanto apenas recarrega
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _duplicateChecklist(int id) async {
@@ -101,124 +139,199 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
         onLogout: widget.onLogout,
         selectedLabel: 'Checklists',
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator(color: pcdfGold))
-          : RefreshIndicator(
-              onRefresh: _fetchChecklists,
-              child: ListView.separated(
-                padding: EdgeInsets.zero,
-                itemCount: _checklists.length,
-                separatorBuilder: (context, index) => const Divider(height: 1, color: Color(0xFFEEEEEE)),
-                itemBuilder: (context, index) {
-                  final checklist = _checklists[index];
-                  final name = checklist['name'] ?? 'Checklist';
-                  final description = checklist['description'] ?? '';
-                  final isDefault = checklist['is_default'] == true;
-                  final isBase = checklist['is_base'] == true;
-                  final isActive = checklist['is_active'] ?? true;
-
-                  return ListTile(
-                    onTap: () async {
-                      final updated = await Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (context) => ChecklistRegistrationScreen(
-                            apiClient: widget.apiClient,
-                            onLogout: widget.onLogout,
-                            checklistToEdit: checklist,
-                          ),
-                        ),
-                      );
-                      if (updated == true) _fetchChecklists();
-                    },
-                    leading: Opacity(
-                      opacity: isActive ? 1.0 : 0.5,
-                      child: Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: pcdfGold.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(
-                          isBase ? Icons.account_tree_rounded : (isDefault ? Icons.star_rounded : Icons.checklist_rounded),
-                          color: pcdfGold,
-                          size: 24,
-                        ),
-                      ),
-                    ),
-                    title: Text(
-                      name.toUpperCase(),
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                        letterSpacing: 1.1,
-                        color: isActive ? Colors.black : Colors.grey,
-                      ),
-                    ),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (description.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              description.toUpperCase(),
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                color: isActive ? Colors.grey : Colors.grey[400],
-                                letterSpacing: 1.1,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        if (isBase)
-                          Container(
-                            margin: const EdgeInsets.only(top: 4),
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Colors.blue.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: const Text('FORMULÁRIO BASE', style: TextStyle(fontSize: 9, color: Colors.blue, fontWeight: FontWeight.bold)),
-                          ),
-                      ],
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Switch(
-                          value: isActive,
-                          activeColor: pcdfGold,
-                          onChanged: (val) => _toggleStatus(checklist, val),
-                        ),
-                        PopupMenuButton<String>(
-                          icon: const Icon(Icons.more_vert, color: Colors.grey),
-                          onSelected: (val) {
-                            if (val == 'duplicate') {
-                              _duplicateChecklist(checklist['id']);
-                            }
-                          },
-                          itemBuilder: (ctx) => [
-                            const PopupMenuItem(
-                              value: 'duplicate',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.copy_rounded, size: 18),
-                                  SizedBox(width: 12),
-                                  Text('DUPLICAR', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  );
-                },
+      body: Column(
+        children: [
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: TextField(
+              controller: _searchController,
+              onSubmitted: (_) => _fetchChecklists(),
+              decoration: InputDecoration(
+                hintText: 'BUSCAR CHECKLIST...',
+                hintStyle: const TextStyle(fontSize: 12, letterSpacing: 1.1),
+                prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.send_rounded, size: 20, color: pcdfGold),
+                  onPressed: _fetchChecklists,
+                ),
+                filled: true,
+                fillColor: const Color(0xFFF5F5F7),
+                contentPadding: const EdgeInsets.symmetric(vertical: 0),
               ),
             ),
+          ),
+          Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              leading: const Icon(Icons.filter_list_rounded, size: 20, color: Colors.grey),
+              title: const Text('FILTROS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.1)),
+              shape: const Border(),
+              collapsedShape: const Border(),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  child: Column(
+                    children: [
+                      DropdownButtonFormField<int?>(
+                        value: _selectedCategory,
+                        style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.bold),
+                        decoration: const InputDecoration(
+                          labelText: 'CATEGORIA',
+                          labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
+                        ),
+                        items: [
+                          const DropdownMenuItem(value: null, child: Text('TODAS', style: TextStyle(fontSize: 11))),
+                          ..._categories.map((c) => DropdownMenuItem(
+                            value: c['id'] as int,
+                            child: Text(c['name'].toString().toUpperCase(), style: const TextStyle(fontSize: 11)),
+                          )),
+                        ],
+                        onChanged: (value) {
+                          setState(() {
+                            _selectedCategory = value;
+                          });
+                          _fetchChecklists();
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<bool?>(
+                        value: _isActiveFilter,
+                        style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.bold),
+                        decoration: const InputDecoration(
+                          labelText: 'STATUS DO CHECKLIST',
+                          labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
+                        ),
+                        items: const [
+                          DropdownMenuItem(value: null, child: Text('TODOS', style: TextStyle(fontSize: 11))),
+                          DropdownMenuItem(value: true, child: Text('ATIVOS', style: TextStyle(fontSize: 11))),
+                          DropdownMenuItem(value: false, child: Text('INATIVOS', style: TextStyle(fontSize: 11))),
+                        ],
+                        onChanged: (value) {
+                          setState(() {
+                            _isActiveFilter = value;
+                          });
+                          _fetchChecklists();
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: Color(0xFFEEEEEE)),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator(color: pcdfGold))
+                : RefreshIndicator(
+                    onRefresh: _fetchChecklists,
+                    child: ListView.separated(
+                      padding: EdgeInsets.zero,
+                      itemCount: _checklists.length,
+                      separatorBuilder: (context, index) => const Divider(height: 1, color: Color(0xFFEEEEEE)),
+                      itemBuilder: (context, index) {
+                        final checklist = _checklists[index];
+                        final name = checklist['name'] ?? 'Checklist';
+                        final description = checklist['description'] ?? '';
+                        final isDefault = checklist['is_default'] == true;
+                        final isActive = checklist['is_active'] ?? true;
+
+                        return ListTile(
+                          onTap: () async {
+                            final updated = await Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) => ChecklistRegistrationScreen(
+                                  apiClient: widget.apiClient,
+                                  onLogout: widget.onLogout,
+                                  checklistToEdit: checklist,
+                                ),
+                              ),
+                            );
+                            if (updated == true) _fetchChecklists();
+                          },
+                          leading: Opacity(
+                            opacity: isActive ? 1.0 : 0.5,
+                            child: Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: pcdfGold.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(
+                                isDefault ? Icons.star_rounded : Icons.checklist_rounded,
+                                color: pcdfGold,
+                                size: 24,
+                              ),
+                            ),
+                          ),
+                          title: Text(
+                            name.toUpperCase(),
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                              letterSpacing: 1.1,
+                              color: isActive ? Colors.black : Colors.grey,
+                            ),
+                          ),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (description.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    description.toUpperCase(),
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: isActive ? Colors.grey : Colors.grey[400],
+                                      letterSpacing: 1.1,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Switch(
+                                value: isActive,
+                                activeColor: pcdfGold,
+                                onChanged: (val) => _toggleStatus(checklist, val),
+                              ),
+                              PopupMenuButton<String>(
+                                icon: const Icon(Icons.more_vert, color: Colors.grey),
+                                onSelected: (val) {
+                                  if (val == 'duplicate') {
+                                    _duplicateChecklist(checklist['id']);
+                                  }
+                                },
+                                itemBuilder: (ctx) => [
+                                  const PopupMenuItem(
+                                    value: 'duplicate',
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.copy_rounded, size: 18),
+                                        SizedBox(width: 12),
+                                        Text('DUPLICAR', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
           await Navigator.of(context).push(

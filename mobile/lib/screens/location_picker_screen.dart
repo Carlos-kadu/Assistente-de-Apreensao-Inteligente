@@ -42,39 +42,65 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
           ),
         ],
       ),
-      body: FlutterMap(
-        mapController: _mapController,
-        options: MapOptions(
-          initialCenter: _selectedLocation ?? defaultLocation,
-          initialZoom: 13,
-          onTap: (tapPosition, point) {
-            setState(() => _selectedLocation = point);
-          },
-        ),
+      body: Stack(
         children: [
-          TileLayer(
-            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-            userAgentPackageName: 'com.example.apreensao_inteligente_mobile',
+          FlutterMap(
+            mapController: _mapController,
+            options: MapOptions(
+              initialCenter: _selectedLocation ?? defaultLocation,
+              initialZoom: 13,
+              onTap: (tapPosition, point) {
+                setState(() => _selectedLocation = point);
+              },
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.example.apreensao_inteligente_mobile',
+              ),
+              if (_selectedLocation != null)
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: _selectedLocation!,
+                      width: 80,
+                      height: 80,
+                      child: const Icon(Icons.location_on, color: Colors.red, size: 40),
+                    ),
+                  ],
+                ),
+            ],
           ),
-          if (_selectedLocation != null)
-            MarkerLayer(
-              markers: [
-                Marker(
-                  point: _selectedLocation!,
-                  width: 80,
-                  height: 80,
-                  child: const Icon(Icons.location_on, color: Colors.red, size: 40),
+          Positioned(
+            right: 16,
+            bottom: 80,
+            child: Column(
+              children: [
+                FloatingActionButton(
+                  heroTag: 'zoom_in',
+                  mini: true,
+                  backgroundColor: Colors.white,
+                  onPressed: () => _mapController.move(_mapController.camera.center, _mapController.camera.zoom + 1),
+                  child: const Icon(Icons.add, color: Colors.black87),
+                ),
+                const SizedBox(height: 8),
+                FloatingActionButton(
+                  heroTag: 'zoom_out',
+                  mini: true,
+                  backgroundColor: Colors.white,
+                  onPressed: () => _mapController.move(_mapController.camera.center, _mapController.camera.zoom - 1),
+                  child: const Icon(Icons.remove, color: Colors.black87),
                 ),
               ],
             ),
+          ),
         ],
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'recenter',
         backgroundColor: Colors.white,
         onPressed: () {
-          if (_selectedLocation != null) {
-            _mapController.move(_selectedLocation!, 15);
-          }
+          _mapController.move(_selectedLocation ?? defaultLocation, 13);
         },
         child: const Icon(Icons.my_location, color: pcdfGold),
       ),

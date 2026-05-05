@@ -93,6 +93,7 @@ class _TeamRegistrationScreenState extends State<TeamRegistrationScreen> {
     }
 
     setState(() => _saving = true);
+    _showLoadingOverlay();
     try {
       if (_isEditing) {
         await widget.apiClient.updateTeam(
@@ -109,27 +110,48 @@ class _TeamRegistrationScreenState extends State<TeamRegistrationScreen> {
 
         final teamId = team['id'] as int;
 
-        for (final userId in _selectedUserIds) {
-          await widget.apiClient.createTeamMember(
+        if (_selectedUserIds.isNotEmpty) {
+          await widget.apiClient.createTeamMembersBulk(
             operationId: widget.operationId,
-            userId: userId,
-            role: 'AGENT',
-            isPrimary: false,
             teamId: teamId,
+            userIds: _selectedUserIds.toList(),
           );
         }
       }
 
+      _hideLoadingOverlay();
       if (mounted) {
         Navigator.pop(context, true);
       }
     } catch (e) {
+      _hideLoadingOverlay();
       setState(() => _saving = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text('ERRO AO SALVAR: $e'.toUpperCase()),
         ));
       }
+    }
+  }
+
+  void _showLoadingOverlay() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return const PopScope(
+          canPop: false,
+          child: Center(
+            child: CircularProgressIndicator(color: Color(0xFFBEA55A)),
+          ),
+        );
+      },
+    );
+  }
+
+  void _hideLoadingOverlay() {
+    if (Navigator.canPop(context)) {
+      Navigator.pop(context);
     }
   }
 
