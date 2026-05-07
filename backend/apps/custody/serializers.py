@@ -1,17 +1,44 @@
 from rest_framework import serializers
 
 from apps.catalog.models import ObjectCategory
-from apps.custody.models import SeizureRecord, SeizureStatus
+from apps.custody.models import SeizureItem, SeizureRecord
 from apps.operations.serializers import OperationSerializer, SuspectSerializer
+
+
+class SeizureItemSerializer(serializers.ModelSerializer):
+    form_name = serializers.CharField(source="form_template.name", read_only=True)
+    form_version = serializers.IntegerField(source="form_template.versao", read_only=True)
+
+    class Meta:
+        model = SeizureItem
+        fields = [
+            "id",
+            "seizure_record",
+            "form_template",
+            "form_name",
+            "form_version",
+            "respostas_json",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "form_name", "form_version", "created_at", "updated_at"]
+
+    def validate(self, attrs):
+        instance = getattr(self, "instance", None)
+        seizure_record = attrs.get("seizure_record") or getattr(instance, "seizure_record", None)
+        if seizure_record and seizure_record.is_locked():
+            raise serializers.ValidationError("Nao e permitido editar itens de um auto encerrado.")
+        return attrs
 
 
 class SeizureRecordSerializer(serializers.ModelSerializer):
     operation_display = OperationSerializer(source="operation", read_only=True)
     suspect_display = SuspectSerializer(source="suspect", read_only=True)
-    form_name = serializers.CharField(source="form_template.name", read_only=True)
     creator_name = serializers.CharField(source="created_by.get_full_name", read_only=True)
     approver_name = serializers.CharField(source="approved_by.get_full_name", read_only=True)
     is_locked = serializers.SerializerMethodField()
+    items = SeizureItemSerializer(many=True, read_only=True)
+    items_count = serializers.SerializerMethodField()
 
     class Meta:
         model = SeizureRecord
@@ -21,10 +48,7 @@ class SeizureRecordSerializer(serializers.ModelSerializer):
             "operation_display",
             "suspect",
             "suspect_display",
-            "form_template",
-            "form_name",
             "status",
-            "respostas_json",
             "created_by",
             "creator_name",
             "approved_by",
@@ -33,6 +57,8 @@ class SeizureRecordSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
             "is_locked",
+            "items",
+            "items_count",
         ]
         read_only_fields = [
             "id",
@@ -43,14 +69,18 @@ class SeizureRecordSerializer(serializers.ModelSerializer):
             "updated_at",
             "operation_display",
             "suspect_display",
-            "form_name",
             "creator_name",
             "approver_name",
             "is_locked",
+            "items",
+            "items_count",
         ]
 
     def get_is_locked(self, instance):
         return instance.is_locked()
+
+    def get_items_count(self, instance):
+        return instance.items.count()
 
     def validate(self, attrs):
         instance = getattr(self, "instance", None)

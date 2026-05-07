@@ -3,7 +3,7 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from apps.catalog.models import ObjectCategory, DynamicFormTemplate
+from apps.catalog.models import DynamicFormTemplate
 from apps.operations.models import Operation, Suspect
 
 
@@ -25,17 +25,9 @@ class SeizureRecord(models.Model):
         related_name="seizure_records",
         verbose_name=_("Suspeito/Alvo"),
     )
-    form_template = models.ForeignKey(
-        DynamicFormTemplate,
-        on_delete=models.PROTECT,
-        related_name="seizure_records",
-        verbose_name=_("Modelo de Formulário"),
-    )
     status = models.CharField(
         max_length=20, choices=SeizureStatus.choices, default=SeizureStatus.DRAFT, verbose_name=_("Status")
     )
-    respostas_json = models.JSONField(default=dict, blank=True, verbose_name=_("Dados do Auto (JSON)"))
-
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -64,7 +56,7 @@ class SeizureRecord(models.Model):
 
     def __str__(self) -> str:
         target = self.suspect.name if self.suspect else "Sem Alvo"
-        return f"Auto {self.id} - {target} ({self.form_template.name})"
+        return f"Auto {self.id} - {target}"
 
     def is_locked(self) -> bool:
         return self.status == SeizureStatus.CLOSED or self.operation.is_closed
@@ -73,3 +65,29 @@ class SeizureRecord(models.Model):
         self.status = SeizureStatus.CLOSED
         self.closed_at = self.closed_at or timezone.now()
         self.save(update_fields=["status", "closed_at", "updated_at"])
+
+
+class SeizureItem(models.Model):
+    seizure_record = models.ForeignKey(
+        SeizureRecord,
+        on_delete=models.CASCADE,
+        related_name="items",
+        verbose_name=_("Auto de Apreensão"),
+    )
+    form_template = models.ForeignKey(
+        DynamicFormTemplate,
+        on_delete=models.PROTECT,
+        related_name="seizure_items",
+        verbose_name=_("Modelo de Formulário"),
+    )
+    respostas_json = models.JSONField(default=dict, blank=True, verbose_name=_("Dados do Item (JSON)"))
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name=_("Criado em"))
+    updated_at = models.DateTimeField(auto_now=True, verbose_name=_("Atualizado em"))
+
+    class Meta:
+        verbose_name = _("Item do Auto")
+        verbose_name_plural = _("Itens do Auto")
+        ordering = ["id"]
+
+    def __str__(self) -> str:
+        return f"Item {self.id} - Auto {self.seizure_record_id} ({self.form_template.name})"
