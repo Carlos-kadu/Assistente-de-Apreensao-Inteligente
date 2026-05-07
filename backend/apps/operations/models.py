@@ -118,3 +118,33 @@ class OperationMember(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user} - {self.operation.name}"
+
+
+class OperationApprovalPermission(models.Model):
+    operation = models.ForeignKey(
+        Operation, on_delete=models.CASCADE, related_name="approval_permissions", verbose_name=_("Operação")
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="operation_approval_permissions",
+        verbose_name=_("Usuário"),
+    )
+    granted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="granted_operation_approval_permissions",
+        verbose_name=_("Concedido por"),
+    )
+    granted_at = models.DateTimeField(auto_now_add=True, verbose_name=_("Concedido em"))
+
+    class Meta:
+        verbose_name = _("Permissão de Aprovação de Auto")
+        verbose_name_plural = _("Permissões de Aprovação de Auto")
+        unique_together = [("operation", "user")]
+        ordering = ["operation_id", "user_id"]
+
+    def __str__(self) -> str:
+        return f"{self.user} pode aprovar autos da operação {self.operation.name}"

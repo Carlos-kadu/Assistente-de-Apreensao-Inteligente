@@ -4,8 +4,9 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from apps.operations.models import Operation, OperationMember, Team, Suspect
+from apps.operations.models import Operation, OperationApprovalPermission, OperationMember, Team, Suspect
 from apps.operations.serializers import (
+    OperationApprovalPermissionSerializer,
     OperationCloseSerializer,
     OperationMemberSerializer,
     OperationSerializer,
@@ -148,4 +149,50 @@ class OperationMemberViewSet(viewsets.ModelViewSet):
                 created_members.append(member)
 
         serializer = self.get_serializer(created_members, many=True)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class OperationApprovalPermissionViewSet(viewsets.ModelViewSet):
+    queryset = OperationApprovalPermission.objects.select_related("operation", "user", "granted_by").all()
+    serializer_class = OperationApprovalPermissionSerializer
+    permission_classes = [IsDelegateOrAdmin]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        operation_id = self.request.query_params.get("operation")
+        if operation_id:
+            queryset = queryset.filter(operation_id=operation_id)
+        return queryset
+
+    def perform_create(self, serializer):
+        serializer.save(granted_by=self.request.user if self.request.user.is_authenticated else None)
+
+    @action(detail=False, methods=["post"], url_path="bulk-create")
+    def bulk_create(self, request):
+        operation_id = request.data.get("operation")
+        user_ids = request.data.get("users", [])
+
+        if not operation_id or not user_ids:
+            return Response(
+                {"error": "Campos 'operation' e 'users' sao obrigatorios."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        operation = Operation.objects.filter(id=operation_id).first()
+        if not operation:
+            return Response({"error": "Operacao nao encontrada."}, status=status.HTTP_404_NOT_FOUND)
+
+        granted_by = request.user if request.user.is_authenticated else None
+
+        created_permissions = []
+        with transaction.atomic():
+            for user_id in user_ids:
+                permission, created = OperationApprovalPermission.objects.get_or_create(
+                    operation_id=operation_id,
+                    user_id=user_id,
+                    defaults={"granted_by": granted_by}
+                )
+                created_permissions.append(permission)
+
+        serializer = self.get_serializer(created_permissions, many=True)
         return Response(serializer.data, status=status.HTTP_201_CREATED)

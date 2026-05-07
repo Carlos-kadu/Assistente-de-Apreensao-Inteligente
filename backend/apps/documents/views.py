@@ -20,7 +20,9 @@ class GeneratedDocumentViewSet(viewsets.ReadOnlyModelViewSet):
 @api_view(["POST"])
 def generate_seizure_pdf_view(request, pk):
     seizure_record = get_object_or_404(
-        SeizureRecord.objects.select_related("operation", "suspect", "category").prefetch_related("items", "attachments"),
+        SeizureRecord.objects.select_related("operation", "suspect", "created_by", "approved_by").prefetch_related(
+            "items__form_template"
+        ),
         pk=pk,
     )
 
@@ -31,7 +33,7 @@ def generate_seizure_pdf_view(request, pk):
         )
 
     pdf_bytes = SeizurePdfBuilder().build(seizure_record)
-    base_name = slugify(seizure_record.title) or f"seizure-{seizure_record.pk}"
+    base_name = slugify(f"auto-apreensao-{seizure_record.pk}") or f"seizure-{seizure_record.pk}"
     filename = f"{base_name}-{seizure_record.pk}.pdf"
 
     with transaction.atomic():

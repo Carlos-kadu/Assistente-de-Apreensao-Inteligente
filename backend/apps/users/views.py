@@ -26,6 +26,7 @@ class UserViewSet(
         role = self.request.query_params.get("role")
         is_admin = self.request.query_params.get("is_admin")
         is_active = self.request.query_params.get("is_active")
+        exclude_operation_permission = self.request.query_params.get("exclude_operation_permission")
 
         if search:
             from django.db.models import Q
@@ -40,6 +41,11 @@ class UserViewSet(
             queryset = queryset.filter(is_admin=is_admin.lower() == "true")
         if is_active is not None:
             queryset = queryset.filter(is_active=is_active.lower() == "true")
+
+        if exclude_operation_permission:
+            queryset = queryset.exclude(
+                operation_approval_permissions__operation_id=exclude_operation_permission
+            )
 
         return queryset
 
