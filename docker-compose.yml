@@ -14,9 +14,8 @@ services:
       - DJANGO_SECRET_KEY=${DJANGO_SECRET_KEY}
       - DATABASE_URL=${DATABASE_URL}
       - CORS_ALLOW_ALL=${CORS_ALLOW_ALL}
-      - LLM_API_BASE_URL=${LLM_API_BASE_URL}
-      - LLM_MODEL=${LLM_MODEL}
-      - LLM_TIMEOUT_SECONDS=${LLM_TIMEOUT_SECONDS}
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY}
+      - GOOGLE_AI_MODEL=${GOOGLE_AI_MODEL}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
