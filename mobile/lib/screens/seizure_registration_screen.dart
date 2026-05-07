@@ -1,4 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import '../services/api_client.dart';
 
 class SeizureRegistrationScreen extends StatefulWidget {
@@ -6,12 +9,14 @@ class SeizureRegistrationScreen extends StatefulWidget {
     super.key,
     required this.apiClient,
     required this.operationId,
+    required this.seizureRecordId,
     this.suspectId,
     required this.checklist,
   });
 
   final ApiClient apiClient;
   final int operationId;
+  final int seizureRecordId;
   final int? suspectId;
   final Map<String, dynamic> checklist;
 
@@ -24,36 +29,144 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
 
   final Map<String, dynamic> _responses = {};
   final Map<String, dynamic> _followups = {};
+  final Map<String, TextEditingController> _controllers = {};
+
   bool _saving = false;
-  int? _selectedSuspectId;
-  List<Map<String, dynamic>> _suspects = [];
-  bool _loadingSuspects = false;
+  bool _analyzing = false;
+
+  final List<XFile> _selectedImages = [];
+  final ImagePicker _picker = ImagePicker();
 
   @override
   void initState() {
     super.initState();
-    _selectedSuspectId = widget.suspectId;
-    if (_selectedSuspectId == null) {
-      _fetchSuspects();
+    _initializeControllers();
+  }
+
+  void _initializeControllers() {
+    final structure = widget.checklist['estrutura_json'] as Map<String, dynamic>?;
+    if (structure == null) return;
+
+    final sections = structure['sections'] as List? ?? [];
+    for (var sec in sections) {
+      final questions = sec['perguntas'] as List? ?? [];
+      for (var q in questions) {
+        _createControllerForQuestion(q);
+      }
     }
   }
 
-  Future<void> _fetchSuspects() async {
-    setState(() => _loadingSuspects = true);
-    try {
-      final data = await widget.apiClient.listSuspects(operationId: widget.operationId);
-      setState(() {
-        _suspects = data;
-        _loadingSuspects = false;
-      });
-    } catch (e) {
-      setState(() => _loadingSuspects = false);
+  void _createControllerForQuestion(Map<String, dynamic> q, {String? parentId}) {
+    final String id = q['id'];
+    final String type = q['tipo'] ?? 'shorttext';
+
+    if (type == 'shorttext' || type == 'longtext' || type == 'number') {
+      _controllers[id] = TextEditingController();
+    }
+
+    if (q['followups'] != null) {
+      for (var f in (q['followups'] as List)) {
+        _createControllerForQuestion(f, parentId: id);
+      }
     }
   }
 
   @override
   void dispose() {
+    for (var c in _controllers.values) {
+      c.dispose();
+    }
     super.dispose();
+  }
+
+  Future<void> _pickImages() async {
+    if (_selectedImages.length >= 5) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('LIMITE DE 5 FOTOS ATINGIDO')),
+      );
+      return;
+    }
+
+    final List<XFile> images = await _picker.pickMultiImage(limit: 5 - _selectedImages.length);
+    if (images.isNotEmpty) {
+      setState(() {
+        _selectedImages.addAll(images);
+      });
+    }
+  }
+
+  Future<void> _takePhoto() async {
+    if (_selectedImages.length >= 5) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('LIMITE DE 5 FOTOS ATINGIDO')),
+      );
+      return;
+    }
+
+    final XFile? photo = await _picker.pickImage(source: ImageSource.camera);
+    if (photo != null) {
+      setState(() {
+        _selectedImages.add(photo);
+      });
+    }
+  }
+
+  Future<void> _analyzeWithAI() async {
+    if (_selectedImages.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('ANEXE AO MENOS UMA FOTO PARA ANALISE')),
+      );
+      return;
+    }
+
+    setState(() => _analyzing = true);
+    try {
+      final result = await widget.apiClient.analyzeSeizureItem(
+        structure: widget.checklist['estrutura_json'],
+        imagePaths: _selectedImages.map((e) => e.path).toList(),
+      );
+
+      if (result.containsKey('respostas')) {
+        setState(() {
+          final aiRespostas = result['respostas'] as Map<String, dynamic>;
+          final aiFollowups = result['followups'] as Map<String, dynamic>? ?? {};
+
+          aiRespostas.forEach((key, value) {
+            if (value != null && value.toString().isNotEmpty) {
+              _responses[key] = value;
+              if (_controllers.containsKey(key)) {
+                _controllers[key]!.text = value.toString();
+              }
+            }
+          });
+
+          aiFollowups.forEach((parentKey, children) {
+            if (children is Map) {
+              _followups[parentKey] ??= {};
+              children.forEach((childKey, childValue) {
+                if (childValue != null && childValue.toString().isNotEmpty) {
+                  _followups[parentKey][childKey] = childValue;
+                  if (_controllers.containsKey(childKey)) {
+                    _controllers[childKey]!.text = childValue.toString();
+                  }
+                }
+              });
+            }
+          });
+        });
+
+        final confidence = result['confidence_level'] ?? 'N/A';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('ANALISE CONCLUIDA (CONFIANÇA: $confidence/10)')),
+        );
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('ERRO NA ANALISE IA: $e'.toUpperCase())),
+      );
+    } finally {
+      setState(() => _analyzing = false);
+    }
   }
 
   Future<void> _save() async {
@@ -66,18 +179,16 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
         "followups": _followups,
       };
 
-      await widget.apiClient.createSeizureRecord(
-        operationId: widget.operationId,
-        suspectId: _selectedSuspectId,
+      await widget.apiClient.createSeizureItem(
+        seizureRecordId: widget.seizureRecordId,
         formTemplateId: widget.checklist['id'],
         respostasJson: payload,
       );
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('AUTO DE APREENSÃO REGISTRADO COM SUCESSO')),
+          const SnackBar(content: Text('ITEM DO AUTO REGISTRADO COM SUCESSO')),
         );
-        // Pop back to the details screen (pop selector and this screen)
         Navigator.pop(context);
         Navigator.pop(context);
       }
@@ -99,7 +210,7 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('AUTO DE APREENSÃO'),
+        title: const Text('ITEM DO AUTO'),
         actions: [
           if (!_saving)
             IconButton(
@@ -113,18 +224,10 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            const Text(
-              'IDENTIFICAÇÃO DO ALVO',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.2),
-            ),
-            const SizedBox(height: 16),
-            if (_loadingSuspects)
-              const Center(child: CircularProgressIndicator())
-            else
-              _buildSuspectSelector(pcdfGold),
+            _buildAISection(pcdfGold),
             const SizedBox(height: 32),
             const Text(
-              'DADOS DO AUTO',
+              'DADOS DO ITEM',
               style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.2),
             ),
             const SizedBox(height: 16),
@@ -151,65 +254,113 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
     );
   }
 
-  Widget _buildSuspectSelector(Color gold) {
-    final selectedSuspect = _selectedSuspectId == null
-        ? null
-        : _suspects.firstWhere((s) => s['id'] == _selectedSuspectId, orElse: () => {});
-
-    final String displayText = selectedSuspect != null
-        ? selectedSuspect['name'].toString().toUpperCase()
-        : 'NÃO IDENTIFICADO / OUTRO';
-
-    return InkWell(
-      onTap: widget.suspectId != null ? null : _showSuspectSelectionSheet,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-        decoration: BoxDecoration(
-          border: Border.all(color: Colors.grey.shade400),
-          borderRadius: BorderRadius.circular(4),
-          color: widget.suspectId != null ? Colors.grey.shade50 : null,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'SUSPEITO / ALVO VINCULADO',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey.shade700),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    displayText,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-                  ),
-                ],
+  Widget _buildAISection(Color gold) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: gold.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: gold.withOpacity(0.2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.auto_awesome, color: Color(0xFFBEA55A), size: 20),
+              const SizedBox(width: 8),
+              const Text(
+                'ASSISTENTE DE IA',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFFBEA55A)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'ANEXE FOTOS DO OBJETO PARA PREENCHIMENTO AUTOMATICO.',
+            style: TextStyle(fontSize: 10, color: Colors.grey),
+          ),
+          const SizedBox(height: 16),
+          if (_selectedImages.isNotEmpty)
+            SizedBox(
+              height: 80,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: _selectedImages.length,
+                itemBuilder: (context, index) {
+                  return Stack(
+                    children: [
+                      Container(
+                        margin: const EdgeInsets.only(right: 8),
+                        width: 80,
+                        height: 80,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          image: DecorationImage(
+                            image: FileImage(File(_selectedImages[index].path)),
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        right: 4,
+                        top: 0,
+                        child: GestureDetector(
+                          onTap: () => setState(() => _selectedImages.removeAt(index)),
+                          child: Container(
+                            padding: const EdgeInsets.all(2),
+                            decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                            child: const Icon(Icons.close, size: 14, color: Colors.white),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
-            if (widget.suspectId == null)
-              Icon(Icons.search, color: gold, size: 20),
-          ],
-        ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _pickImages,
+                  icon: const Icon(Icons.photo_library_outlined, size: 18),
+                  label: const Text('GALERIA', style: TextStyle(fontSize: 11)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _takePhoto,
+                  icon: const Icon(Icons.camera_alt_outlined, size: 18),
+                  label: const Text('CAMERA', style: TextStyle(fontSize: 11)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            height: 44,
+            child: ElevatedButton.icon(
+              onPressed: _analyzing || _selectedImages.isEmpty ? null : _analyzeWithAI,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF2D3142),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              icon: _analyzing
+                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                : const Icon(Icons.bolt, size: 18),
+              label: Text(
+                _analyzing ? 'ANALISANDO...' : 'ANALISAR COM IA',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+              ),
+            ),
+          ),
+        ],
       ),
-    );
-  }
-
-  void _showSuspectSelectionSheet() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (context) {
-        return _SuspectSelectionSheet(
-          suspects: _suspects,
-          selectedId: _selectedSuspectId,
-          onSelected: (id) {
-            setState(() => _selectedSuspectId = id);
-          },
-        );
-      },
     );
   }
 
@@ -255,25 +406,49 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
 
     switch (type) {
       case 'yesno':
+        final value = parentId != null ? (_followups[parentId]?[id]) : _responses[id];
         field = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Text(label.toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
             Row(
               children: [
-                Expanded(child: Text(label.toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-                Switch(
-                  value: _responses[id] == 'sim',
+                Radio<String>(
+                  value: 'sim',
+                  groupValue: value?.toString().toLowerCase(),
                   activeColor: gold,
                   onChanged: (val) {
                     setState(() {
-                      _responses[id] = val ? 'sim' : 'nao';
-                      if (!val) _followups.remove(id);
+                      if (parentId != null) {
+                        (_followups[parentId] ??= {})[id] = val;
+                      } else {
+                        _responses[id] = val;
+                      }
                     });
                   },
                 ),
+                const Text('SIM', style: TextStyle(fontSize: 12)),
+                const SizedBox(width: 16),
+                Radio<String>(
+                  value: 'nao',
+                  groupValue: value?.toString().toLowerCase(),
+                  activeColor: gold,
+                  onChanged: (val) {
+                    setState(() {
+                      if (parentId != null) {
+                        (_followups[parentId] ??= {})[id] = val;
+                      } else {
+                        _responses[id] = val;
+                        _followups.remove(id);
+                      }
+                    });
+                  },
+                ),
+                const Text('NÃO', style: TextStyle(fontSize: 12)),
               ],
             ),
-            if (_responses[id] == 'sim' && question['followups'] != null)
+            if (value?.toString().toLowerCase() == 'sim' && question['followups'] != null)
               Padding(
                 padding: const EdgeInsets.only(left: 16, top: 8),
                 child: Column(
@@ -284,6 +459,36 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
         );
         break;
       case 'singlechoice':
+        final options = (question['opcoes'] as List? ?? []);
+        final selectedValue = parentId != null ? (_followups[parentId]?[id]) : _responses[id];
+
+        field = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label.toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            ...options.map((opt) {
+              return RadioListTile<String>(
+                title: Text(opt.toString().toUpperCase(), style: const TextStyle(fontSize: 12)),
+                value: opt.toString(),
+                groupValue: selectedValue?.toString(),
+                activeColor: gold,
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                onChanged: (val) {
+                  setState(() {
+                    if (parentId != null) {
+                      (_followups[parentId] ??= {})[id] = val;
+                    } else {
+                      _responses[id] = val;
+                    }
+                  });
+                },
+              );
+            }).toList(),
+          ],
+        );
+        break;
       case 'multiplechoice':
         final options = (question['opcoes'] as List? ?? []);
         field = Column(
@@ -294,33 +499,24 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
             Wrap(
               spacing: 8,
               children: options.map((opt) {
-                final currentSource = parentId != null
-                    ? (_followups[parentId] ??= {})
-                    : _responses;
-
-                final isSelected = type == 'singlechoice'
-                    ? currentSource[id] == opt
-                    : (currentSource[id] as List? ?? []).contains(opt);
+                final currentVal = parentId != null ? (_followups[parentId]?[id]) : _responses[id];
+                final isSelected = (currentVal as List? ?? []).contains(opt);
 
                 return ChoiceChip(
                   label: Text(opt.toString().toUpperCase(), style: const TextStyle(fontSize: 10)),
                   selected: isSelected,
                   onSelected: (selected) {
                     setState(() {
-                      final target = parentId != null
-                          ? (_followups[parentId] ??= {})
-                          : _responses;
-
-                      if (type == 'singlechoice') {
-                        target[id] = selected ? opt : null;
+                      final list = List<String>.from(currentVal ?? []);
+                      if (selected) {
+                        list.add(opt);
                       } else {
-                        final list = List<String>.from(target[id] ?? []);
-                        if (selected) {
-                          list.add(opt);
-                        } else {
-                          list.remove(opt);
-                        }
-                        target[id] = list;
+                        list.remove(opt);
+                      }
+                      if (parentId != null) {
+                        (_followups[parentId] ??= {})[id] = list;
+                      } else {
+                        _responses[id] = list;
                       }
                     });
                   },
@@ -331,24 +527,39 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
         );
         break;
       case 'number':
-        field = TextFormField(
-          decoration: InputDecoration(labelText: label.toUpperCase() + (required ? ' *' : '')),
-          keyboardType: TextInputType.number,
-          validator: required ? (v) => v == null || v.isEmpty ? 'OBRIGATÓRIO' : null : null,
-          onChanged: (v) {
-            if (parentId != null) {
-              (_followups[parentId] ??= {})[id] = v;
-            } else {
-              _responses[id] = v;
-            }
-          },
-          style: const TextStyle(fontSize: 13),
+        field = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label.toUpperCase() + (required ? ' *' : ''), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _controllers[id],
+              decoration: InputDecoration(
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                filled: true,
+                fillColor: Colors.grey.shade50,
+              ),
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              validator: required ? (v) => v == null || v.isEmpty ? 'OBRIGATÓRIO' : null : null,
+              onChanged: (v) {
+                if (parentId != null) {
+                  (_followups[parentId] ??= {})[id] = v;
+                } else {
+                  _responses[id] = v;
+                }
+              },
+              style: const TextStyle(fontSize: 13),
+            ),
+          ],
         );
         break;
-      default: // shorttext, longtext
-        field = TextFormField(
-          decoration: InputDecoration(labelText: label.toUpperCase() + (required ? ' *' : '')),
-          maxLines: type == 'longtext' ? 3 : 1,
+      case 'longtext':
+        field = _ResizableLongTextField(
+          controller: _controllers[id]!,
+          label: label,
+          required: required,
           validator: required ? (v) => v == null || v.isEmpty ? 'OBRIGATÓRIO' : null : null,
           onChanged: (v) {
             if (parentId != null) {
@@ -357,13 +568,120 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
               _responses[id] = v;
             }
           },
-          style: const TextStyle(fontSize: 13),
+        );
+        break;
+      default: // shorttext
+        field = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label.toUpperCase() + (required ? ' *' : ''), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _controllers[id],
+              decoration: InputDecoration(
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                filled: true,
+                fillColor: Colors.grey.shade50,
+              ),
+              maxLines: 1,
+              validator: required ? (v) => v == null || v.isEmpty ? 'OBRIGATÓRIO' : null : null,
+              onChanged: (v) {
+                if (parentId != null) {
+                  (_followups[parentId] ??= {})[id] = v;
+                } else {
+                  _responses[id] = v;
+                }
+              },
+              style: const TextStyle(fontSize: 13),
+            ),
+          ],
         );
     }
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: field,
+    );
+  }
+}
+
+class _ResizableLongTextField extends StatefulWidget {
+  final TextEditingController controller;
+  final String label;
+  final bool required;
+  final ValueChanged<String> onChanged;
+  final FormFieldValidator<String>? validator;
+
+  const _ResizableLongTextField({
+    required this.controller,
+    required this.label,
+    required this.required,
+    required this.onChanged,
+    this.validator,
+  });
+
+  @override
+  State<_ResizableLongTextField> createState() => _ResizableLongTextFieldState();
+}
+
+class _ResizableLongTextFieldState extends State<_ResizableLongTextField> {
+  double _height = 180.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(widget.label.toUpperCase() + (widget.required ? ' *' : ''),
+             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        Container(
+          constraints: const BoxConstraints(minHeight: 120, maxHeight: 600),
+          height: _height,
+          child: Stack(
+            children: [
+              TextFormField(
+                controller: widget.controller,
+                expands: true,
+                maxLines: null,
+                minLines: null,
+                textAlignVertical: TextAlignVertical.top,
+                decoration: InputDecoration(
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                  contentPadding: const EdgeInsets.fromLTRB(12, 16, 12, 36),
+                  filled: true,
+                  fillColor: Colors.grey.shade50,
+                ),
+                keyboardType: TextInputType.multiline,
+                validator: widget.validator,
+                onChanged: widget.onChanged,
+                style: const TextStyle(fontSize: 13),
+              ),
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                child: GestureDetector(
+                  onVerticalDragUpdate: (details) {
+                    setState(() {
+                      _height = (_height + details.delta.dy).clamp(120.0, 600.0);
+                    });
+                  },
+                  child: Container(
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade200.withOpacity(0.8),
+                      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
+                    ),
+                    child: const Icon(Icons.drag_handle, size: 20, color: Colors.grey),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -448,7 +766,7 @@ class _SuspectSelectionSheetState extends State<_SuspectSelectionSheet> {
                     Navigator.pop(context);
                   },
                   leading: const CircleAvatar(backgroundColor: Colors.grey, child: Icon(Icons.person_outline, color: Colors.white)),
-                  title: const Text('NÃO IDENTIFICADO / OUTRO', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  title: const Text('NÃO IDENTIFICADO', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                   trailing: widget.selectedId == null ? const Icon(Icons.check_circle, color: pcdfGold) : null,
                 ),
                 const Divider(),

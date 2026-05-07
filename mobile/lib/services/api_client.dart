@@ -167,12 +167,13 @@ class ApiClient {
     }
   }
 
-  Future<List<Map<String, dynamic>>> listUsers({String? search, String? role, bool? isAdmin, bool? isActive}) async {
+  Future<List<Map<String, dynamic>>> listUsers({String? search, String? role, bool? isAdmin, bool? isActive, int? excludeOperationPermission}) async {
     final params = <String>[];
     if (search != null && search.isNotEmpty) params.add('search=$search');
     if (role != null && role != 'Todos') params.add('role=${role.toLowerCase()}');
     if (isAdmin != null) params.add('is_admin=$isAdmin');
     if (isActive != null) params.add('is_active=$isActive');
+    if (excludeOperationPermission != null) params.add('exclude_operation_permission=$excludeOperationPermission');
     final query = params.isEmpty ? '' : '?${params.join('&')}';
     return _getList('/api/users/users/$query');
   }
@@ -669,23 +670,42 @@ class ApiClient {
     }
   }
 
-  // Custody / Seizure Records
-  Future<List<Map<String, dynamic>>> listSeizureRecords({int? operationId, int? suspectId}) async {
-    var query = '';
-    if (operationId != null || suspectId != null) {
-      final params = <String>[];
-      if (operationId != null) params.add('operation=$operationId');
-      if (suspectId != null) params.add('suspect=$suspectId');
-      query = '?${params.join('&')}';
+  Future<void> deleteChecklist(int id) async {
+    final response = await _sendWithAuth(() => http.delete(
+          Uri.parse('$baseUrl/api/catalog/forms/$id/'),
+          headers: _authHeadersOnly(),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao excluir checklist: ${response.body}');
     }
+  }
+
+  // Custody / Seizure Records
+  Future<List<Map<String, dynamic>>> listSeizureRecords({int? operationId, int? suspectId, String? status, String? search}) async {
+    final params = <String>[];
+    if (operationId != null) params.add('operation=$operationId');
+    if (suspectId != null) params.add('suspect=$suspectId');
+    if (status != null) params.add('status=$status');
+    if (search != null && search.isNotEmpty) params.add('search=$search');
+
+    final query = params.isEmpty ? '' : '?${params.join('&')}';
     return _getList('/api/custody/records/$query');
+  }
+
+  Future<Map<String, dynamic>> getSeizureRecord(int id) async {
+    final response = await _sendWithAuth(() => http.get(
+          Uri.parse('$baseUrl/api/custody/records/$id/'),
+          headers: _authHeadersOnly(),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao buscar auto de apreensão: ${response.body}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> createSeizureRecord({
     required int operationId,
     int? suspectId,
-    required int? formTemplateId,
-    Map<String, dynamic>? respostasJson,
   }) async {
     final response = await _sendWithAuth(() => http.post(
           Uri.parse('$baseUrl/api/custody/records/'),
@@ -693,14 +713,112 @@ class ApiClient {
           body: jsonEncode({
             'operation': operationId,
             'suspect': suspectId,
-            'form_template': formTemplateId,
-            'respostas_json': respostasJson,
           }),
         ));
     if (response.statusCode >= 400) {
       throw Exception('Erro ao criar auto de apreensão: ${response.body}');
     }
     return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Future<void> updateSeizureRecord({
+    required int id,
+    int? suspectId,
+    bool clearSuspect = false,
+  }) async {
+    final body = <String, dynamic>{};
+    if (clearSuspect) {
+      body['suspect'] = null;
+    } else if (suspectId != null) {
+      body['suspect'] = suspectId;
+    }
+
+    final response = await _sendWithAuth(() => http.patch(
+          Uri.parse('$baseUrl/api/custody/records/$id/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode(body),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao atualizar auto: ${response.body}');
+    }
+  }
+
+  Future<Map<String, dynamic>> createSeizureItem({
+    required int seizureRecordId,
+    required int formTemplateId,
+    Map<String, dynamic>? respostasJson,
+  }) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/custody/items/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({
+            'seizure_record': seizureRecordId,
+            'form_template': formTemplateId,
+            'respostas_json': respostasJson,
+          }),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao criar item do auto: ${response.body}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Future<void> deleteSeizureRecord(int id) async {
+    final response = await _sendWithAuth(() => http.delete(
+          Uri.parse('$baseUrl/api/custody/records/$id/'),
+          headers: _authHeadersOnly(),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao remover auto de apreensão: ${response.body}');
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> listOperationApprovalPermissions({required int operationId}) {
+    return _getList('/api/operations/approval-permissions/?operation=$operationId');
+  }
+
+  Future<void> grantOperationApprovalPermission({
+    required int operationId,
+    required int userId,
+  }) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/operations/approval-permissions/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({
+            'operation': operationId,
+            'user': userId,
+          }),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao conceder permissão de aprovação: ${response.body}');
+    }
+  }
+
+  Future<void> grantOperationApprovalPermissionsBulk({
+    required int operationId,
+    required List<int> userIds,
+  }) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/operations/approval-permissions/bulk-create/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({
+            'operation': operationId,
+            'users': userIds,
+          }),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao conceder permissões em lote: ${response.body}');
+    }
+  }
+
+  Future<void> revokeOperationApprovalPermission(int permissionId) async {
+    final response = await _sendWithAuth(() => http.delete(
+          Uri.parse('$baseUrl/api/operations/approval-permissions/$permissionId/'),
+          headers: _authHeadersOnly(),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao revogar permissão de aprovação: ${response.body}');
+    }
   }
 
   Future<List<Map<String, dynamic>>> listTeamMembers() => _getList('/api/operations/members/');
@@ -711,5 +829,32 @@ class ApiClient {
     if (categoryId != null) params.add('category=$categoryId');
     final query = params.isEmpty ? '' : '?${params.join('&')}';
     return _getList('/api/catalog/forms/$query');
+  }
+
+  Future<Map<String, dynamic>> analyzeSeizureItem({
+    required Map<String, dynamic> structure,
+    required List<String> imagePaths,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/custody/items/analyze/');
+    final request = http.MultipartRequest('POST', uri);
+
+    if (_accessToken != null) {
+      request.headers['Authorization'] = 'Bearer $_accessToken';
+    }
+
+    request.fields['structure'] = jsonEncode(structure);
+
+    for (final path in imagePaths) {
+      request.files.add(await http.MultipartFile.fromPath('images', path));
+    }
+
+    final streamedResponse = await request.send();
+    final response = await http.Response.fromStream(streamedResponse);
+
+    if (response.statusCode >= 400) {
+      throw Exception('Erro na analise da IA: ${response.body}');
+    }
+
+    return jsonDecode(response.body) as Map<String, dynamic>;
   }
 }

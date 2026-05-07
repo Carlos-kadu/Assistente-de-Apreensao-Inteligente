@@ -239,7 +239,29 @@ class _ChecklistRegistrationScreenState extends State<ChecklistRegistrationScree
     );
   }
 
+  void _showCategorySelectionSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (context) {
+        return _CategorySelectionSheet(
+          categories: _categories,
+          selectedId: _selectedCategory,
+          onSelected: (id) {
+            setState(() => _selectedCategory = id);
+          },
+        );
+      },
+    );
+  }
+
   Widget _buildGeneralInfo(Color pcdfGold) {
+    final selectedCategoryName = _selectedCategory == null
+        ? 'SEM CATEGORIA'
+        : _categories.firstWhere((c) => c['id'] == _selectedCategory, orElse: () => {})['name']?.toString().toUpperCase() ?? 'SEM CATEGORIA';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -248,21 +270,36 @@ class _ChecklistRegistrationScreenState extends State<ChecklistRegistrationScree
           style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.2),
         ),
         const SizedBox(height: 16),
-        DropdownButtonFormField<int?>(
-          value: _selectedCategory,
-          style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.bold),
-          decoration: const InputDecoration(
-            labelText: 'CATEGORIA (OPCIONAL)',
-            labelStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.1),
+        InkWell(
+          onTap: _showCategorySelectionSheet,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.grey.shade400),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'CATEGORIA (OPCIONAL)',
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.1),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        selectedCategoryName,
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.search, color: pcdfGold, size: 20),
+              ],
+            ),
           ),
-          items: [
-            const DropdownMenuItem<int?>(value: null, child: Text('SEM CATEGORIA', style: TextStyle(fontSize: 11))),
-            ..._categories.map((c) => DropdownMenuItem<int?>(
-                  value: c['id'] as int,
-                  child: Text((c['name']?.toString() ?? 'CATEGORIA').toUpperCase(), style: const TextStyle(fontSize: 11)),
-                )),
-          ],
-          onChanged: (value) => setState(() => _selectedCategory = value),
         ),
         const SizedBox(height: 16),
         TextFormField(
@@ -446,7 +483,6 @@ class _QuestionWidgetState extends State<_QuestionWidget> {
     {'value': 'singlechoice', 'label': 'Escolha Única'},
     {'value': 'multiplechoice', 'label': 'Múltipla Escolha'},
     {'value': 'number', 'label': 'Número'},
-    {'value': 'file', 'label': 'Anexo/Foto'},
     {'value': 'yesno', 'label': 'Sim ou Não'},
   ];
 
@@ -510,20 +546,30 @@ class _QuestionWidgetState extends State<_QuestionWidget> {
             const SizedBox(height: 12),
             const Text('OPÇÕES', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey)),
             ...widget.question.opcoesControllers.asMap().entries.map((e) {
-              return Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: e.value,
-                      decoration: InputDecoration(hintText: 'Opção ${e.key + 1}', hintStyle: const TextStyle(fontSize: 11)),
-                      style: const TextStyle(fontSize: 12),
+              return Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: e.value,
+                        decoration: InputDecoration(
+                          hintText: 'Opção ${e.key + 1}',
+                          hintStyle: const TextStyle(fontSize: 11),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                          filled: true,
+                          fillColor: Colors.white,
+                        ),
+                        style: const TextStyle(fontSize: 12),
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.remove_circle_outline, size: 16, color: Colors.red),
-                    onPressed: () => setState(() => widget.question.opcoesControllers.removeAt(e.key)),
-                  ),
-                ],
+                    IconButton(
+                      icon: const Icon(Icons.remove_circle_outline, size: 18, color: Colors.redAccent),
+                      onPressed: () => setState(() => widget.question.opcoesControllers.removeAt(e.key)),
+                    ),
+                  ],
+                ),
               );
             }),
             TextButton.icon(
@@ -534,24 +580,28 @@ class _QuestionWidgetState extends State<_QuestionWidget> {
             ),
           ],
           if (widget.question.tipo == 'yesno') ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: Colors.green.withOpacity(0.05), borderRadius: BorderRadius.circular(4)),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.grey.shade300),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('PERGUNTAS SE "SIM"', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.green)),
+                      Text('PERGUNTAS SE "SIM"', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: widget.pcdfGold)),
                       TextButton.icon(
                         onPressed: () => setState(() {
                           widget.question.followups.add(QuestionModel(id: 'fq_${DateTime.now().millisecondsSinceEpoch}'));
                         }),
-                        icon: const Icon(Icons.add, size: 14),
-                        label: const Text('ADICIONAR', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold)),
-                        style: TextButton.styleFrom(foregroundColor: Colors.green),
+                        icon: const Icon(Icons.add_circle_outline, size: 14),
+                        label: const Text('ADICIONAR CAMPO', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold)),
+                        style: TextButton.styleFrom(foregroundColor: widget.pcdfGold),
                       ),
                     ],
                   ),
@@ -589,9 +639,13 @@ class _FollowUpWidgetState extends State<_FollowUpWidget> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(border: Border.all(color: Colors.green.withOpacity(0.2)), borderRadius: BorderRadius.circular(4)),
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        border: Border.all(color: Colors.grey.shade200),
+        borderRadius: BorderRadius.circular(8),
+      ),
       child: Column(
         children: [
           Row(
@@ -599,24 +653,35 @@ class _FollowUpWidgetState extends State<_FollowUpWidget> {
               Expanded(
                 child: TextFormField(
                   controller: widget.question.tituloController,
-                  decoration: const InputDecoration(labelText: 'TÍTULO DO CAMPO EXTRA', labelStyle: TextStyle(fontSize: 9)),
+                  decoration: const InputDecoration(
+                    labelText: 'TÍTULO DO CAMPO EXTRA',
+                    labelStyle: TextStyle(fontSize: 9),
+                    contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  ),
                   style: const TextStyle(fontSize: 12),
                 ),
               ),
-              IconButton(icon: const Icon(Icons.delete_outline, size: 16, color: Colors.red), onPressed: widget.onRemove),
+              IconButton(
+                icon: const Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
+                onPressed: widget.onRemove,
+              ),
             ],
           ),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
                 child: DropdownButtonFormField<String>(
                   value: widget.question.tipo,
-                  decoration: const InputDecoration(labelText: 'TIPO', labelStyle: TextStyle(fontSize: 9)),
+                  decoration: const InputDecoration(
+                    labelText: 'TIPO',
+                    labelStyle: TextStyle(fontSize: 9),
+                    contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                  ),
                   items: const [
                     DropdownMenuItem(value: 'shorttext', child: Text('TEXTO CURTO', style: TextStyle(fontSize: 9))),
                     DropdownMenuItem(value: 'longtext', child: Text('TEXTO LONGO', style: TextStyle(fontSize: 9))),
                     DropdownMenuItem(value: 'number', child: Text('NÚMERO', style: TextStyle(fontSize: 9))),
-                    DropdownMenuItem(value: 'file', child: Text('ANEXO', style: TextStyle(fontSize: 9))),
                     DropdownMenuItem(value: 'singlechoice', child: Text('ESCOLHA ÚNICA', style: TextStyle(fontSize: 9))),
                   ],
                   onChanged: (val) {
@@ -625,53 +690,176 @@ class _FollowUpWidgetState extends State<_FollowUpWidget> {
                   },
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 12),
               Column(
                 children: [
-                  const Text('OBRIG.', style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold)),
-                  Switch(
-                    value: widget.question.obrigatoria,
-                    activeColor: Colors.green,
-                    onChanged: (val) {
-                      setState(() => widget.question.obrigatoria = val);
-                      widget.onUpdate();
-                    },
+                  const Text('OBRIGATÓRIO', style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: Colors.grey)),
+                  Transform.scale(
+                    scale: 0.8,
+                    child: Switch(
+                      value: widget.question.obrigatoria,
+                      activeColor: widget.pcdfGold,
+                      onChanged: (val) {
+                        setState(() => widget.question.obrigatoria = val);
+                        widget.onUpdate();
+                      },
+                    ),
                   ),
                 ],
               ),
             ],
           ),
           if (widget.question.tipo == 'singlechoice') ...[
+            const SizedBox(height: 12),
             ...widget.question.opcoesControllers.asMap().entries.map((e) {
-              return Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: e.value,
-                      decoration: InputDecoration(hintText: 'Opção ${e.key + 1}', hintStyle: const TextStyle(fontSize: 10)),
-                      style: const TextStyle(fontSize: 11),
+              return Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: e.value,
+                        decoration: InputDecoration(
+                          hintText: 'Opção ${e.key + 1}',
+                          hintStyle: const TextStyle(fontSize: 10),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+                          filled: true,
+                          fillColor: Colors.white,
+                        ),
+                        style: const TextStyle(fontSize: 11),
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.remove_circle_outline, size: 14, color: Colors.red),
-                    onPressed: () {
-                      setState(() => widget.question.opcoesControllers.removeAt(e.key));
-                      widget.onUpdate();
-                    },
-                  ),
-                ],
+                    IconButton(
+                      icon: const Icon(Icons.remove_circle_outline, size: 16, color: Colors.redAccent),
+                      onPressed: () {
+                        setState(() => widget.question.opcoesControllers.removeAt(e.key));
+                        widget.onUpdate();
+                      },
+                    ),
+                  ],
+                ),
               );
             }),
-            TextButton.icon(
-              onPressed: () {
-                setState(() => widget.question.opcoesControllers.add(TextEditingController()));
-                widget.onUpdate();
-              },
-              icon: const Icon(Icons.add, size: 12),
-              label: const Text('ADICIONAR OPÇÃO', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold)),
-              style: TextButton.styleFrom(foregroundColor: Colors.green),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () {
+                  setState(() => widget.question.opcoesControllers.add(TextEditingController()));
+                  widget.onUpdate();
+                },
+                icon: const Icon(Icons.add, size: 12),
+                label: const Text('ADICIONAR OPÇÃO', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold)),
+                style: TextButton.styleFrom(foregroundColor: widget.pcdfGold),
+              ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CategorySelectionSheet extends StatefulWidget {
+  final List<Map<String, dynamic>> categories;
+  final int? selectedId;
+  final Function(int?) onSelected;
+
+  const _CategorySelectionSheet({
+    required this.categories,
+    this.selectedId,
+    required this.onSelected,
+  });
+
+  @override
+  State<_CategorySelectionSheet> createState() => _CategorySelectionSheetState();
+}
+
+class _CategorySelectionSheetState extends State<_CategorySelectionSheet> {
+  late List<Map<String, dynamic>> _filteredCategories;
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _filteredCategories = widget.categories;
+  }
+
+  void _filter(String query) {
+    setState(() {
+      _filteredCategories = widget.categories.where((c) {
+        final name = (c['name'] ?? '').toString().toLowerCase();
+        final q = query.toLowerCase();
+        return name.contains(q);
+      }).toList();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const pcdfGold = Color(0xFFBEA55A);
+
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.75,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        children: [
+          const SizedBox(height: 12),
+          Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+          ),
+          const SizedBox(height: 24),
+          const Text(
+            'SELECIONAR CATEGORIA',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: 1.1),
+          ),
+          const SizedBox(height: 20),
+          TextField(
+            controller: _searchController,
+            onChanged: _filter,
+            decoration: InputDecoration(
+              hintText: 'BUSCAR CATEGORIA...',
+              prefixIcon: const Icon(Icons.search),
+              filled: true,
+              fillColor: Colors.grey.shade100,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+              contentPadding: const EdgeInsets.symmetric(vertical: 0),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Expanded(
+            child: ListView(
+              children: [
+                ListTile(
+                  onTap: () {
+                    widget.onSelected(null);
+                    Navigator.pop(context);
+                  },
+                  leading: const CircleAvatar(backgroundColor: Colors.grey, child: Icon(Icons.category_outlined, color: Colors.white, size: 16)),
+                  title: const Text('SEM CATEGORIA', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  trailing: widget.selectedId == null ? const Icon(Icons.check_circle, color: pcdfGold) : null,
+                ),
+                const Divider(),
+                ..._filteredCategories.map((c) {
+                  final bool isSelected = widget.selectedId == c['id'];
+                  return ListTile(
+                    onTap: () {
+                      widget.onSelected(c['id'] as int);
+                      Navigator.pop(context);
+                    },
+                    leading: CircleAvatar(
+                      backgroundColor: pcdfGold.withOpacity(0.1),
+                      child: const Icon(Icons.category, color: pcdfGold, size: 16),
+                    ),
+                    title: Text(c['name'].toString().toUpperCase(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    trailing: isSelected ? const Icon(Icons.check_circle, color: pcdfGold) : null,
+                  );
+                }),
+              ],
+            ),
+          ),
         ],
       ),
     );

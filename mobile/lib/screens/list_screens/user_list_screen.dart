@@ -276,7 +276,7 @@ class _UserListScreenState extends State<UserListScreen> {
                 : RefreshIndicator(
                     onRefresh: _fetchUsers,
                     child: ListView.separated(
-                      padding: EdgeInsets.zero,
+                      padding: const EdgeInsets.only(bottom: 104),
                       itemCount: _users.length,
                       separatorBuilder: (context, index) => const Divider(height: 1, color: Color(0xFFEEEEEE)),
                       itemBuilder: (context, index) {

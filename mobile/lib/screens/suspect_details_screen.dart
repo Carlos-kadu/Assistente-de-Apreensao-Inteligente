@@ -3,7 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/api_client.dart';
-import 'seizure_checklist_selector_screen.dart';
+import 'seizure_record_editor_screen.dart';
 
 class LeafletMarker extends StatelessWidget {
   final Color color;
@@ -117,6 +117,7 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: pcdfGold))
           : SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: 104),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -149,17 +150,20 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
               ),
             ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          Navigator.push(
+        onPressed: () async {
+          await Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => SeizureChecklistSelectorScreen(
+              builder: (context) => SeizureRecordEditorScreen(
                 apiClient: widget.apiClient,
-                operationId: _suspect['operation'],
-                suspectId: _suspect['id'],
+                operationId: _suspect['operation'] as int,
+                initialSuspectId: _suspect['id'] as int,
               ),
             ),
           );
+          if (mounted) {
+            await _refreshSuspect();
+          }
         },
         label: const Text('NOVO AUTO', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
         icon: const Icon(Icons.assignment_add),

@@ -103,6 +103,42 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
     }
   }
 
+  Future<void> _deleteChecklist(int id) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('EXCLUIR CHECKLIST'),
+        content: const Text('Tem certeza que deseja excluir este checklist? Esta ação não pode ser desfeita.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('CANCELAR')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('EXCLUIR'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    try {
+      await widget.apiClient.deleteChecklist(id);
+      _fetchChecklists();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('CHECKLIST EXCLUÍDO COM SUCESSO')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('ERRO AO EXCLUIR: $e'.toUpperCase())),
+        );
+      }
+    }
+  }
+
   Future<void> _toggleStatus(Map<String, dynamic> checklist, bool value) async {
     try {
       await widget.apiClient.updateChecklist(
@@ -227,7 +263,7 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
                 : RefreshIndicator(
                     onRefresh: _fetchChecklists,
                     child: ListView.separated(
-                      padding: EdgeInsets.zero,
+                      padding: const EdgeInsets.only(bottom: 104),
                       itemCount: _checklists.length,
                       separatorBuilder: (context, index) => const Divider(height: 1, color: Color(0xFFEEEEEE)),
                       itemBuilder: (context, index) {
@@ -308,6 +344,8 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
                                 onSelected: (val) {
                                   if (val == 'duplicate') {
                                     _duplicateChecklist(checklist['id']);
+                                  } else if (val == 'delete') {
+                                    _deleteChecklist(checklist['id']);
                                   }
                                 },
                                 itemBuilder: (ctx) => [
@@ -321,6 +359,17 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
                                       ],
                                     ),
                                   ),
+                                  if (checklist['is_used'] == false)
+                                    const PopupMenuItem(
+                                      value: 'delete',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.delete_outline_rounded, size: 18, color: Colors.red),
+                                          SizedBox(width: 12),
+                                          Text('EXCLUIR', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.red)),
+                                        ],
+                                      ),
+                                    ),
                                 ],
                               ),
                             ],

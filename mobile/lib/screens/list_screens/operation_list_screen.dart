@@ -202,7 +202,7 @@ class _OperationListScreenState extends State<OperationListScreen> {
                 : RefreshIndicator(
                     onRefresh: _fetchOperations,
                     child: ListView.separated(
-                      padding: EdgeInsets.zero,
+                      padding: const EdgeInsets.only(bottom: 104),
                       itemCount: _operations.length,
                       separatorBuilder: (context, index) => const Divider(height: 1, color: Color(0xFFEEEEEE)),
                       itemBuilder: (context, index) {

@@ -5,13 +5,15 @@ import 'seizure_registration_screen.dart';
 class SeizureChecklistSelectorScreen extends StatefulWidget {
   const SeizureChecklistSelectorScreen({
     super.key,
-    required this.apiClient,
-    required this.operationId,
+    this.apiClient,
+    this.operationId,
+    this.seizureRecordId,
     this.suspectId,
   });
 
-  final ApiClient apiClient;
-  final int operationId;
+  final ApiClient? apiClient;
+  final int? operationId;
+  final int? seizureRecordId;
   final int? suspectId;
 
   @override
@@ -28,19 +30,29 @@ class _SeizureChecklistSelectorScreenState extends State<SeizureChecklistSelecto
   @override
   void initState() {
     super.initState();
-    _loadData();
+    if (widget.apiClient != null && widget.operationId != null && widget.seizureRecordId != null) {
+      _loadData();
+    }
   }
 
   Future<void> _loadData() async {
+    final apiClient = widget.apiClient;
+    final operationId = widget.operationId;
+    final seizureRecordId = widget.seizureRecordId;
+    if (apiClient == null || operationId == null || seizureRecordId == null) {
+      setState(() => _loading = false);
+      return;
+    }
+
     setState(() => _loading = true);
     try {
       final results = await Future.wait([
-        widget.apiClient.listChecklists(
+        apiClient.listChecklists(
           name: _searchController.text,
           categoryId: _selectedCategory,
           isActive: true, // Only active for selection
         ),
-        widget.apiClient.listCategories(),
+        apiClient.listCategories(),
       ]);
 
       setState(() {
@@ -59,9 +71,12 @@ class _SeizureChecklistSelectorScreenState extends State<SeizureChecklistSelecto
   }
 
   Future<void> _fetchChecklists() async {
+    final apiClient = widget.apiClient;
+    if (apiClient == null) return;
+
     setState(() => _loading = true);
     try {
-      final checklists = await widget.apiClient.listChecklists(
+      final checklists = await apiClient.listChecklists(
         name: _searchController.text,
         categoryId: _selectedCategory,
         isActive: true,
@@ -86,9 +101,43 @@ class _SeizureChecklistSelectorScreenState extends State<SeizureChecklistSelecto
     super.dispose();
   }
 
+  void _showCategorySelectionSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (context) {
+        return _CategorySelectionSheet(
+          categories: _categories,
+          selectedId: _selectedCategory,
+          onSelected: (id) {
+            setState(() => _selectedCategory = id);
+            _fetchChecklists();
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     const pcdfGold = Color(0xFFBEA55A);
+    if (widget.apiClient == null || widget.operationId == null || widget.seizureRecordId == null) {
+      return const Scaffold(
+        body: Center(
+          child: Text('TELA DE CHECKLIST INDISPONÍVEL'),
+        ),
+      );
+    }
+
+    final apiClient = widget.apiClient!;
+    final operationId = widget.operationId!;
+    final seizureRecordId = widget.seizureRecordId!;
+
+    final selectedCategoryName = _selectedCategory == null
+        ? 'TODAS AS CATEGORIAS'
+        : _categories.firstWhere((c) => c['id'] == _selectedCategory, orElse: () => {})['name']?.toString().toUpperCase() ?? 'TODAS AS CATEGORIAS';
 
     return Scaffold(
       appBar: AppBar(
@@ -117,39 +166,27 @@ class _SeizureChecklistSelectorScreenState extends State<SeizureChecklistSelecto
                         ),
                       ),
                       const SizedBox(height: 12),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                label: const Text('TODOS'),
-                                selected: _selectedCategory == null,
-                                onSelected: (selected) {
-                                  if (selected) {
-                                    setState(() => _selectedCategory = null);
-                                    _fetchChecklists();
-                                  }
-                                },
-                                selectedColor: pcdfGold.withOpacity(0.2),
-                                checkmarkColor: pcdfGold,
+                      InkWell(
+                        onTap: _showCategorySelectionSheet,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                          decoration: BoxDecoration(
+                            border: Border.all(color: Colors.grey.shade300),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.filter_list, size: 20, color: Colors.grey),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  selectedCategoryName,
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                ),
                               ),
-                            ),
-                            ..._categories.map((cat) => Padding(
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: ChoiceChip(
-                                    label: Text(cat['name'].toString().toUpperCase()),
-                                    selected: _selectedCategory == cat['id'],
-                                    onSelected: (selected) {
-                                      setState(() => _selectedCategory = selected ? cat['id'] : null);
-                                      _fetchChecklists();
-                                    },
-                                    selectedColor: pcdfGold.withOpacity(0.2),
-                                    checkmarkColor: pcdfGold,
-                                  ),
-                                )),
-                          ],
+                              const Icon(Icons.arrow_drop_down, color: Colors.grey),
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -170,8 +207,9 @@ class _SeizureChecklistSelectorScreenState extends State<SeizureChecklistSelecto
                                   context,
                                   MaterialPageRoute(
                                     builder: (context) => SeizureRegistrationScreen(
-                                      apiClient: widget.apiClient,
-                                      operationId: widget.operationId,
+                                      apiClient: apiClient,
+                                      operationId: operationId,
+                                      seizureRecordId: seizureRecordId,
                                       suspectId: widget.suspectId,
                                       checklist: checklist,
                                     ),
@@ -188,7 +226,7 @@ class _SeizureChecklistSelectorScreenState extends State<SeizureChecklistSelecto
                               ),
                               title: Text(checklist['name'].toString().toUpperCase(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                               subtitle: Text(
-                                checklist['description']?.toString().toUpperCase() ?? 'SEM DESCRIÇÃO',
+                                'VERSÃO ${checklist['versao'] ?? 1} • ${checklist['description']?.toString().toUpperCase() ?? 'SEM DESCRIÇÃO'}',
                                 style: const TextStyle(fontSize: 10, color: Colors.grey),
                               ),
                               trailing: const Icon(Icons.chevron_right, size: 20, color: Colors.grey),
@@ -201,3 +239,110 @@ class _SeizureChecklistSelectorScreenState extends State<SeizureChecklistSelecto
     );
   }
 }
+
+class _CategorySelectionSheet extends StatefulWidget {
+  final List<Map<String, dynamic>> categories;
+  final int? selectedId;
+  final Function(int?) onSelected;
+
+  const _CategorySelectionSheet({
+    required this.categories,
+    this.selectedId,
+    required this.onSelected,
+  });
+
+  @override
+  State<_CategorySelectionSheet> createState() => _CategorySelectionSheetState();
+}
+
+class _CategorySelectionSheetState extends State<_CategorySelectionSheet> {
+  late List<Map<String, dynamic>> _filteredCategories;
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _filteredCategories = widget.categories;
+  }
+
+  void _filter(String query) {
+    setState(() {
+      _filteredCategories = widget.categories.where((c) {
+        final name = (c['name'] ?? '').toString().toLowerCase();
+        final q = query.toLowerCase();
+        return name.contains(q);
+      }).toList();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const pcdfGold = Color(0xFFBEA55A);
+
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.75,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        children: [
+          const SizedBox(height: 12),
+          Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+          ),
+          const SizedBox(height: 24),
+          const Text(
+            'FILTRAR POR CATEGORIA',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: 1.1),
+          ),
+          const SizedBox(height: 20),
+          TextField(
+            controller: _searchController,
+            onChanged: _filter,
+            decoration: InputDecoration(
+              hintText: 'BUSCAR CATEGORIA...',
+              prefixIcon: const Icon(Icons.search),
+              filled: true,
+              fillColor: Colors.grey.shade100,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+              contentPadding: const EdgeInsets.symmetric(vertical: 0),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Expanded(
+            child: ListView(
+              children: [
+                ListTile(
+                  onTap: () {
+                    widget.onSelected(null);
+                    Navigator.pop(context);
+                  },
+                  leading: const CircleAvatar(backgroundColor: Colors.grey, child: Icon(Icons.category_outlined, color: Colors.white, size: 16)),
+                  title: const Text('TODAS AS CATEGORIAS', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  trailing: widget.selectedId == null ? const Icon(Icons.check_circle, color: pcdfGold) : null,
+                ),
+                const Divider(),
+                ..._filteredCategories.map((c) {
+                  final bool isSelected = widget.selectedId == c['id'];
+                  return ListTile(
+                    onTap: () {
+                      widget.onSelected(c['id'] as int);
+                      Navigator.pop(context);
+                    },
+                    leading: CircleAvatar(
+                      backgroundColor: pcdfGold.withOpacity(0.1),
+                      child: const Icon(Icons.category, color: pcdfGold, size: 16),
+                    ),
+                    title: Text(c['name'].toString().toUpperCase(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    trailing: isSelected ? const Icon(Icons.check_circle, color: pcdfGold) : null,
+                  );
+                }),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+

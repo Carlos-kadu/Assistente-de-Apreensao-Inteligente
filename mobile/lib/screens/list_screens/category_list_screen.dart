@@ -131,7 +131,7 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
                 : RefreshIndicator(
                     onRefresh: _fetchCategories,
                     child: ListView.separated(
-                      padding: EdgeInsets.zero,
+                      padding: const EdgeInsets.only(bottom: 104),
                       itemCount: _categories.length,
                       separatorBuilder: (context, index) => const Divider(height: 1, color: Color(0xFFEEEEEE)),
                       itemBuilder: (context, index) {

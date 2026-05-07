@@ -99,6 +99,7 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
 
     setState(() => _saving = true);
     try {
+      dynamic result;
       if (_isEditing) {
         await widget.apiClient.updateSuspect(
           id: widget.suspectToEdit!['id'],
@@ -111,8 +112,9 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
           teamId: _selectedTeamId,
           notes: _notesController.text,
         );
+        result = true;
       } else {
-        await widget.apiClient.createSuspectWithResult(
+        result = await widget.apiClient.createSuspectWithResult(
           operationId: widget.operationId,
           teamId: _selectedTeamId,
           name: _nameController.text,
@@ -124,7 +126,7 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
           notes: _notesController.text,
         );
       }
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) Navigator.pop(context, result);
     } catch (e) {
       setState(() => _saving = false);
       if (mounted) {

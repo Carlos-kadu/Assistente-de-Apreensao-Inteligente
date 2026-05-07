@@ -3,9 +3,11 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/api_client.dart';
+import 'operation_approval_permissions_screen.dart';
+import 'operation_seizure_records_screen.dart';
 import 'operation_teams_screen.dart';
 import 'operation_suspects_screen.dart';
-import 'seizure_checklist_selector_screen.dart';
+import 'seizure_record_editor_screen.dart';
 
 class LeafletMarker extends StatelessWidget {
   final Color color;
@@ -73,6 +75,7 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
   final MapController _mapController = MapController();
   LatLng? _selectedMarkerPos;
   String? _selectedMarkerInfo;
+  int _seizureRecordsCount = 0;
 
   @override
   void initState() {
@@ -83,9 +86,15 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
   Future<void> _fetchDetails() async {
     setState(() => _loading = true);
     try {
-      final data = await widget.apiClient.getOperation(widget.operationId);
+      final results = await Future.wait([
+        widget.apiClient.getOperation(widget.operationId),
+        widget.apiClient.listSeizureRecords(operationId: widget.operationId),
+      ]);
+      final data = results[0] as Map<String, dynamic>;
+      final seizureRecords = results[1] as List<Map<String, dynamic>>;
       setState(() {
         _operation = data;
+        _seizureRecordsCount = seizureRecords.length;
         _loading = false;
       });
     } catch (e) {
@@ -132,6 +141,7 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
         ],
       ),
       body: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 104),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -158,6 +168,21 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.2),
                   ),
                   const SizedBox(height: 8),
+                  _buildFlatMenuAction(
+                    title: 'Gestão de Autos',
+                    subtitle: '$_seizureRecordsCount AUTOS DE APREENSÃO',
+                    icon: Icons.assignment_outlined,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => OperationSeizureRecordsScreen(
+                          operationId: widget.operationId,
+                          apiClient: widget.apiClient,
+                        ),
+                      ),
+                    ).then((_) => _fetchDetails()),
+                  ),
+                  const Divider(height: 1, color: Color(0xFFEEEEEE)),
                   _buildFlatMenuAction(
                     title: 'Gestão de Equipes',
                     subtitle: '${(_operation!['teams'] as List? ?? []).length} EQUIPES OPERACIONAIS',
@@ -188,24 +213,42 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
                     ).then((_) => _fetchDetails()),
                   ),
                   const Divider(height: 1, color: Color(0xFFEEEEEE)),
+                  _buildFlatMenuAction(
+                    title: 'Permissões de Aprovação',
+                    subtitle: 'AUTOS: CONCEDER/REVOGAR POR OPERAÇÃO',
+                    icon: Icons.verified_user_outlined,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => OperationApprovalPermissionsScreen(
+                          operationId: widget.operationId,
+                          apiClient: widget.apiClient,
+                        ),
+                      ),
+                    ).then((_) => _fetchDetails()),
+                  ),
+                  const Divider(height: 1, color: Color(0xFFEEEEEE)),
                 ],
               ),
             ),
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => SeizureChecklistSelectorScreen(
-                apiClient: widget.apiClient,
-                operationId: widget.operationId,
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => SeizureRecordEditorScreen(
+                  apiClient: widget.apiClient,
+                  operationId: widget.operationId,
+                ),
               ),
-            ),
-          );
-        },
+            );
+            if (mounted) {
+              await _fetchDetails();
+            }
+          },
         label: const Text('NOVO AUTO', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
         icon: const Icon(Icons.assignment_add),
         backgroundColor: pcdfGold,

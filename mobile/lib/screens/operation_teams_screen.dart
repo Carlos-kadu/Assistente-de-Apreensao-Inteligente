@@ -233,7 +233,7 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
           : _teams.isEmpty
               ? _buildEmptyState()
               : ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
                   itemCount: _teams.length,
                   separatorBuilder: (context, index) => const Divider(height: 1),
                   itemBuilder: (context, index) {

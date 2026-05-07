@@ -164,6 +164,8 @@ class _OperationSuspectsScreenState extends State<OperationSuspectsScreen> {
                             labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
                           ),
                           items: ['Todas', ..._teams.map((t) => t['name'].toString())]
+                              .toSet()
+                              .toList()
                               .map((t) => DropdownMenuItem(value: t, child: Text(t.toUpperCase(), style: const TextStyle(fontSize: 11))))
                               .toList(),
                           onChanged: (val) => setState(() => _teamFilter = val!),
@@ -184,7 +186,7 @@ class _OperationSuspectsScreenState extends State<OperationSuspectsScreen> {
                     child: filteredSuspects.isEmpty
                         ? _buildEmptyState()
                         : ListView.separated(
-                            padding: EdgeInsets.zero,
+                            padding: const EdgeInsets.only(bottom: 104),
                             itemCount: filteredSuspects.length,
                             separatorBuilder: (context, index) => const Divider(height: 1, color: Color(0xFFEEEEEE)),
                             itemBuilder: (context, index) {
