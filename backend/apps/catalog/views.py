@@ -47,11 +47,7 @@ class DynamicFormTemplateViewSet(viewsets.ModelViewSet):
 
         # Se mudou a estrutura e já tem registros usando este formulário, cria nova versão
         if new_structure and instance.estrutura_json != new_structure and instance.is_used:
-            # Desativa a versão atual
-            instance.is_active = False
-            instance.save(update_fields=["is_active"])
-
-            # Cria nova versão
+            # Cria nova versão (mantemos a antiga ativa a pedido do usuário)
             DynamicFormTemplate.objects.create(
                 category=instance.category,
                 name=serializer.validated_data.get("name", instance.name),

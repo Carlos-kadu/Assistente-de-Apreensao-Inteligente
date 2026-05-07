@@ -53,4 +53,4 @@ class DynamicFormTemplate(models.Model):
 
     @property
     def is_used(self):
-        return self.seizure_records.exists()
+        return self.seizure_items.exists()

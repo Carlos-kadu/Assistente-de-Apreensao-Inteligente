@@ -19,12 +19,14 @@ class DynamicFormTemplateSerializer(serializers.ModelSerializer):
             "name",
             "description",
             "estrutura_json",
+            "versao",
             "is_default",
             "is_active",
+            "is_used",
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "created_at", "updated_at", "category_name"]
+        read_only_fields = ["id", "versao", "is_used", "created_at", "updated_at", "category_name"]
 
     def validate_estrutura_json(self, value):
         if not value:
