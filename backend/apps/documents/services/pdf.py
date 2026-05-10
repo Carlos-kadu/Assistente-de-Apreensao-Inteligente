@@ -4,7 +4,9 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle, Image as RLImage
+from django.conf import settings
+import os
 
 from apps.custody.models import SeizureRecord
 
@@ -64,12 +66,15 @@ class SeizurePdfBuilder:
             Paragraph("Conteúdo do Auto", section_style),
         ]
 
-        items = list(seizure_record.items.select_related("form_template"))
+        items = list(seizure_record.items.select_related("form_template").prefetch_related("attachments"))
         if not items:
             story.append(Paragraph("Nenhum item vinculado.", body_style))
         else:
             for index, item in enumerate(items, start=1):
-                story.append(Paragraph(f"ITEM {index} - {item.form_template.name}".upper(), section_style))
+                header = f"ITEM {index} - {item.form_template.name}".upper()
+                if item.identifier:
+                    header += f" (ID: {item.identifier})"
+                story.append(Paragraph(header, section_style))
                 respostas = item.respostas_json.get("respostas", {})
                 followups = item.respostas_json.get("followups", {})
 
@@ -90,6 +95,30 @@ class SeizurePdfBuilder:
 
                     story.append(self._two_column_table(rows))
                     story.append(Spacer(1, 4 * mm))
+
+                # Add attachments
+                attachments = item.attachments.all()
+                if attachments:
+                    story.append(Spacer(1, 2 * mm))
+                    story.append(Paragraph("ANEXOS FOTOGRÁFICOS:", section_style))
+                    img_data = []
+                    row = []
+                    for i, att in enumerate(attachments):
+                        try:
+                            if os.path.exists(att.file.path):
+                                img = RLImage(att.file.path, width=40 * mm, height=30 * mm)
+                                row.append(img)
+                                if (i + 1) % 4 == 0:
+                                    img_data.append(row)
+                                    row = []
+                        except Exception:
+                            continue
+                    if row:
+                        img_data.append(row)
+
+                    if img_data:
+                        story.append(Table(img_data, colWidths=[42 * mm] * 4))
+
                 story.append(Spacer(1, 2 * mm))
 
         document.build(story)

@@ -59,6 +59,8 @@ class _ApreensaoInteligenteAppState extends State<ApreensaoInteligenteApp> {
   }
 
   Future<void> _logout() async {
+    if (!_isAuthenticated) return; // Já está deslogado ou saindo
+
     // 1. Limpa o token no ApiClient IMEDIATAMENTE para parar requisições em paralelo
     _apiClient.setAccessToken(null);
 

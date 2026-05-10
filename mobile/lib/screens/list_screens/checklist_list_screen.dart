@@ -314,6 +314,15 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
                           subtitle: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              Text(
+                                'VERSÃO ${checklist['versao'] ?? 1}',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  color: isActive ? pcdfGold : Colors.grey[400],
+                                  letterSpacing: 1.1,
+                                ),
+                              ),
                               if (description.isNotEmpty)
                                 Padding(
                                   padding: const EdgeInsets.only(top: 4),

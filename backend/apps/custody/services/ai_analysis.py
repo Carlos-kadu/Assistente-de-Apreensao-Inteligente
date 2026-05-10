@@ -1,89 +1,155 @@
 import json
 import logging
-import google.generativeai as genai
+import time
+import re
 from django.conf import settings
 from PIL import Image
 from io import BytesIO
+from google import genai
+from google.genai import types
 
 logger = logging.getLogger(__name__)
 
 class AIAnalysisService:
     def __init__(self):
         api_key = getattr(settings, "GOOGLE_API_KEY", None)
-        model_name = getattr(settings, "GOOGLE_AI_MODEL",  None)
+        # Usando o modelo flash-lite como sugerido para performance
+        self.model_name = getattr(settings, "GOOGLE_AI_MODEL", "gemini-2.0-flash-lite")
 
         if api_key:
-            genai.configure(api_key=api_key)
-            self.model = genai.GenerativeModel(model_name)
+            self.client = genai.Client(api_key=api_key)
+            logger.info(f"AIAnalysisService inicializado com o modelo: {self.model_name} (SDK google-genai)")
         else:
-            self.model = None
+            self.client = None
             logger.warning("GOOGLE_API_KEY nao configurada no settings.")
 
-    def analyze_seizure_item(self, checklist_structure, image_files):
-        if not self.model:
+    def _resize_image(self, img_file, max_width=800, max_height=800):
+        """Redimensiona imagem para reduzir tempo de processamento (800x800, quality 75)."""
+        try:
+            img = Image.open(img_file)
+            img.thumbnail((max_width, max_height), Image.Resampling.LANCZOS)
+            output = BytesIO()
+            # Otimização de qualidade conforme item 3
+            img.save(output, format='JPEG', quality=75)
+            output.seek(0)
+            return output.read()
+        except Exception as e:
+            logger.warning(f"Erro ao redimensionar imagem: {e}. Usando original.")
+            return img_file.read()
+
+    async def analyze_seizure_item(self, checklist_structure, image_files):
+        if not self.client:
             return {"error": "Servico de IA indisponivel (chave nao configurada)"}
 
-        prompt = f"""
-        Voce e um assistente pericial da Policia Civil do Distrito Federal (PCDF).
-        Sua tarefa e analisar as fotos de um item apreendido e preencher o checklist fornecido.
+        checklist_name = checklist_structure.get('name', 'N/A')
+        checklist_category = checklist_structure.get('category_name', 'Geral')
+        checklist_desc = checklist_structure.get('description', '')
 
-        DIRETRIZES IMPORTANTES:
-        1. NAO invente dados. Se nao conseguir identificar uma informacao com clareza nas fotos, deixe o valor como string vazia "".
-        2. Preencha apenas os campos que descrevem o objeto (marca, modelo, cor, placa, numero de serie, danos, estado de conservacao, etc).
-        3. Campos que dependem de acao humana (ex: onde foi encontrado, se foi colocado em modo aviao, testemunhas) devem ficar vazios "".
-        4. O retorno DEVE ser um JSON valido seguindo estritamente a estrutura de RESPOSTAS definida abaixo.
-        5. Forneca tambem um nivel de confianca de 0 a 10 para sua analise geral.
+        # O esquema de perguntas real está aninhado ou na raiz dependendo de como o front envia
+        questions_schema = checklist_structure.get('estrutura_json', checklist_structure)
 
-        EXEMPLO DE MAPEAMENTO:
-        Se o checklist tiver uma pergunta de id "q_bloqueio" do tipo "yesno" que possui um followup de id "fq_senha":
-        {{
-            "respostas": {{ "q_bloqueio": "sim" }},
-            "followups": {{ "q_bloqueio": {{ "fq_senha": "1234" }} }},
-            "confidence_level": 10
-        }}
+        # System Instruction em PT-BR conforme item 6
+        system_instruction = (
+            "Você é um investigador forense especializado da PCDF. "
+            "Sua missão é analisar imagens de itens apreendidos. "
+            "REGRAS: "
+            "1. Valide se o objeto na imagem corresponde ao checklist. Caso contrário, retorne strings vazias. "
+            "2. Extraia APENAS dados técnicos/físicos visíveis. "
+            "3. Retorne APENAS o JSON puro, sem explicações. "
+            "4. Idioma: Português. "
+            "5. Para campos de sim/não, use estritamente 'sim' ou 'nao' (sem acento). "
+            "6. Para campos de padrão de desenho ('pattern') deixe em branco."
+        )
 
-        ESTRUTURA DO CHECKLIST (JSON):
-        {json.dumps(checklist_structure, indent=2)}
+        prompt = f"""Analise a imagem para o checklist forense:
+NOME: '{checklist_name}'
+CATEGORIA: '{checklist_category}'
+DESCRIÇÃO: '{checklist_desc}'
 
-        ESTRUTURA DE RESPOSTA ESPERADA (JSON):
-        {{
-            "respostas": {{
-                "id_da_pergunta": "valor_detectado",
-                ...
-            }},
-            "followups": {{
-                "id_da_pergunta_pai": {{
-                    "id_do_followup": "valor_detectado"
-                }}
-            }},
-            "confidence_level": 8
-        }}
-        """
+Deve retornar exatamente este objeto JSON:
+{{
+  "respostas": {{ "pergunta_id": "valor" }},
+  "followups": {{ "pai_id": {{ "filho_id": "valor" }} }},
+  "identifier": "Nº de série, IMEI ou Placa detectado",
+  "confidence_level": 10,
+  "is_match": true
+}}
 
-        images = []
+Regras:
+1. Se a imagem NÃO for compatível com o checklist (Nome, categoria ou descrição), defina "is_match": false e campos vazios.
+2. Extraia o IDENTIFICADOR principal do objeto (IMEI para celulares, Placa para carros, Número de série para armas e eletrônicos) e coloque na chave "identifier".
+3. Use estritamente os IDs deste esquema de perguntas: {json.dumps(questions_schema)}
+"""
+
+        logger.info(f"--- [IA PROMPT] ---\nSYSTEM: {system_instruction}\nUSER: {prompt}\n------------------")
+
+        contents = [prompt]
         try:
             for img_file in image_files:
-                img = Image.open(img_file)
-                if img.mode in ("RGBA", "P"):
-                    img = img.convert("RGB")
-                images.append(img)
+                img_data = self._resize_image(img_file)
+                contents.append(types.Part.from_bytes(data=img_data, mime_type="image/jpeg"))
         except Exception as e:
-            logger.error(f"Erro ao processar imagens para IA: {e}")
-            return {"error": f"Erro ao processar imagens: {str(e)}"}
-
-        if not images:
-            return {"error": "Nenhuma imagem valida fornecida para analise."}
+            logger.error(f"Erro ao processar imagens: {e}")
+            return {"error": str(e)}
 
         try:
-            response = self.model.generate_content([prompt] + images)
+            ai_start = time.time()
+            # Chamada assíncrona usando o cliente aio do novo SDK
+            response = await self.client.aio.models.generate_content(
+                model=self.model_name,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                    response_mime_type="application/json",
+                    temperature=0.1,
+                )
+            )
+            ai_duration = time.time() - ai_start
 
-            text_response = response.text
-            if "```json" in text_response:
-                text_response = text_response.split("```json")[1].split("```")[0].strip()
-            elif "```" in text_response:
-                text_response = text_response.split("```")[1].split("```")[0].strip()
+            text_response = response.text.strip()
+            logger.info(f"--- [IA RESPONSE] ---\n{text_response}\n---------------------")
 
-            return json.loads(text_response)
+            # Limpeza de markdown se necessário
+            if "```" in text_response:
+                text_response = re.sub(r'```(?:json)?|```', '', text_response).strip()
+
+            json_match = re.search(r'([\[\{].*[\]\}])', text_response, re.DOTALL)
+            if json_match:
+                text_response = json_match.group(1)
+            
+            raw_result = json.loads(text_response)
+
+            # Contingência para múltiplos objetos (merge)
+            if isinstance(raw_result, list):
+                logger.info("IA retornou lista. Fazendo merge...")
+                merged_respostas = {}
+                for obj in raw_result:
+                    if isinstance(obj, dict):
+                        merged_respostas.update(obj.get("respostas", obj))
+                result = {"respostas": merged_respostas, "followups": {}, "confidence_level": 5, "is_match": True}
+            else:
+                result = raw_result
+
+            if "respostas" not in result:
+                result = {"respostas": result, "followups": {}, "confidence_level": 10, "is_match": True}
+
+            logger.info(f"Análise concluída em {ai_duration:.2f}s | Match: {result.get('is_match')}")
+            return result
+            
         except Exception as e:
-            logger.error(f"Erro na geracao de conteudo pela IA: {e}")
-            return {"error": f"Erro na analise da IA: {str(e)}"}
+            # Captura erros de alta demanda ou indisponibilidade
+            err_msg = str(e).upper()
+            if "503" in err_msg or "UNAVAILABLE" in err_msg or "HIGH DEMAND" in err_msg:
+                return {"error": "IA_OVERLOAD", "message": "O serviço de IA está com alta demanda. Tente novamente em alguns segundos."}
+
+            logger.error(f"Erro na IA: {e}", exc_info=True)
+            return {"error": f"Erro na analise: {str(e)}"}
+
+# Singleton conforme item 1
+_service_instance = None
+
+def get_ai_service():
+    global _service_instance
+    if _service_instance is None:
+        _service_instance = AIAnalysisService()
+    return _service_instance

@@ -80,6 +80,13 @@ class SeizureItem(models.Model):
         related_name="seizure_items",
         verbose_name=_("Modelo de Formulário"),
     )
+    identifier = models.CharField(
+        max_length=255,
+        blank=True,
+        null=True,
+        verbose_name=_("Identificador/Etiqueta"),
+        help_text=_("Número de série, IMEI, Placa ou outro ID único para reidentificação")
+    )
     respostas_json = models.JSONField(default=dict, blank=True, verbose_name=_("Dados do Item (JSON)"))
     created_at = models.DateTimeField(auto_now_add=True, verbose_name=_("Criado em"))
     updated_at = models.DateTimeField(auto_now=True, verbose_name=_("Atualizado em"))
@@ -90,4 +97,19 @@ class SeizureItem(models.Model):
         ordering = ["id"]
 
     def __str__(self) -> str:
-        return f"Item {self.id} - Auto {self.seizure_record_id} ({self.form_template.name})"
+        return f"Item {self.id} - {self.identifier or self.form_template.name}"
+
+
+class SeizureItemAttachment(models.Model):
+    item = models.ForeignKey(
+        SeizureItem,
+        on_delete=models.CASCADE,
+        related_name="attachments",
+        verbose_name=_("Item"),
+    )
+    file = models.FileField(upload_to="seizure_items/%Y/%m/%d/", verbose_name=_("Arquivo"))
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("Anexo do Item")
+        verbose_name_plural = _("Anexos do Item")

@@ -1,13 +1,20 @@
 from rest_framework import serializers
 
 from apps.catalog.models import ObjectCategory
-from apps.custody.models import SeizureItem, SeizureRecord
+from apps.custody.models import SeizureItem, SeizureRecord, SeizureItemAttachment
 from apps.operations.serializers import OperationSerializer, SuspectSerializer
+
+
+class SeizureItemAttachmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SeizureItemAttachment
+        fields = ["id", "file", "created_at"]
 
 
 class SeizureItemSerializer(serializers.ModelSerializer):
     form_name = serializers.CharField(source="form_template.name", read_only=True)
     form_version = serializers.IntegerField(source="form_template.versao", read_only=True)
+    attachments = SeizureItemAttachmentSerializer(many=True, read_only=True)
 
     class Meta:
         model = SeizureItem
@@ -17,11 +24,13 @@ class SeizureItemSerializer(serializers.ModelSerializer):
             "form_template",
             "form_name",
             "form_version",
+            "identifier",
             "respostas_json",
+            "attachments",
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "form_name", "form_version", "created_at", "updated_at"]
+        read_only_fields = ["id", "form_name", "form_version", "attachments", "created_at", "updated_at"]
 
     def validate(self, attrs):
         instance = getattr(self, "instance", None)

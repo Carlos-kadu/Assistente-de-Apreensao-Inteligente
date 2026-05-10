@@ -98,8 +98,6 @@ class _ChecklistRegistrationScreenState extends State<ChecklistRegistrationScree
 
     final estruturaJson = {
       "version": 1,
-      "tipo": _selectedCategory != null ? "especifico" : "custom",
-      "herda_base": false,
       "sections": _sections.map((s) => s.toJson()).toList(),
     };
 
@@ -213,6 +211,20 @@ class _ChecklistRegistrationScreenState extends State<ChecklistRegistrationScree
                       pcdfGold: pcdfGold,
                     );
                   }),
+                  const SizedBox(height: 16),
+                  Center(
+                    child: OutlinedButton.icon(
+                      onPressed: _addSection,
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('ADICIONAR NOVA SEÇÃO', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: pcdfGold,
+                        side: BorderSide(color: pcdfGold),
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 24),
                   _buildSwitches(pcdfGold),
                   const SizedBox(height: 40),
@@ -483,6 +495,7 @@ class _QuestionWidgetState extends State<_QuestionWidget> {
     {'value': 'singlechoice', 'label': 'Escolha Única'},
     {'value': 'multiplechoice', 'label': 'Múltipla Escolha'},
     {'value': 'number', 'label': 'Número'},
+    {'value': 'pattern', 'label': 'Padrão de Desenho'},
     {'value': 'yesno', 'label': 'Sim ou Não'},
   ];
 
@@ -683,6 +696,8 @@ class _FollowUpWidgetState extends State<_FollowUpWidget> {
                     DropdownMenuItem(value: 'longtext', child: Text('TEXTO LONGO', style: TextStyle(fontSize: 9))),
                     DropdownMenuItem(value: 'number', child: Text('NÚMERO', style: TextStyle(fontSize: 9))),
                     DropdownMenuItem(value: 'singlechoice', child: Text('ESCOLHA ÚNICA', style: TextStyle(fontSize: 9))),
+                    DropdownMenuItem(value: 'multiplechoice', child: Text('MÚLTIPLA ESCOLHA', style: TextStyle(fontSize: 9))),
+                    DropdownMenuItem(value: 'pattern', child: Text('PADRÃO DE DESENHO', style: TextStyle(fontSize: 9))),
                   ],
                   onChanged: (val) {
                     setState(() => widget.question.tipo = val!);
@@ -709,7 +724,7 @@ class _FollowUpWidgetState extends State<_FollowUpWidget> {
               ),
             ],
           ),
-          if (widget.question.tipo == 'singlechoice') ...[
+          if (widget.question.tipo == 'singlechoice' || widget.question.tipo == 'multiplechoice') ...[
             const SizedBox(height: 12),
             ...widget.question.opcoesControllers.asMap().entries.map((e) {
               return Padding(

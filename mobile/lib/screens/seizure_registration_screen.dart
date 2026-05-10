@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -12,6 +13,7 @@ class SeizureRegistrationScreen extends StatefulWidget {
     required this.seizureRecordId,
     this.suspectId,
     required this.checklist,
+    this.itemToEdit,
   });
 
   final ApiClient apiClient;
@@ -19,6 +21,7 @@ class SeizureRegistrationScreen extends StatefulWidget {
   final int seizureRecordId;
   final int? suspectId;
   final Map<String, dynamic> checklist;
+  final Map<String, dynamic>? itemToEdit;
 
   @override
   State<SeizureRegistrationScreen> createState() => _SeizureRegistrationScreenState();
@@ -27,20 +30,53 @@ class SeizureRegistrationScreen extends StatefulWidget {
 class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  final Map<String, dynamic> _responses = {};
-  final Map<String, dynamic> _followups = {};
+  Map<String, dynamic> _responses = {};
+  Map<String, dynamic> _followups = {};
   final Map<String, TextEditingController> _controllers = {};
+  final TextEditingController _identifierController = TextEditingController();
 
   bool _saving = false;
   bool _analyzing = false;
 
   final List<XFile> _selectedImages = [];
+  final List<Map<String, dynamic>> _existingAttachments = [];
+  final List<int> _attachmentsToRemove = [];
   final ImagePicker _picker = ImagePicker();
 
   @override
   void initState() {
     super.initState();
     _initializeControllers();
+    if (widget.itemToEdit != null) {
+      _loadExistingData();
+    }
+  }
+
+  void _loadExistingData() {
+    final item = widget.itemToEdit!;
+    _identifierController.text = item['identifier']?.toString() ?? '';
+    _responses = Map<String, dynamic>.from(item['respostas_json']?['respostas'] ?? {});
+    _followups = Map<String, dynamic>.from(item['respostas_json']?['followups'] ?? {});
+
+    _existingAttachments.addAll(
+      (item['attachments'] as List? ?? []).cast<Map<String, dynamic>>()
+    );
+
+    _responses.forEach((key, value) {
+      if (_controllers.containsKey(key)) {
+        _controllers[key]!.text = value.toString();
+      }
+    });
+
+    _followups.forEach((parentKey, children) {
+      if (children is Map) {
+        children.forEach((childKey, childValue) {
+          if (_controllers.containsKey(childKey)) {
+            _controllers[childKey]!.text = childValue.toString();
+          }
+        });
+      }
+    });
   }
 
   void _initializeControllers() {
@@ -87,7 +123,12 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
       return;
     }
 
-    final List<XFile> images = await _picker.pickMultiImage(limit: 5 - _selectedImages.length);
+    final List<XFile> images = await _picker.pickMultiImage(
+      limit: 5 - _selectedImages.length,
+      maxWidth: 1280,
+      maxHeight: 1280,
+      imageQuality: 75,
+    );
     if (images.isNotEmpty) {
       setState(() {
         _selectedImages.addAll(images);
@@ -103,7 +144,12 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
       return;
     }
 
-    final XFile? photo = await _picker.pickImage(source: ImageSource.camera);
+    final XFile? photo = await _picker.pickImage(
+      source: ImageSource.camera,
+      maxWidth: 1280,
+      maxHeight: 1280,
+      imageQuality: 75,
+    );
     if (photo != null) {
       setState(() {
         _selectedImages.add(photo);
@@ -111,31 +157,60 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
     }
   }
 
+  dynamic _normalizeValue(dynamic val) {
+    if (val == null) return null;
+    if (val is String) {
+      final s = val.toLowerCase().trim();
+      if (s == 'não' || s == 'nao') return 'nao';
+      if (s == 'sim') return 'sim';
+    }
+    return val;
+  }
+
   Future<void> _analyzeWithAI() async {
-    if (_selectedImages.isEmpty) {
+    final activeAttachments = _existingAttachments
+        .where((att) => !_attachmentsToRemove.contains(att['id']))
+        .map((att) => att['id'] as int)
+        .toList();
+
+    if (_selectedImages.isEmpty && activeAttachments.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('ANEXE AO MENOS UMA FOTO PARA ANALISE')),
+        const SnackBar(content: Text('ANEXE OU SELECIONE AO MENOS UMA FOTO PARA ANALISE')),
       );
       return;
     }
 
     setState(() => _analyzing = true);
     try {
+      // Cria um objeto de contexto com as informações básicas do checklist
+      final Map<String, dynamic> aiStructure = {
+        'name': widget.checklist['name'],
+        'category_name': widget.checklist['category_name'],
+        'description': widget.checklist['description'],
+        'estrutura_json': widget.checklist['estrutura_json'],
+      };
+
       final result = await widget.apiClient.analyzeSeizureItem(
-        structure: widget.checklist['estrutura_json'],
+        structure: aiStructure,
         imagePaths: _selectedImages.map((e) => e.path).toList(),
+        attachmentIds: activeAttachments,
       );
 
       if (result.containsKey('respostas')) {
         setState(() {
+          if (result['identifier'] != null && result['identifier'].toString().isNotEmpty) {
+            _identifierController.text = result['identifier'].toString();
+          }
+
           final aiRespostas = result['respostas'] as Map<String, dynamic>;
           final aiFollowups = result['followups'] as Map<String, dynamic>? ?? {};
 
           aiRespostas.forEach((key, value) {
             if (value != null && value.toString().isNotEmpty) {
-              _responses[key] = value;
+              final normalized = _normalizeValue(value);
+              _responses[key] = normalized;
               if (_controllers.containsKey(key)) {
-                _controllers[key]!.text = value.toString();
+                _controllers[key]!.text = normalized.toString();
               }
             }
           });
@@ -145,9 +220,10 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
               _followups[parentKey] ??= {};
               children.forEach((childKey, childValue) {
                 if (childValue != null && childValue.toString().isNotEmpty) {
-                  _followups[parentKey][childKey] = childValue;
+                  final normalized = _normalizeValue(childValue);
+                  _followups[parentKey][childKey] = normalized;
                   if (_controllers.containsKey(childKey)) {
-                    _controllers[childKey]!.text = childValue.toString();
+                    _controllers[childKey]!.text = normalized.toString();
                   }
                 }
               });
@@ -161,8 +237,20 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
         );
       }
     } catch (e) {
+      String errorMessage = 'ERRO NA ANALISE IA: $e';
+      final errorStr = e.toString();
+      if (errorStr.contains('IA_OVERLOAD')) {
+        errorMessage = 'O SERVIÇO DE IA ESTÁ SOBRECARREGADO. POR FAVOR, AGUARDE ALGUNS SEGUNDOS E TENTE NOVAMENTE.';
+      } else if (errorStr.contains('503') || errorStr.contains('UNAVAILABLE')) {
+        errorMessage = 'IA INDISPONÍVEL NO MOMENTO (ALTA DEMANDA). TENTE NOVAMENTE EM BREVE.';
+      }
+
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('ERRO NA ANALISE IA: $e'.toUpperCase())),
+        SnackBar(
+          content: Text(errorMessage.toUpperCase()),
+          duration: const Duration(seconds: 5),
+          backgroundColor: Colors.red.shade900,
+        ),
       );
     } finally {
       setState(() => _analyzing = false);
@@ -179,18 +267,30 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
         "followups": _followups,
       };
 
-      await widget.apiClient.createSeizureItem(
-        seizureRecordId: widget.seizureRecordId,
-        formTemplateId: widget.checklist['id'],
-        respostasJson: payload,
-      );
+      if (widget.itemToEdit != null) {
+        await widget.apiClient.updateSeizureItem(
+          itemId: widget.itemToEdit!['id'],
+          identifier: _identifierController.text.trim(),
+          respostasJson: payload,
+          newImagePaths: _selectedImages.map((e) => e.path).toList(),
+          removeAttachmentIds: _attachmentsToRemove,
+        );
+      } else {
+        await widget.apiClient.createSeizureItem(
+          seizureRecordId: widget.seizureRecordId,
+          formTemplateId: widget.checklist['id'],
+          identifier: _identifierController.text.trim(),
+          respostasJson: payload,
+          imagePaths: _selectedImages.map((e) => e.path).toList(),
+        );
+      }
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('ITEM DO AUTO REGISTRADO COM SUCESSO')),
+          SnackBar(content: Text(widget.itemToEdit != null ? 'ITEM ATUALIZADO COM SUCESSO' : 'ITEM DO AUTO REGISTRADO COM SUCESSO')),
         );
         Navigator.pop(context);
-        Navigator.pop(context);
+        if (widget.itemToEdit == null) Navigator.pop(context); // Pop selector too if new
       }
     } catch (e) {
       setState(() => _saving = false);
@@ -200,6 +300,51 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
         );
       }
     }
+  }
+
+  void _updateResponse(String id, dynamic value, {String? parentId}) {
+    setState(() {
+      if (parentId != null) {
+        if (value == null) {
+          _followups[parentId]?.remove(id);
+        } else {
+          (_followups[parentId] ??= {})[id] = value;
+        }
+      } else {
+        if (value == null) {
+          _responses.remove(id);
+          _followups.remove(id);
+        } else {
+          _responses[id] = value;
+        }
+      }
+    });
+  }
+
+  Widget _buildDeselectableRadio({
+    required String label,
+    required String value,
+    required String? groupValue,
+    required Color color,
+    required ValueChanged<String?> onChanged,
+  }) {
+    final bool isSelected = value == groupValue;
+    return InkWell(
+      onTap: () => onChanged(isSelected ? null : value),
+      borderRadius: BorderRadius.circular(4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
+            color: isSelected ? color : Colors.grey,
+            size: 20,
+          ),
+          const SizedBox(width: 8),
+          Text(label, style: const TextStyle(fontSize: 12)),
+        ],
+      ),
+    );
   }
 
   @override
@@ -225,6 +370,20 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
           padding: const EdgeInsets.all(24),
           children: [
             _buildAISection(pcdfGold),
+            const SizedBox(height: 32),
+            const Text(
+              'DADOS DE IDENTIFICAÇÃO',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.2),
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _identifierController,
+              decoration: const InputDecoration(
+                labelText: 'IDENTIFICADOR ÚNICO (IMEI, PLACA, SERIAL)',
+                hintText: 'Ex: 350123456789012',
+              ),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+            ),
             const SizedBox(height: 32),
             const Text(
               'DADOS DO ITEM',
@@ -277,46 +436,88 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
           ),
           const SizedBox(height: 12),
           const Text(
-            'ANEXE FOTOS DO OBJETO PARA PREENCHIMENTO AUTOMATICO.',
+            'ANEXE FOTOS DO OBJETO PARA PREENCHIMENTO AUTOMATICO E REGISTRO.',
             style: TextStyle(fontSize: 10, color: Colors.grey),
           ),
           const SizedBox(height: 16),
-          if (_selectedImages.isNotEmpty)
+          if (_selectedImages.isNotEmpty || _existingAttachments.isNotEmpty)
             SizedBox(
               height: 80,
-              child: ListView.builder(
+              child: ListView(
                 scrollDirection: Axis.horizontal,
-                itemCount: _selectedImages.length,
-                itemBuilder: (context, index) {
-                  return Stack(
-                    children: [
-                      Container(
-                        margin: const EdgeInsets.only(right: 8),
-                        width: 80,
-                        height: 80,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8),
-                          image: DecorationImage(
-                            image: FileImage(File(_selectedImages[index].path)),
-                            fit: BoxFit.cover,
+                children: [
+                  ..._existingAttachments.map((att) {
+                    final id = att['id'] as int;
+                    final isRemoved = _attachmentsToRemove.contains(id);
+                    if (isRemoved) return const SizedBox.shrink();
+
+                    final String fileUrl = att['file'].toString();
+                    final String imageUrl = fileUrl.startsWith('http')
+                        ? fileUrl
+                        : '${widget.apiClient.baseUrl}$fileUrl';
+
+                    return Stack(
+                      children: [
+                        Container(
+                          margin: const EdgeInsets.only(right: 8),
+                          width: 80,
+                          height: 80,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8),
+                            image: DecorationImage(
+                              image: NetworkImage(imageUrl),
+                              fit: BoxFit.cover,
+                            ),
                           ),
                         ),
-                      ),
-                      Positioned(
-                        right: 4,
-                        top: 0,
-                        child: GestureDetector(
-                          onTap: () => setState(() => _selectedImages.removeAt(index)),
-                          child: Container(
-                            padding: const EdgeInsets.all(2),
-                            decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
-                            child: const Icon(Icons.close, size: 14, color: Colors.white),
+                        Positioned(
+                          right: 4,
+                          top: 0,
+                          child: GestureDetector(
+                            onTap: () => setState(() => _attachmentsToRemove.add(id)),
+                            child: Container(
+                              padding: const EdgeInsets.all(2),
+                              decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                              child: const Icon(Icons.delete_forever, size: 14, color: Colors.white),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  );
-                },
+                      ],
+                    );
+                  }),
+                  ..._selectedImages.asMap().entries.map((entry) {
+                    final index = entry.key;
+                    final file = entry.value;
+                    return Stack(
+                      children: [
+                        Container(
+                          margin: const EdgeInsets.only(right: 8),
+                          width: 80,
+                          height: 80,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8),
+                            image: DecorationImage(
+                              image: FileImage(File(file.path)),
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          right: 4,
+                          top: 0,
+                          child: GestureDetector(
+                            onTap: () => setState(() => _selectedImages.removeAt(index)),
+                            child: Container(
+                              padding: const EdgeInsets.all(2),
+                              decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                              child: const Icon(Icons.close, size: 14, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  }),
+                ],
               ),
             ),
           const SizedBox(height: 16),
@@ -402,96 +603,83 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
     final bool required = question['obrigatoria'] == true;
     final String id = question['id'] ?? '';
 
-    Widget field;
-
     switch (type) {
       case 'yesno':
         final value = parentId != null ? (_followups[parentId]?[id]) : _responses[id];
-        field = Column(
+        final String? currentVal = value?.toString().toLowerCase();
+
+        return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label.toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             Row(
               children: [
-                Radio<String>(
+                _buildDeselectableRadio(
+                  label: 'SIM',
                   value: 'sim',
-                  groupValue: value?.toString().toLowerCase(),
-                  activeColor: gold,
-                  onChanged: (val) {
-                    setState(() {
-                      if (parentId != null) {
-                        (_followups[parentId] ??= {})[id] = val;
-                      } else {
-                        _responses[id] = val;
-                      }
-                    });
-                  },
+                  groupValue: currentVal,
+                  color: gold,
+                  onChanged: (val) => _updateResponse(id, val, parentId: parentId),
                 ),
-                const Text('SIM', style: TextStyle(fontSize: 12)),
                 const SizedBox(width: 16),
-                Radio<String>(
+                _buildDeselectableRadio(
+                  label: 'NÃO',
                   value: 'nao',
-                  groupValue: value?.toString().toLowerCase(),
-                  activeColor: gold,
+                  groupValue: currentVal,
+                  color: gold,
                   onChanged: (val) {
-                    setState(() {
-                      if (parentId != null) {
-                        (_followups[parentId] ??= {})[id] = val;
-                      } else {
-                        _responses[id] = val;
-                        _followups.remove(id);
-                      }
-                    });
+                    _updateResponse(id, val, parentId: parentId);
+                    if (val == null || val == 'nao') _followups.remove(id);
                   },
                 ),
-                const Text('NÃO', style: TextStyle(fontSize: 12)),
               ],
             ),
-            if (value?.toString().toLowerCase() == 'sim' && question['followups'] != null)
+            if (currentVal == 'sim' && question['followups'] != null)
               Padding(
                 padding: const EdgeInsets.only(left: 16, top: 8),
                 child: Column(
                   children: (question['followups'] as List).map((f) => _buildQuestion(f, gold, parentId: id)).toList(),
                 ),
               ),
+            const SizedBox(height: 16),
           ],
         );
-        break;
+
       case 'singlechoice':
         final options = (question['opcoes'] as List? ?? []);
         final selectedValue = parentId != null ? (_followups[parentId]?[id]) : _responses[id];
 
-        field = Column(
+        return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label.toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             ...options.map((opt) {
-              return RadioListTile<String>(
-                title: Text(opt.toString().toUpperCase(), style: const TextStyle(fontSize: 12)),
-                value: opt.toString(),
-                groupValue: selectedValue?.toString(),
-                activeColor: gold,
+              final isSelected = selectedValue?.toString() == opt.toString();
+              return ListTile(
+                title: Text(opt.toString().toUpperCase(),
+                  style: TextStyle(fontSize: 12, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
+                leading: Icon(
+                  isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
+                  color: isSelected ? gold : Colors.grey,
+                  size: 20,
+                ),
                 contentPadding: EdgeInsets.zero,
                 dense: true,
-                onChanged: (val) {
-                  setState(() {
-                    if (parentId != null) {
-                      (_followups[parentId] ??= {})[id] = val;
-                    } else {
-                      _responses[id] = val;
-                    }
-                  });
-                },
+                onTap: () => _updateResponse(id, isSelected ? null : opt.toString(), parentId: parentId),
               );
             }).toList(),
+            const SizedBox(height: 16),
           ],
         );
-        break;
+
       case 'multiplechoice':
         final options = (question['opcoes'] as List? ?? []);
-        field = Column(
+        final currentRawVal = parentId != null ? (_followups[parentId]?[id]) : _responses[id];
+        final List<dynamic> currentVal = currentRawVal is List ? currentRawVal : [];
+
+        return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label.toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
@@ -499,35 +687,29 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
             Wrap(
               spacing: 8,
               children: options.map((opt) {
-                final currentVal = parentId != null ? (_followups[parentId]?[id]) : _responses[id];
-                final isSelected = (currentVal as List? ?? []).contains(opt);
+                final isSelected = currentVal.contains(opt);
 
                 return ChoiceChip(
                   label: Text(opt.toString().toUpperCase(), style: const TextStyle(fontSize: 10)),
                   selected: isSelected,
                   onSelected: (selected) {
-                    setState(() {
-                      final list = List<String>.from(currentVal ?? []);
-                      if (selected) {
-                        list.add(opt);
-                      } else {
-                        list.remove(opt);
-                      }
-                      if (parentId != null) {
-                        (_followups[parentId] ??= {})[id] = list;
-                      } else {
-                        _responses[id] = list;
-                      }
-                    });
+                    final list = List<String>.from(currentVal);
+                    if (selected) {
+                      list.add(opt);
+                    } else {
+                      list.remove(opt);
+                    }
+                    _updateResponse(id, list, parentId: parentId);
                   },
                 );
               }).toList(),
             ),
+            const SizedBox(height: 16),
           ],
         );
-        break;
+
       case 'number':
-        field = Column(
+        return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label.toUpperCase() + (required ? ' *' : ''), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
@@ -543,35 +725,45 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               validator: required ? (v) => v == null || v.isEmpty ? 'OBRIGATÓRIO' : null : null,
-              onChanged: (v) {
-                if (parentId != null) {
-                  (_followups[parentId] ??= {})[id] = v;
-                } else {
-                  _responses[id] = v;
-                }
-              },
+              onChanged: (v) => _updateResponse(id, v, parentId: parentId),
               style: const TextStyle(fontSize: 13),
             ),
+            const SizedBox(height: 16),
           ],
         );
-        break;
-      case 'longtext':
-        field = _ResizableLongTextField(
-          controller: _controllers[id]!,
-          label: label,
-          required: required,
-          validator: required ? (v) => v == null || v.isEmpty ? 'OBRIGATÓRIO' : null : null,
-          onChanged: (v) {
-            if (parentId != null) {
-              (_followups[parentId] ??= {})[id] = v;
-            } else {
-              _responses[id] = v;
-            }
-          },
+
+      case 'pattern':
+        final value = parentId != null ? (_followups[parentId]?[id]) : _responses[id];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label.toUpperCase() + (required ? ' *' : ''), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 12),
+            Center(
+              child: _PatternLockField(
+                initialValue: value?.toString(),
+                onChanged: (v) => _updateResponse(id, v, parentId: parentId),
+                color: gold,
+              ),
+            ),
+            const SizedBox(height: 24),
+          ],
         );
-        break;
+
+      case 'longtext':
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: _ResizableLongTextField(
+            controller: _controllers[id]!,
+            label: label,
+            required: required,
+            validator: required ? (v) => v == null || v.isEmpty ? 'OBRIGATÓRIO' : null : null,
+            onChanged: (v) => _updateResponse(id, v, parentId: parentId),
+          ),
+        );
+
       default: // shorttext
-        field = Column(
+        return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label.toUpperCase() + (required ? ' *' : ''), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
@@ -586,24 +778,186 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
               ),
               maxLines: 1,
               validator: required ? (v) => v == null || v.isEmpty ? 'OBRIGATÓRIO' : null : null,
-              onChanged: (v) {
-                if (parentId != null) {
-                  (_followups[parentId] ??= {})[id] = v;
-                } else {
-                  _responses[id] = v;
-                }
-              },
+              onChanged: (v) => _updateResponse(id, v, parentId: parentId),
               style: const TextStyle(fontSize: 13),
             ),
+            const SizedBox(height: 16),
           ],
         );
     }
+  }
+}
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: field,
+class _PatternLockField extends StatefulWidget {
+  final String? initialValue;
+  final ValueChanged<String?> onChanged;
+  final Color color;
+
+  const _PatternLockField({
+    this.initialValue,
+    required this.onChanged,
+    required this.color,
+  });
+
+  @override
+  State<_PatternLockField> createState() => _PatternLockFieldState();
+}
+
+class _PatternLockFieldState extends State<_PatternLockField> {
+  List<int> _selectedIndices = [];
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialValue != null && widget.initialValue!.isNotEmpty) {
+      _selectedIndices = widget.initialValue!.split('-').map(int.parse).toList();
+    }
+  }
+
+  void _onPanUpdate(DragUpdateDetails details, BoxConstraints constraints) {
+    final RenderBox box = context.findRenderObject() as RenderBox;
+    final Offset localPos = box.globalToLocal(details.globalPosition);
+
+    final double size = constraints.maxWidth;
+    final double cellSize = size / 3;
+
+    final int col = (localPos.dx / cellSize).floor();
+    final int row = (localPos.dy / cellSize).floor();
+
+    if (col >= 0 && col < 3 && row >= 0 && row < 3) {
+      final int index = row * 3 + col;
+      if (!_selectedIndices.contains(index)) {
+        setState(() {
+          _selectedIndices.add(index);
+        });
+        widget.onChanged(_selectedIndices.join('-'));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const double size = 240.0; // Tamanho fixo para a grade
+        return Column(
+          children: [
+            GestureDetector(
+              onPanUpdate: (d) => _onPanUpdate(d, BoxConstraints.tight(const Size(size, size))),
+              child: Container(
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade100,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.grey.shade300),
+                ),
+                child: CustomPaint(
+                  painter: _PatternPainter(
+                    indices: _selectedIndices,
+                    color: widget.color,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextButton.icon(
+              onPressed: () {
+                setState(() => _selectedIndices = []);
+                widget.onChanged(null);
+              },
+              icon: const Icon(Icons.refresh, size: 16),
+              label: const Text('LIMPAR DESENHO', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+              style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+            ),
+          ],
+        );
+      },
     );
   }
+}
+
+class _PatternPainter extends CustomPainter {
+  final List<int> indices;
+  final Color color;
+
+  _PatternPainter({required this.indices, required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paintCircle = Paint()
+      ..color = Colors.grey.shade400
+      ..style = PaintingStyle.fill;
+
+    final paintSelected = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+
+    final paintLine = Paint()
+      ..color = color.withOpacity(0.5)
+      ..strokeWidth = 6.0
+      ..strokeCap = StrokeCap.round;
+
+    final double cellSize = size.width / 3;
+
+    // Desenha os 9 pontos
+    for (int i = 0; i < 9; i++) {
+      final double x = (i % 3) * cellSize + cellSize / 2;
+      final double y = (i ~/ 3) * cellSize + cellSize / 2;
+      final Offset center = Offset(x, y);
+
+      final int orderIndex = indices.indexOf(i);
+      final bool isSelected = orderIndex != -1;
+
+      canvas.drawCircle(
+        center,
+        isSelected ? 12 : 6,
+        isSelected ? paintSelected : paintCircle
+      );
+
+      // Se selecionado, desenha o número da ordem
+      if (isSelected) {
+        final textPainter = TextPainter(
+          text: TextSpan(
+            text: '${orderIndex + 1}',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        );
+        textPainter.layout();
+        textPainter.paint(
+          canvas,
+          Offset(center.dx - textPainter.width / 2, center.dy - textPainter.height / 2)
+        );
+      }
+    }
+
+    // Desenha as linhas de conexão
+    if (indices.length > 1) {
+      for (int i = 0; i < indices.length - 1; i++) {
+        final int startIdx = indices[i];
+        final int endIdx = indices[i + 1];
+
+        final Offset start = Offset(
+          (startIdx % 3) * cellSize + cellSize / 2,
+          (startIdx ~/ 3) * cellSize + cellSize / 2,
+        );
+        final Offset end = Offset(
+          (endIdx % 3) * cellSize + cellSize / 2,
+          (endIdx ~/ 3) * cellSize + cellSize / 2,
+        );
+
+        canvas.drawLine(start, end, paintLine);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
 }
 
 class _ResizableLongTextField extends StatefulWidget {

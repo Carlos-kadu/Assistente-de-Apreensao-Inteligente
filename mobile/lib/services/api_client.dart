@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'auth_session_service.dart';
@@ -20,6 +21,9 @@ class ApiClient {
   final void Function()? onUnauthorized;
   String? _accessToken;
   Map<String, dynamic>? _currentUser;
+
+  // Completer para sincronizar tentativas de refresh simultâneas
+  Completer<bool>? _refreshCompleter;
 
   void setAccessToken(String? token) {
     _accessToken = token;
@@ -56,8 +60,18 @@ class ApiClient {
   }
 
   Future<bool> _attemptTokenRefresh() async {
+    if (_refreshCompleter != null) {
+      return _refreshCompleter!.future;
+    }
+
+    _refreshCompleter = Completer<bool>();
+
     final refreshToken = await authSessionService.loadRefreshToken();
-    if (refreshToken == null || refreshToken.isEmpty) return false;
+    if (refreshToken == null || refreshToken.isEmpty) {
+      _refreshCompleter!.complete(false);
+      _refreshCompleter = null;
+      return false;
+    }
 
     try {
       final response = await http.post(
@@ -76,11 +90,16 @@ class ApiClient {
           refreshToken: newRefresh,
         );
         _accessToken = newAccess;
+        _refreshCompleter!.complete(true);
+        _refreshCompleter = null;
         return true;
       }
     } catch (_) {
-      // Fallback to false
+      // Fallback
     }
+
+    _refreshCompleter!.complete(false);
+    _refreshCompleter = null;
     return false;
   }
 
@@ -316,15 +335,13 @@ class ApiClient {
   Future<Map<String, dynamic>> getOperation(int id) async {
     final response = await _sendWithAuth(() => http.get(
           Uri.parse('$baseUrl/api/operations/operations/$id/'),
-          headers: _auth_headers_only_compat(),
+          headers: _authHeadersOnly(),
         ));
     if (response.statusCode >= 400) {
       throw Exception('Erro ao buscar operacao: ${response.body}');
     }
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
-
-  Map<String, String> _auth_headers_only_compat() => _authHeadersOnly();
 
   Future<Map<String, dynamic>> createTeamWithResult({
     required int operationId,
@@ -557,7 +574,7 @@ class ApiClient {
 
   Future<List<Map<String, dynamic>>> listCategories({String? name, bool? isActive}) async {
     final params = <String>[];
-    if (name != null && name.isNotEmpty) params.add('name=$name');
+    if (name != null && name.isNotEmpty) params.add('search=$name');
     if (isActive != null) params.add('is_active=$isActive');
     final query = params.isEmpty ? '' : '?${params.join('&')}';
     return _getList('/api/catalog/categories/$query');
@@ -743,22 +760,95 @@ class ApiClient {
     }
   }
 
+  Future<List<Map<String, dynamic>>> listSeizureItems({int? categoryId, String? identifier}) async {
+    final params = <String>[];
+    if (categoryId != null) params.add('category=$categoryId');
+    if (identifier != null && identifier.isNotEmpty) params.add('identifier=$identifier');
+    final query = params.isEmpty ? '' : '?${params.join('&')}';
+    return _getList('/api/custody/items/$query');
+  }
+
   Future<Map<String, dynamic>> createSeizureItem({
     required int seizureRecordId,
     required int formTemplateId,
+    String? identifier,
     Map<String, dynamic>? respostasJson,
+    List<String>? imagePaths,
   }) async {
-    final response = await _sendWithAuth(() => http.post(
-          Uri.parse('$baseUrl/api/custody/items/'),
-          headers: _jsonHeaders(),
-          body: jsonEncode({
-            'seizure_record': seizureRecordId,
-            'form_template': formTemplateId,
-            'respostas_json': respostasJson,
-          }),
-        ));
+    final uri = Uri.parse('$baseUrl/api/custody/items/');
+    final request = http.MultipartRequest('POST', uri);
+
+    if (_accessToken != null) {
+      request.headers['Authorization'] = 'Bearer $_accessToken';
+    }
+
+    request.fields['seizure_record'] = seizureRecordId.toString();
+    request.fields['form_template'] = formTemplateId.toString();
+    if (identifier != null) request.fields['identifier'] = identifier;
+    request.fields['respostas_json'] = jsonEncode(respostasJson);
+
+    if (imagePaths != null) {
+      for (final path in imagePaths) {
+        request.files.add(await http.MultipartFile.fromPath('images', path));
+      }
+    }
+
+    final streamedResponse = await request.send();
+    final response = await http.Response.fromStream(streamedResponse);
+
     if (response.statusCode >= 400) {
       throw Exception('Erro ao criar item do auto: ${response.body}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> updateSeizureItem({
+    required int itemId,
+    String? identifier,
+    Map<String, dynamic>? respostasJson,
+    List<String>? newImagePaths,
+    List<int>? removeAttachmentIds,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/custody/items/$itemId/');
+    final request = http.MultipartRequest('PATCH', uri);
+
+    if (_accessToken != null) {
+      request.headers['Authorization'] = 'Bearer $_accessToken';
+    }
+
+    if (identifier != null) request.fields['identifier'] = identifier;
+    if (respostasJson != null) request.fields['respostas_json'] = jsonEncode(respostasJson);
+
+    if (removeAttachmentIds != null && removeAttachmentIds.isNotEmpty) {
+      request.fields['remove_attachments'] = removeAttachmentIds.join(',');
+    }
+
+    if (newImagePaths != null) {
+      for (final path in newImagePaths) {
+        request.files.add(await http.MultipartFile.fromPath('images', path));
+      }
+    }
+
+    final streamedResponse = await request.send();
+    final response = await http.Response.fromStream(streamedResponse);
+
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao atualizar item do auto: ${response.body}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> rescueSeizureItem({
+    required int originalItemId,
+    required int targetRecordId,
+  }) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/custody/items/$originalItemId/rescue/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({'seizure_record': targetRecordId}),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao resgatar item: ${response.body}');
     }
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
@@ -821,7 +911,16 @@ class ApiClient {
     }
   }
 
-  Future<List<Map<String, dynamic>>> listTeamMembers() => _getList('/api/operations/members/');
+  Future<Map<String, dynamic>> getSystemStats() async {
+    final response = await _sendWithAuth(() => http.get(
+          Uri.parse('$baseUrl/api/health/stats/'),
+          headers: _authHeadersOnly(),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao buscar estatísticas: ${response.body}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
   Future<List<Map<String, dynamic>>> listChecklists({String? name, bool? isActive, int? categoryId}) async {
     final params = <String>[];
     if (name != null && name.isNotEmpty) params.add('name=$name');
@@ -834,22 +933,42 @@ class ApiClient {
   Future<Map<String, dynamic>> analyzeSeizureItem({
     required Map<String, dynamic> structure,
     required List<String> imagePaths,
+    List<int>? attachmentIds,
   }) async {
-    final uri = Uri.parse('$baseUrl/api/custody/items/analyze/');
-    final request = http.MultipartRequest('POST', uri);
+    // Helper local para lidar com multipart request + auth
+    Future<http.Response> sendMultipart() async {
+      final uri = Uri.parse('$baseUrl/api/custody/items/analyze/');
+      final request = http.MultipartRequest('POST', uri);
 
-    if (_accessToken != null) {
-      request.headers['Authorization'] = 'Bearer $_accessToken';
+      if (_accessToken != null) {
+        request.headers['Authorization'] = 'Bearer $_accessToken';
+      }
+
+      request.fields['structure'] = jsonEncode(structure);
+
+      if (attachmentIds != null && attachmentIds.isNotEmpty) {
+        request.fields['attachment_ids'] = attachmentIds.join(',');
+      }
+
+      for (final path in imagePaths) {
+        request.files.add(await http.MultipartFile.fromPath('images', path));
+      }
+
+      final streamedResponse = await request.send();
+      return http.Response.fromStream(streamedResponse);
     }
 
-    request.fields['structure'] = jsonEncode(structure);
+    var response = await sendMultipart();
 
-    for (final path in imagePaths) {
-      request.files.add(await http.MultipartFile.fromPath('images', path));
+    // Se falhar por 401, tenta refresh e repete
+    if (response.statusCode == 401) {
+      final refreshed = await _attemptTokenRefresh();
+      if (refreshed) {
+        response = await sendMultipart();
+      } else {
+        onUnauthorized?.call();
+      }
     }
-
-    final streamedResponse = await request.send();
-    final response = await http.Response.fromStream(streamedResponse);
 
     if (response.statusCode >= 400) {
       throw Exception('Erro na analise da IA: ${response.body}');
