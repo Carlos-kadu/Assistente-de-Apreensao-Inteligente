@@ -38,6 +38,10 @@ class _OperationRegistrationScreenState extends State<OperationRegistrationScree
   late final TextEditingController _longitudeController;
 
   bool _saving = false;
+  bool _loadingCep = false;
+  String? _lastLookupCep;
+  final Map<String, Map<String, dynamic>> _cepCache = {};
+  final Set<String> _cepErrorCache = <String>{};
   bool get _isEditing => widget.operationToEdit != null;
 
   @override
@@ -62,6 +66,7 @@ class _OperationRegistrationScreenState extends State<OperationRegistrationScree
 
     _descriptionController = TextEditingController(text: op?['description']?.toString());
     _cepController = TextEditingController(text: op?['cep']?.toString());
+    _cepController.addListener(_onCepChanged);
     _stateController = TextEditingController(text: op?['state']?.toString());
     _cityController = TextEditingController(text: op?['city']?.toString());
     _neighborhoodController = TextEditingController(text: op?['neighborhood']?.toString());
@@ -87,6 +92,70 @@ class _OperationRegistrationScreenState extends State<OperationRegistrationScree
     _latitudeController.dispose();
     _longitudeController.dispose();
     super.dispose();
+  }
+
+  String _normalizeCep(String value) => value.replaceAll(RegExp(r'\D'), '');
+
+  void _onCepChanged() {
+    final cep = _normalizeCep(_cepController.text);
+    if (cep.length != 8 || cep == _lastLookupCep) return;
+    _lookupCep(cep);
+  }
+
+  Future<void> _lookupCep(String cep) async {
+    if (_cepCache.containsKey(cep)) {
+      _applyCepData(_cepCache[cep]!);
+      _lastLookupCep = cep;
+      return;
+    }
+    if (_cepErrorCache.contains(cep)) {
+      _lastLookupCep = cep;
+      return;
+    }
+
+    setState(() => _loadingCep = true);
+    try {
+      final data = await widget.apiClient.lookupCep(cep);
+      if (!mounted) return;
+
+      _cepCache[cep] = data;
+      _lastLookupCep = cep;
+      _applyCepData(data);
+    } on CepLookupException catch (error) {
+      if (!mounted) return;
+      _cepErrorCache.add(cep);
+      _lastLookupCep = cep;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message.toUpperCase())),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      _cepErrorCache.add(cep);
+      _lastLookupCep = cep;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('FALHA AO CONSULTAR CEP. TENTE NOVAMENTE.')),
+      );
+    } finally {
+      if (mounted) setState(() => _loadingCep = false);
+    }
+  }
+
+  void _applyCepData(Map<String, dynamic> data) {
+    setState(() {
+      _stateController.text = data['state']?.toString() ?? _stateController.text;
+      _cityController.text = data['city']?.toString() ?? _cityController.text;
+      _neighborhoodController.text = data['neighborhood']?.toString() ?? _neighborhoodController.text;
+      _streetController.text = data['street']?.toString() ?? _streetController.text;
+
+      final lat = data['latitude']?.toString();
+      final lon = data['longitude']?.toString();
+      if (lat != null && lat.isNotEmpty && _latitudeController.text.trim().isEmpty) {
+        _latitudeController.text = lat;
+      }
+      if (lon != null && lon.isNotEmpty && _longitudeController.text.trim().isEmpty) {
+        _longitudeController.text = lon;
+      }
+    });
   }
 
   Future<void> _selectDate() async {
@@ -278,11 +347,21 @@ class _OperationRegistrationScreenState extends State<OperationRegistrationScree
                   child: TextFormField(
                     controller: _cepController,
                     style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'CEP',
-                      labelStyle: TextStyle(fontSize: 11, letterSpacing: 1.1),
+                      labelStyle: const TextStyle(fontSize: 11, letterSpacing: 1.1),
                       hintText: '00000-000',
-                      floatingLabelStyle: TextStyle(color: pcdfGold),
+                      floatingLabelStyle: const TextStyle(color: pcdfGold),
+                      suffixIcon: _loadingCep
+                          ? const Padding(
+                              padding: EdgeInsets.all(10),
+                              child: SizedBox(
+                                height: 18,
+                                width: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            )
+                          : null,
                     ),
                     keyboardType: TextInputType.number,
                   ),

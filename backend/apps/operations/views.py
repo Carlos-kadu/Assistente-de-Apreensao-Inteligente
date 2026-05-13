@@ -1,9 +1,15 @@
 from django.db import transaction
 from rest_framework import viewsets, permissions, status
-from rest_framework.decorators import action
+from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
+from apps.operations.cep_service import (
+    BrasilApiCepClient,
+    CepInvalidError,
+    CepNotFoundError,
+    CepServiceUnavailableError,
+)
 from apps.operations.models import Operation, OperationApprovalPermission, OperationMember, Team, Suspect
 from apps.operations.serializers import (
     OperationApprovalPermissionSerializer,
@@ -14,6 +20,38 @@ from apps.operations.serializers import (
     SuspectSerializer
 )
 from apps.users.permissions import IsDelegateOrAdmin
+
+
+@api_view(["GET"])
+@permission_classes([permissions.AllowAny])
+def cep_lookup_view(request, cep):
+    client = BrasilApiCepClient()
+    try:
+        result = client.lookup(cep)
+    except CepInvalidError as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    except CepNotFoundError as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_404_NOT_FOUND)
+    except CepServiceUnavailableError as exc:
+        return Response(
+            {
+                "detail": str(exc),
+                "fallback": "Preencha o endereco manualmente e tente novamente mais tarde.",
+            },
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+    return Response(
+        {
+            "cep": result.cep,
+            "state": result.state,
+            "city": result.city,
+            "neighborhood": result.neighborhood,
+            "street": result.street,
+            "latitude": result.latitude,
+            "longitude": result.longitude,
+        }
+    )
 
 
 class OperationViewSet(viewsets.ModelViewSet):
@@ -82,11 +120,6 @@ class SuspectViewSet(viewsets.ModelViewSet):
         operation = serializer.validated_data["operation"]
         if operation.is_closed:
             raise ValidationError("Nao e permitido cadastrar suspeitos em uma operacao encerrada.")
-
-        # Validação: Suspeito já alocado a outra equipe nesta operação
-        # Se o suspect for novo, a validação de "mesmo suspeito" (CPF) pode ser feita aqui ou no serializer.
-        # Mas o requisito diz: "suspeitos nao possam ser alocados a duas equipes diferenes na operacao"
-        # Como o Suspect tem FK para Operation e Team, ele só pode ter UMA team.
 
         serializer.save()
 

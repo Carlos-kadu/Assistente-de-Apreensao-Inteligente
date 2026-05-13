@@ -20,6 +20,7 @@ class SuspectRegistrationScreen extends StatefulWidget {
 }
 
 class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
+  late final TextEditingController _cepController;
   late final TextEditingController _nameController;
   late final TextEditingController _nickController;
   late final TextEditingController _cpfController;
@@ -31,6 +32,11 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
   List<dynamic> _teams = [];
   bool _loading = true;
   bool _saving = false;
+  bool _loadingCep = false;
+  String? _lastLookupCep;
+  String? _cepAddressPreview;
+  final Map<String, Map<String, dynamic>> _cepCache = {};
+  final Set<String> _cepErrorCache = <String>{};
 
   bool get _isEditing => widget.suspectToEdit != null;
 
@@ -38,6 +44,8 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
   void initState() {
     super.initState();
     final s = widget.suspectToEdit;
+    _cepController = TextEditingController();
+    _cepController.addListener(_onCepChanged);
     _nameController = TextEditingController(text: s?['name']?.toString());
     _nickController = TextEditingController(text: s?['nickname']?.toString());
     _cpfController = TextEditingController(text: s?['cpf']?.toString());
@@ -51,6 +59,7 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
 
   @override
   void dispose() {
+    _cepController.dispose();
     _nameController.dispose();
     _nickController.dispose();
     _cpfController.dispose();
@@ -58,6 +67,73 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
     _lonController.dispose();
     _notesController.dispose();
     super.dispose();
+  }
+
+  String _normalizeCep(String value) => value.replaceAll(RegExp(r'\D'), '');
+
+  void _onCepChanged() {
+    final cep = _normalizeCep(_cepController.text);
+    if (cep.length != 8 || cep == _lastLookupCep) return;
+    _lookupCep(cep);
+  }
+
+  Future<void> _lookupCep(String cep) async {
+    if (_cepCache.containsKey(cep)) {
+      _applyCepData(_cepCache[cep]!);
+      _lastLookupCep = cep;
+      return;
+    }
+    if (_cepErrorCache.contains(cep)) {
+      _lastLookupCep = cep;
+      return;
+    }
+
+    setState(() => _loadingCep = true);
+    try {
+      final data = await widget.apiClient.lookupCep(cep);
+      if (!mounted) return;
+
+      _cepCache[cep] = data;
+      _lastLookupCep = cep;
+      _applyCepData(data);
+    } on CepLookupException catch (error) {
+      if (!mounted) return;
+      _cepErrorCache.add(cep);
+      _lastLookupCep = cep;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message.toUpperCase())),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      _cepErrorCache.add(cep);
+      _lastLookupCep = cep;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('FALHA AO CONSULTAR CEP. TENTE NOVAMENTE.')),
+      );
+    } finally {
+      if (mounted) setState(() => _loadingCep = false);
+    }
+  }
+
+  void _applyCepData(Map<String, dynamic> data) {
+    final street = data['street']?.toString() ?? '';
+    final neighborhood = data['neighborhood']?.toString() ?? '';
+    final city = data['city']?.toString() ?? '';
+    final state = data['state']?.toString() ?? '';
+
+    setState(() {
+      final lat = data['latitude']?.toString();
+      final lon = data['longitude']?.toString();
+      if (lat != null && lat.isNotEmpty && _latController.text.trim().isEmpty) {
+        _latController.text = lat;
+      }
+      if (lon != null && lon.isNotEmpty && _lonController.text.trim().isEmpty) {
+        _lonController.text = lon;
+      }
+      _cepAddressPreview = [street, neighborhood, '$city/$state']
+          .where((part) => part.trim().isNotEmpty)
+          .join(' - ');
+    });
   }
 
   Future<void> _fetchTeams() async {
@@ -234,6 +310,33 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
                   ),
                   const SizedBox(height: 32),
                   const Text('LOCALIZAÇÃO OPERACIONAL', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.1)),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _cepController,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: 'CEP',
+                      labelStyle: const TextStyle(fontSize: 12, letterSpacing: 1.1),
+                      hintText: '00000-000',
+                      suffixIcon: _loadingCep
+                          ? const Padding(
+                              padding: EdgeInsets.all(10),
+                              child: SizedBox(
+                                height: 18,
+                                width: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            )
+                          : null,
+                    ),
+                  ),
+                  if (_cepAddressPreview != null && _cepAddressPreview!.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      _cepAddressPreview!.toUpperCase(),
+                      style: const TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   Row(
                     children: [

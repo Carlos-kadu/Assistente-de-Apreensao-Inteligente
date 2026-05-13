@@ -9,6 +9,16 @@ class AuthTokens {
   final String refreshToken;
 }
 
+class CepLookupException implements Exception {
+  const CepLookupException(this.message, {this.statusCode});
+
+  final String message;
+  final int? statusCode;
+
+  @override
+  String toString() => message;
+}
+
 class ApiClient {
   ApiClient({
     required this.baseUrl,
@@ -340,6 +350,29 @@ class ApiClient {
     if (response.statusCode >= 400) {
       throw Exception('Erro ao buscar operacao: ${response.body}');
     }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> lookupCep(String cep) async {
+    final response = await _sendWithAuth(() => http.get(
+          Uri.parse('$baseUrl/api/operations/cep/$cep/'),
+          headers: _authHeadersOnly(),
+        ));
+
+    if (response.statusCode >= 400) {
+      String message = 'Falha ao consultar CEP.';
+      try {
+        final payload = jsonDecode(response.body) as Map<String, dynamic>;
+        final detail = payload['detail']?.toString();
+        if (detail != null && detail.isNotEmpty) {
+          message = detail;
+        }
+      } catch (_) {
+        // Keep fallback message.
+      }
+      throw CepLookupException(message, statusCode: response.statusCode);
+    }
+
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
 

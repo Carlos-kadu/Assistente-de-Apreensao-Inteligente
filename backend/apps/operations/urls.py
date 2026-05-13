@@ -7,6 +7,7 @@ from apps.operations.views import (
     OperationViewSet,
     TeamViewSet,
     SuspectViewSet,
+    cep_lookup_view,
 )
 
 router = DefaultRouter()
@@ -17,5 +18,6 @@ router.register("teams", TeamViewSet, basename="team")
 router.register("suspects", SuspectViewSet, basename="suspect")
 
 urlpatterns = [
+    path("cep/<str:cep>/", cep_lookup_view, name="operations-cep-lookup"),
     path("", include(router.urls)),
 ]

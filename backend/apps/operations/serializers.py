@@ -1,6 +1,9 @@
+import re
+
 from rest_framework import serializers
 from apps.operations.models import Operation, OperationApprovalPermission, OperationMember, Team, Suspect
 from apps.users.models import UserRole
+
 
 class SuspectSerializer(serializers.ModelSerializer):
     team_name = serializers.CharField(source="team.name", read_only=True, default="Sem equipe")
@@ -23,6 +26,7 @@ class SuspectSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "created_at", "team_name"]
 
+
 class TeamSerializer(serializers.ModelSerializer):
     suspects = SuspectSerializer(many=True, read_only=True)
     members_count = serializers.IntegerField(source="members.count", read_only=True)
@@ -31,6 +35,7 @@ class TeamSerializer(serializers.ModelSerializer):
         model = Team
         fields = ["id", "operation", "name", "description", "created_at", "suspects", "members_count"]
         read_only_fields = ["id", "created_at", "members_count"]
+
 
 class OperationMemberSerializer(serializers.ModelSerializer):
     user_display = serializers.SerializerMethodField()
@@ -56,6 +61,7 @@ class OperationMemberSerializer(serializers.ModelSerializer):
     def get_user_display(self, obj):
         user = obj.user
         return user.get_full_name() or user.username
+
 
 class OperationSerializer(serializers.ModelSerializer):
     members = OperationMemberSerializer(many=True, read_only=True)
@@ -89,11 +95,36 @@ class OperationSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "is_closed", "closed_at", "created_at", "updated_at", "members", "teams", "operation_suspects"]
 
+    def validate_cep(self, value):
+        if not value:
+            return value
+
+        digits = re.sub(r"\D", "", value)
+        if len(digits) != 8:
+            raise serializers.ValidationError("CEP deve conter exatamente 8 digitos.")
+        return f"{digits[:5]}-{digits[5:]}"
+
+    def validate_state(self, value):
+        if not value:
+            return value
+
+        state = value.strip().upper()
+        if len(state) != 2:
+            raise serializers.ValidationError("UF deve conter exatamente 2 caracteres.")
+        return state
+
     def validate(self, attrs):
         instance = getattr(self, "instance", None)
         if instance and instance.is_closed:
             raise serializers.ValidationError("Nao e permitido editar uma operacao encerrada.")
+
+        address_fields = ["state", "city", "neighborhood", "street", "number", "complement", "address"]
+        for field in address_fields:
+            if field in attrs and isinstance(attrs[field], str):
+                attrs[field] = attrs[field].strip()
+
         return attrs
+
 
 class OperationCloseSerializer(serializers.Serializer):
     reason = serializers.CharField(required=False, allow_blank=True)
