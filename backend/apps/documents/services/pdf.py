@@ -5,7 +5,6 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle, Image as RLImage
-from django.conf import settings
 import os
 
 from apps.custody.models import SeizureRecord
@@ -111,7 +110,7 @@ class SeizurePdfBuilder:
                                 if (i + 1) % 4 == 0:
                                     img_data.append(row)
                                     row = []
-                        except Exception:
+                        except (OSError, ValueError):
                             continue
                     if row:
                         img_data.append(row)
@@ -152,4 +151,3 @@ class SeizurePdfBuilder:
             )
         )
         return table
-

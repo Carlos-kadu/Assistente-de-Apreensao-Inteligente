@@ -19,7 +19,6 @@ from apps.operations.cnpj_service import (
 from apps.operations.models import Operation, OperationApprovalPermission, OperationMember, Team, Suspect
 from apps.operations.serializers import (
     OperationApprovalPermissionSerializer,
-    OperationCloseSerializer,
     OperationMemberSerializer,
     OperationSerializer,
     TeamSerializer,
