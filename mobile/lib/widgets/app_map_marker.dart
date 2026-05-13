@@ -1,47 +1,37 @@
 import 'package:flutter/material.dart';
 
 class AppMapMarker extends StatelessWidget {
-  const AppMapMarker({super.key});
+  const AppMapMarker({super.key, this.color = const Color(0xFF2A81CB)});
+
+  final Color color;
 
   // Marker box used by flutter_map for anchor math.
-  static const double width = 30;
-  static const double height = 44;
-  static const double popupSpacing = 8;
-  static const double _tipCalibrationY = 3;
+  static const double width = 20;
+  static const double height = 20;
+  static const double popupSpacing = 4;
 
   static double popupYOffset() {
-    return -(height + popupSpacing);
+    return -(height / 2 + popupSpacing);
   }
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: width,
-      height: height,
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.bottomCenter,
-        children: [
-          Positioned(
-            bottom: 6,
-            child: Container(
-              width: 16,
-              height: 6,
-              decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.25),
-                borderRadius: BorderRadius.circular(99),
-              ),
+    return Center(
+      child: Container(
+        width: 14,
+        height: 14,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: 2),
+          boxShadow: [
+            BoxShadow(
+              color: color.withOpacity(0.4),
+              blurRadius: 6,
+              spreadRadius: 2,
             ),
-          ),
-          const Positioned(
-            bottom: _tipCalibrationY,
-            child: Icon(
-              Icons.location_on,
-              size: 41,
-              color: Color(0xFF2A81CB),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

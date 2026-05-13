@@ -206,12 +206,12 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen>
                           point: pos,
                           width: AppMapMarker.width,
                           height: AppMapMarker.height,
-                          alignment: Alignment.bottomCenter,
+                          alignment: Alignment.center,
                           rotate: false,
                           child: GestureDetector(
                             onTap: () => _showMarkerInfo(
                                 'Suspeito: ${_suspect['name']}', pos),
-                            child: const AppMapMarker(),
+                            child: const AppMapMarker(color: Colors.red),
                           ),
                         ),
                         ...buildAgentLocationMarkers(
@@ -227,7 +227,7 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen>
                             alignment: Alignment.bottomCenter,
                             rotate: false,
                             child: Transform.translate(
-                              offset: Offset(0, AppMapMarker.popupYOffset()),
+                              offset: const Offset(0, -10),
                               child: _buildMarkerPopup(),
                             ),
                           ),
@@ -310,6 +310,7 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen>
 
   Widget _buildMarkerPopup() {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Container(
           padding: const EdgeInsets.all(4),
@@ -495,13 +496,13 @@ class _FullScreenSuspectMapState extends State<FullScreenSuspectMap>
                     point: widget.initialCenter,
                     width: AppMapMarker.width,
                     height: AppMapMarker.height,
-                    alignment: Alignment.bottomCenter,
+                    alignment: Alignment.center,
                     rotate: false,
                     child: GestureDetector(
                       onTap: () => _showMarkerInfo(
                           'Suspeito: ${widget.suspectName}',
                           widget.initialCenter),
-                      child: const AppMapMarker(),
+                      child: const AppMapMarker(color: Colors.red),
                     ),
                   ),
                   ...buildAgentLocationMarkers(
@@ -516,7 +517,7 @@ class _FullScreenSuspectMapState extends State<FullScreenSuspectMap>
                       alignment: Alignment.bottomCenter,
                       rotate: false,
                       child: Transform.translate(
-                        offset: Offset(0, AppMapMarker.popupYOffset()),
+                        offset: const Offset(0, -10),
                         child: _buildMarkerPopup(),
                       ),
                     ),

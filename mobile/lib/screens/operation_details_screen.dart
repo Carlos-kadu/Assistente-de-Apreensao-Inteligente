@@ -304,12 +304,12 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen>
                       point: operationPos,
                       width: AppMapMarker.width,
                       height: AppMapMarker.height,
-                      alignment: Alignment.bottomCenter,
+                      alignment: Alignment.center,
                       rotate: false,
                       child: GestureDetector(
                         onTap: () => _showMarkerInfo(
                             'Operação: ${_operation!['name']}', operationPos),
-                        child: const AppMapMarker(),
+                        child: AppMapMarker(color: gold),
                       ),
                     ),
                   ...suspects
@@ -324,13 +324,13 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen>
                       point: sPos,
                       width: AppMapMarker.width,
                       height: AppMapMarker.height,
-                      alignment: Alignment.bottomCenter,
+                      alignment: Alignment.center,
                       rotate: false,
                       child: GestureDetector(
                         onTap: () => _showMarkerInfo(
                             'Suspeito: ${s['name']}\nApelido: ${s['nickname'] ?? 'N/A'}',
                             sPos),
-                        child: const AppMapMarker(),
+                        child: const AppMapMarker(color: Colors.red),
                       ),
                     );
                   }),
@@ -346,7 +346,7 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen>
                       alignment: Alignment.bottomCenter,
                       rotate: false,
                       child: Transform.translate(
-                        offset: Offset(0, AppMapMarker.popupYOffset()),
+                        offset: const Offset(0, -10),
                         child: _buildMarkerPopup(),
                       ),
                     ),
@@ -433,6 +433,7 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen>
 
   Widget _buildMarkerPopup() {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Container(
           padding: const EdgeInsets.all(4),
@@ -579,14 +580,14 @@ class _FullScreenMapState extends State<FullScreenMap>
                       point: widget.operationPos!,
                       width: AppMapMarker.width,
                       height: AppMapMarker.height,
-                      alignment: Alignment.bottomCenter,
+                      alignment: Alignment.center,
                       rotate: false,
                       child: GestureDetector(
                         onTap: () => _showMarkerInfo(
                           'Operação: ${widget.operationName}',
                           widget.operationPos!,
                         ),
-                        child: const AppMapMarker(),
+                        child: AppMapMarker(color: widget.gold),
                       ),
                     ),
                   ...widget.suspects
@@ -601,14 +602,14 @@ class _FullScreenMapState extends State<FullScreenMap>
                       point: sPos,
                       width: AppMapMarker.width,
                       height: AppMapMarker.height,
-                      alignment: Alignment.bottomCenter,
+                      alignment: Alignment.center,
                       rotate: false,
                       child: GestureDetector(
                         onTap: () => _showMarkerInfo(
                           'Suspeito: ${s['name']}\nApelido: ${s['nickname'] ?? 'N/A'}',
                           sPos,
                         ),
-                        child: const AppMapMarker(),
+                        child: const AppMapMarker(color: Colors.red),
                       ),
                     );
                   }),
@@ -624,7 +625,7 @@ class _FullScreenMapState extends State<FullScreenMap>
                       alignment: Alignment.bottomCenter,
                       rotate: false,
                       child: Transform.translate(
-                        offset: Offset(0, AppMapMarker.popupYOffset()),
+                        offset: const Offset(0, -10),
                         child: _buildMarkerPopup(),
                       ),
                     ),
