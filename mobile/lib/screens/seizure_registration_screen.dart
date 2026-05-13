@@ -43,6 +43,15 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
   final List<int> _attachmentsToRemove = [];
   final ImagePicker _picker = ImagePicker();
 
+  bool get _hasActiveAttachments {
+    final activeCount = _existingAttachments
+        .where((att) => !_attachmentsToRemove.contains(att['id']))
+        .length;
+    return activeCount > 0;
+  }
+
+  bool get _canAnalyzeWithAI => _selectedImages.isNotEmpty || _hasActiveAttachments;
+
   @override
   void initState() {
     super.initState();
@@ -545,7 +554,7 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
             width: double.infinity,
             height: 44,
             child: ElevatedButton.icon(
-              onPressed: _analyzing || _selectedImages.isEmpty ? null : _analyzeWithAI,
+              onPressed: _analyzing || !_canAnalyzeWithAI ? null : _analyzeWithAI,
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF2D3142),
                 foregroundColor: Colors.white,
