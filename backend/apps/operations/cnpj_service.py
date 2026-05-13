@@ -52,7 +52,6 @@ class OpenCnpjClient:
         try:
             response = requests.get(
                 f"{self.BASE_URL}/{normalized_cnpj}",
-                params={"dataset": "receita"},
                 timeout=timeout,
             )
         except requests.Timeout as exc:
@@ -68,7 +67,7 @@ class OpenCnpjClient:
             raise CnpjInvalidError("CNPJ invalido.")
 
         payload = response.json()
-        socios_payload = payload.get("socios") or []
+        socios_payload = payload.get("socios") or payload.get("QSA") or []
         socios = [
             {
                 "nome": socio.get("nome_socio") or socio.get("nome") or "",
@@ -82,11 +81,12 @@ class OpenCnpjClient:
             razao_social=payload.get("razao_social") or "",
             nome_fantasia=payload.get("nome_fantasia") or "",
             situacao_cadastral=payload.get("situacao_cadastral") or "",
-            data_abertura=payload.get("data_abertura"),
-            porte=payload.get("porte") or "",
+            data_abertura=payload.get("data_abertura") or payload.get("data_inicio_atividade"),
+            porte=payload.get("porte") or payload.get("porte_empresa") or "",
             capital_social=str(payload.get("capital_social") or ""),
-            cnae_fiscal_descricao=payload.get("cnae_fiscal_descricao") or "",
+            cnae_fiscal_descricao=payload.get("cnae_fiscal_descricao") or payload.get("cnae_principal") or "",
             address={
+                "tipo_logradouro": payload.get("tipo_logradouro") or "",
                 "logradouro": payload.get("logradouro") or "",
                 "numero": payload.get("numero") or "",
                 "complemento": payload.get("complemento") or "",

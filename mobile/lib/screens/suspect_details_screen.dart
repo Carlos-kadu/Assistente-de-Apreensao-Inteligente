@@ -137,6 +137,16 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
                           _buildInfoRow('EQUIPE', _suspect['team_name'] ?? 'NÃO ATRIBUÍDO'),
                         ]),
                         const SizedBox(height: 32),
+                        _buildInfoSection('ENDEREÇO', [
+                          _buildInfoRow('CEP', _suspect['cep'] ?? 'N/A'),
+                          _buildInfoRow('UF', _suspect['state'] ?? 'N/A'),
+                          _buildInfoRow('CIDADE', _suspect['city'] ?? 'N/A'),
+                          _buildInfoRow('BAIRRO', _suspect['neighborhood'] ?? 'N/A'),
+                          _buildInfoRow('LOGRADOURO', _suspect['street'] ?? 'N/A'),
+                          _buildInfoRow('NÚMERO', _suspect['number'] ?? 'N/A'),
+                          _buildInfoRow('COMPLEMENTO', _suspect['complement'] ?? 'N/A'),
+                        ]),
+                        const SizedBox(height: 32),
                         _buildInfoSection('OBSERVAÇÕES', [
                           Text(
                             _suspect['notes']?.toString().toUpperCase() ?? 'SEM OBSERVAÇÕES.',

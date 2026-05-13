@@ -20,6 +20,13 @@ class SuspectSerializer(serializers.ModelSerializer):
             "name",
             "nickname",
             "cpf",
+            "cep",
+            "state",
+            "city",
+            "neighborhood",
+            "street",
+            "number",
+            "complement",
             "latitude",
             "longitude",
             "notes",
@@ -45,6 +52,17 @@ class SuspectSerializer(serializers.ModelSerializer):
             attrs["cpf"] = validate_cpf(cpf_to_check)
         if suspect_type == "COMPANY" and cpf_to_check:
             attrs["cpf"] = validate_cnpj(cpf_to_check)
+
+        if "cep" in attrs and isinstance(attrs["cep"], str):
+            cep_digits = only_digits(attrs["cep"])
+            attrs["cep"] = f"{cep_digits[:5]}-{cep_digits[5:]}" if len(cep_digits) == 8 else (cep_digits or None)
+
+        for field in ["state", "city", "neighborhood", "street", "number", "complement"]:
+            if field in attrs and isinstance(attrs[field], str):
+                attrs[field] = attrs[field].strip() or None
+
+        if "state" in attrs and attrs["state"]:
+            attrs["state"] = attrs["state"].upper()
 
         return attrs
 

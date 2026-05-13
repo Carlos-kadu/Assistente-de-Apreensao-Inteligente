@@ -28,6 +28,12 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
   late final TextEditingController _latController;
   late final TextEditingController _lonController;
   late final TextEditingController _notesController;
+  TextEditingController? _stateController;
+  TextEditingController? _cityController;
+  TextEditingController? _neighborhoodController;
+  TextEditingController? _streetController;
+  TextEditingController? _numberController;
+  TextEditingController? _complementController;
   String _suspectType = 'PERSON'; // PERSON or COMPANY
   int? _selectedTeamId;
   List<dynamic> _teams = [];
@@ -38,13 +44,17 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
   String? _lastLookupCep;
   String? _lastLookupCnpj;
   String? _cepAddressPreview;
-  Map<String, dynamic>? _companyLookupInfo;
   final Map<String, Map<String, dynamic>> _cepCache = {};
   final Set<String> _cepErrorCache = <String>{};
   final Map<String, Map<String, dynamic>> _cnpjCache = {};
-  final Set<String> _cnpjErrorCache = <String>{};
 
   bool get _isEditing => widget.suspectToEdit != null;
+  TextEditingController get _stateCtrl => _stateController ??= TextEditingController();
+  TextEditingController get _cityCtrl => _cityController ??= TextEditingController();
+  TextEditingController get _neighborhoodCtrl => _neighborhoodController ??= TextEditingController();
+  TextEditingController get _streetCtrl => _streetController ??= TextEditingController();
+  TextEditingController get _numberCtrl => _numberController ??= TextEditingController();
+  TextEditingController get _complementCtrl => _complementController ??= TextEditingController();
 
   @override
   void initState() {
@@ -64,6 +74,16 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
     _latController = TextEditingController(text: s?['latitude']?.toString());
     _lonController = TextEditingController(text: s?['longitude']?.toString());
     _notesController = TextEditingController(text: s?['notes']?.toString());
+    _stateCtrl.text = s?['state']?.toString() ?? '';
+    _cityCtrl.text = s?['city']?.toString() ?? '';
+    _neighborhoodCtrl.text = s?['neighborhood']?.toString() ?? '';
+    _streetCtrl.text = s?['street']?.toString() ?? '';
+    _numberCtrl.text = s?['number']?.toString() ?? '';
+    _complementCtrl.text = s?['complement']?.toString() ?? '';
+    if (s?['cep'] != null) {
+      final cepDigits = _onlyDigits(s!['cep'].toString());
+      _cepController.text = cepDigits.length == 8 ? '${cepDigits.substring(0, 5)}-${cepDigits.substring(5)}' : s['cep'].toString();
+    }
     _selectedTeamId = s?['team'];
     _fetchTeams();
   }
@@ -77,6 +97,12 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
     _latController.dispose();
     _lonController.dispose();
     _notesController.dispose();
+    _stateController?.dispose();
+    _cityController?.dispose();
+    _neighborhoodController?.dispose();
+    _streetController?.dispose();
+    _numberController?.dispose();
+    _complementController?.dispose();
     super.dispose();
   }
 
@@ -151,7 +177,11 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
   void _onDocumentChanged() {
     if (_suspectType != 'COMPANY') return;
     final cnpj = _onlyDigits(_cpfController.text);
-    if (cnpj.length != 14 || cnpj == _lastLookupCnpj) return;
+    if (cnpj.length != 14) {
+      _lastLookupCnpj = null;
+      return;
+    }
+    if (cnpj == _lastLookupCnpj) return;
     if (!_isValidCnpj(cnpj)) return;
     _lookupCompanyByCnpj(cnpj);
   }
@@ -218,16 +248,16 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
       _cepAddressPreview = [street, neighborhood, '$city/$state']
           .where((part) => part.trim().isNotEmpty)
           .join(' - ');
+      _stateCtrl.text = state;
+      _cityCtrl.text = city;
+      _neighborhoodCtrl.text = neighborhood;
+      _streetCtrl.text = street;
     });
   }
 
   Future<void> _lookupCompanyByCnpj(String cnpj) async {
     if (_cnpjCache.containsKey(cnpj)) {
       await _handleCompanyLookupResult(cnpj, _cnpjCache[cnpj]!);
-      return;
-    }
-    if (_cnpjErrorCache.contains(cnpj)) {
-      _lastLookupCnpj = cnpj;
       return;
     }
 
@@ -239,15 +269,13 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
       await _handleCompanyLookupResult(cnpj, data);
     } on CnpjLookupException catch (error) {
       if (!mounted) return;
-      _cnpjErrorCache.add(cnpj);
-      _lastLookupCnpj = cnpj;
+      _lastLookupCnpj = null;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error.message.toUpperCase())),
       );
     } catch (_) {
       if (!mounted) return;
-      _cnpjErrorCache.add(cnpj);
-      _lastLookupCnpj = cnpj;
+      _lastLookupCnpj = null;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('FALHA AO CONSULTAR CNPJ. TENTE NOVAMENTE.')),
       );
@@ -259,54 +287,26 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
   Future<void> _handleCompanyLookupResult(String cnpj, Map<String, dynamic> data) async {
     _lastLookupCnpj = cnpj;
     if (!mounted) return;
-
-    final confirmed = await _showCompanyConfirmationDialog(data);
-    if (!mounted) return;
+    final address = (data['address'] as Map<String, dynamic>?) ?? {};
+    final cep = _onlyDigits(address['cep']?.toString() ?? '');
 
     setState(() {
-      _companyLookupInfo = data;
-      if (confirmed) {
-        final razao = data['razao_social']?.toString().trim() ?? '';
-        final fantasia = data['nome_fantasia']?.toString().trim() ?? '';
-        if (razao.isNotEmpty) _nameController.text = razao;
-        if (fantasia.isNotEmpty) _nickController.text = fantasia;
+      final razao = data['razao_social']?.toString().trim() ?? '';
+      final fantasia = data['nome_fantasia']?.toString().trim() ?? '';
+      if (razao.isNotEmpty) _nameController.text = razao;
+      if (fantasia.isNotEmpty) _nickController.text = fantasia;
+      if (address['uf']?.toString().isNotEmpty == true) _stateCtrl.text = address['uf'].toString();
+      if (address['municipio']?.toString().isNotEmpty == true) _cityCtrl.text = address['municipio'].toString();
+      if (address['bairro']?.toString().isNotEmpty == true) _neighborhoodCtrl.text = address['bairro'].toString();
+      final tipo = address['tipo_logradouro']?.toString().trim() ?? '';
+      final logradouro = address['logradouro']?.toString().trim() ?? '';
+      if (logradouro.isNotEmpty || tipo.isNotEmpty) {
+        _streetCtrl.text = [tipo, logradouro].where((e) => e.isNotEmpty).join(' ');
       }
+      if (address['numero']?.toString().isNotEmpty == true) _numberCtrl.text = address['numero'].toString();
+      if (address['complemento']?.toString().isNotEmpty == true) _complementCtrl.text = address['complemento'].toString();
+      if (cep.length == 8) _cepController.text = '${cep.substring(0, 5)}-${cep.substring(5)}';
     });
-  }
-
-  Future<bool> _showCompanyConfirmationDialog(Map<String, dynamic> data) async {
-    final razao = (data['razao_social'] ?? '').toString();
-    final fantasia = (data['nome_fantasia'] ?? '').toString();
-
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('DADOS DA EMPRESA ENCONTRADOS'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('RAZÃO SOCIAL: ${razao.isEmpty ? 'N/A' : razao}'),
-            const SizedBox(height: 8),
-            Text('NOME FANTASIA: ${fantasia.isEmpty ? 'N/A' : fantasia}'),
-            const SizedBox(height: 12),
-            const Text('Deseja aplicar esses dados automaticamente?'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('MANTER MANUAL'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('APLICAR'),
-          ),
-        ],
-      ),
-    );
-
-    return result ?? false;
   }
 
   void _setSuspectType(String type) {
@@ -369,6 +369,13 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
           name: _nameController.text,
           nickname: _nickController.text,
           cpf: identifier,
+          cep: _onlyDigits(_cepController.text),
+          state: _stateCtrl.text,
+          city: _cityCtrl.text,
+          neighborhood: _neighborhoodCtrl.text,
+          street: _streetCtrl.text,
+          number: _numberCtrl.text,
+          complement: _complementCtrl.text,
           latitude: double.tryParse(_latController.text),
           longitude: double.tryParse(_lonController.text),
           type: _suspectType,
@@ -383,6 +390,13 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
           name: _nameController.text,
           nickname: _nickController.text,
           cpf: identifier,
+          cep: _onlyDigits(_cepController.text),
+          state: _stateCtrl.text,
+          city: _cityCtrl.text,
+          neighborhood: _neighborhoodCtrl.text,
+          street: _streetCtrl.text,
+          number: _numberCtrl.text,
+          complement: _complementCtrl.text,
           latitude: double.tryParse(_latController.text),
           longitude: double.tryParse(_lonController.text),
           type: _suspectType,
@@ -465,6 +479,28 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
                   const Text('DADOS IDENTIFICATÓRIOS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.1)),
                   const SizedBox(height: 16),
                   TextField(
+                    controller: _cpfController,
+                    decoration: InputDecoration(
+                      labelText: (_suspectType == 'PERSON' ? 'CPF' : 'CNPJ').toUpperCase(),
+                      labelStyle: const TextStyle(fontSize: 12, letterSpacing: 1.1),
+                      suffixIcon: _suspectType == 'COMPANY' && _loadingCnpj
+                          ? const Padding(
+                              padding: EdgeInsets.all(10),
+                              child: SizedBox(
+                                height: 18,
+                                width: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            )
+                          : null,
+                    ),
+                    keyboardType: TextInputType.number,
+                    inputFormatters: _suspectType == 'PERSON'
+                        ? [FilteringTextInputFormatter.digitsOnly, _CpfInputFormatter()]
+                        : [FilteringTextInputFormatter.digitsOnly, _CnpjInputFormatter()],
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
                     controller: _nameController,
                     decoration: InputDecoration(
                       labelText: (_suspectType == 'PERSON' ? 'NOME COMPLETO' : 'RAZÃO SOCIAL').toUpperCase(),
@@ -483,36 +519,8 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: TextField(
-                          controller: _cpfController,
-                          decoration: InputDecoration(
-                            labelText: (_suspectType == 'PERSON' ? 'CPF' : 'CNPJ').toUpperCase(),
-                            labelStyle: const TextStyle(fontSize: 12, letterSpacing: 1.1),
-                            suffixIcon: _suspectType == 'COMPANY' && _loadingCnpj
-                                ? const Padding(
-                                    padding: EdgeInsets.all(10),
-                                    child: SizedBox(
-                                      height: 18,
-                                      width: 18,
-                                      child: CircularProgressIndicator(strokeWidth: 2),
-                                    ),
-                                  )
-                                : null,
-                          ),
-                          keyboardType: TextInputType.number,
-                          inputFormatters: _suspectType == 'PERSON'
-                              ? [FilteringTextInputFormatter.digitsOnly, _CpfInputFormatter()]
-                              : [FilteringTextInputFormatter.digitsOnly, _CnpjInputFormatter()],
-                        ),
-                      ),
                     ],
                   ),
-                  if (_suspectType == 'COMPANY' && _companyLookupInfo != null) ...[
-                    const SizedBox(height: 16),
-                    _buildCompanyInfoPanel(_companyLookupInfo!),
-                  ],
                   const SizedBox(height: 32),
                   const Text('LOCALIZAÇÃO OPERACIONAL', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.1)),
                   const SizedBox(height: 16),
@@ -542,6 +550,72 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
                       style: const TextStyle(fontSize: 11, color: Colors.grey),
                     ),
                   ],
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _stateCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'UF',
+                            labelStyle: TextStyle(fontSize: 12, letterSpacing: 1.1),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        flex: 2,
+                        child: TextField(
+                          controller: _cityCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'CIDADE',
+                            labelStyle: TextStyle(fontSize: 12, letterSpacing: 1.1),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _neighborhoodCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'BAIRRO',
+                      labelStyle: TextStyle(fontSize: 12, letterSpacing: 1.1),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: TextField(
+                          controller: _streetCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'LOGRADOURO',
+                            labelStyle: TextStyle(fontSize: 12, letterSpacing: 1.1),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: TextField(
+                          controller: _numberCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'NÚMERO',
+                            labelStyle: TextStyle(fontSize: 12, letterSpacing: 1.1),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _complementCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'COMPLEMENTO',
+                      labelStyle: TextStyle(fontSize: 12, letterSpacing: 1.1),
+                    ),
+                  ),
                   const SizedBox(height: 16),
                   Row(
                     children: [
@@ -654,52 +728,6 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
     );
   }
 
-  Widget _buildCompanyInfoPanel(Map<String, dynamic> info) {
-    final address = (info['address'] as Map<String, dynamic>?) ?? {};
-    final socios = (info['socios'] as List? ?? []);
-    final sociosPreview = socios
-        .take(3)
-        .map((s) => '${s['nome'] ?? ''} (${s['qualificacao'] ?? ''})')
-        .where((s) => s.trim().isNotEmpty)
-        .join(' | ');
-    final addressPreview = [
-      address['logradouro'],
-      address['numero'],
-      address['complemento'],
-      address['bairro'],
-      '${address['municipio'] ?? ''}/${address['uf'] ?? ''}',
-      address['cep'],
-    ].where((p) => (p ?? '').toString().trim().isNotEmpty).join(', ');
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF5F5F7),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('DADOS RECEITA (SOMENTE LEITURA)', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          Text('SITUAÇÃO: ${(info['situacao_cadastral'] ?? 'N/A').toString().toUpperCase()}', style: const TextStyle(fontSize: 11)),
-          Text('CNAE: ${(info['cnae_fiscal_descricao'] ?? 'N/A').toString().toUpperCase()}', style: const TextStyle(fontSize: 11)),
-          Text('ABERTURA: ${(info['data_abertura'] ?? 'N/A').toString().toUpperCase()}', style: const TextStyle(fontSize: 11)),
-          Text('PORTE: ${(info['porte'] ?? 'N/A').toString().toUpperCase()}', style: const TextStyle(fontSize: 11)),
-          Text('CAPITAL SOCIAL: ${(info['capital_social'] ?? 'N/A').toString().toUpperCase()}', style: const TextStyle(fontSize: 11)),
-          if (addressPreview.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text('ENDEREÇO: ${addressPreview.toUpperCase()}', style: const TextStyle(fontSize: 11)),
-          ],
-          if (sociosPreview.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text('SÓCIOS: ${sociosPreview.toUpperCase()}', style: const TextStyle(fontSize: 11)),
-          ],
-        ],
-      ),
-    );
-  }
 }
 
 class _CpfInputFormatter extends TextInputFormatter {
