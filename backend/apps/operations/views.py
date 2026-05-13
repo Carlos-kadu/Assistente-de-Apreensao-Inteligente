@@ -10,6 +10,12 @@ from apps.operations.cep_service import (
     CepNotFoundError,
     CepServiceUnavailableError,
 )
+from apps.operations.cnpj_service import (
+    CnpjInvalidError,
+    CnpjNotFoundError,
+    CnpjServiceUnavailableError,
+    OpenCnpjClient,
+)
 from apps.operations.models import Operation, OperationApprovalPermission, OperationMember, Team, Suspect
 from apps.operations.serializers import (
     OperationApprovalPermissionSerializer,
@@ -50,6 +56,41 @@ def cep_lookup_view(request, cep):
             "street": result.street,
             "latitude": result.latitude,
             "longitude": result.longitude,
+        }
+    )
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+def cnpj_lookup_view(request, cnpj):
+    client = OpenCnpjClient()
+    try:
+        result = client.lookup(cnpj)
+    except CnpjInvalidError as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    except CnpjNotFoundError as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_404_NOT_FOUND)
+    except CnpjServiceUnavailableError as exc:
+        return Response(
+            {
+                "detail": str(exc),
+                "fallback": "Preencha os dados manualmente e tente novamente mais tarde.",
+            },
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+    return Response(
+        {
+            "cnpj": result.cnpj,
+            "razao_social": result.razao_social,
+            "nome_fantasia": result.nome_fantasia,
+            "situacao_cadastral": result.situacao_cadastral,
+            "data_abertura": result.data_abertura,
+            "porte": result.porte,
+            "capital_social": result.capital_social,
+            "cnae_fiscal_descricao": result.cnae_fiscal_descricao,
+            "address": result.address,
+            "socios": result.socios,
         }
     )
 

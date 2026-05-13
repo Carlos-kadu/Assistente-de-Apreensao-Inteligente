@@ -34,10 +34,15 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
   bool _loading = true;
   bool _saving = false;
   bool _loadingCep = false;
+  bool _loadingCnpj = false;
   String? _lastLookupCep;
+  String? _lastLookupCnpj;
   String? _cepAddressPreview;
+  Map<String, dynamic>? _companyLookupInfo;
   final Map<String, Map<String, dynamic>> _cepCache = {};
   final Set<String> _cepErrorCache = <String>{};
+  final Map<String, Map<String, dynamic>> _cnpjCache = {};
+  final Set<String> _cnpjErrorCache = <String>{};
 
   bool get _isEditing => widget.suspectToEdit != null;
 
@@ -45,17 +50,20 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
   void initState() {
     super.initState();
     final s = widget.suspectToEdit;
+    _suspectType = s?['type'] ?? 'PERSON';
     _cepController = TextEditingController();
     _cepController.addListener(_onCepChanged);
     _nameController = TextEditingController(text: s?['name']?.toString());
     _nickController = TextEditingController(text: s?['nickname']?.toString());
     _cpfController = TextEditingController(
-      text: _formatCpf(s?['cpf']?.toString() ?? ''),
+      text: _suspectType == 'COMPANY'
+          ? _formatCnpj(s?['cpf']?.toString() ?? '')
+          : _formatCpf(s?['cpf']?.toString() ?? ''),
     );
+    _cpfController.addListener(_onDocumentChanged);
     _latController = TextEditingController(text: s?['latitude']?.toString());
     _lonController = TextEditingController(text: s?['longitude']?.toString());
     _notesController = TextEditingController(text: s?['notes']?.toString());
-    _suspectType = s?['type'] ?? 'PERSON';
     _selectedTeamId = s?['team'];
     _fetchTeams();
   }
@@ -105,6 +113,47 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
     final first = digit(cpf.substring(0, 9), 10);
     final second = digit('${cpf.substring(0, 9)}$first', 11);
     return cpf.endsWith('$first$second');
+  }
+
+  String _formatCnpj(String value) {
+    final digits = _onlyDigits(value);
+    if (digits.isEmpty) return '';
+
+    final buffer = StringBuffer();
+    for (var i = 0; i < digits.length && i < 14; i++) {
+      if (i == 2 || i == 5) buffer.write('.');
+      if (i == 8) buffer.write('/');
+      if (i == 12) buffer.write('-');
+      buffer.write(digits[i]);
+    }
+    return buffer.toString();
+  }
+
+  bool _isValidCnpj(String value) {
+    final cnpj = _onlyDigits(value);
+    if (cnpj.length != 14) return false;
+    if (RegExp(r'^(\d)\1{13}$').hasMatch(cnpj)) return false;
+
+    int digit(String base, List<int> weights) {
+      var total = 0;
+      for (var i = 0; i < base.length; i++) {
+        total += int.parse(base[i]) * weights[i];
+      }
+      final remainder = total % 11;
+      return remainder < 2 ? 0 : 11 - remainder;
+    }
+
+    final first = digit(cnpj.substring(0, 12), [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+    final second = digit('${cnpj.substring(0, 12)}$first', [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+    return cnpj.endsWith('$first$second');
+  }
+
+  void _onDocumentChanged() {
+    if (_suspectType != 'COMPANY') return;
+    final cnpj = _onlyDigits(_cpfController.text);
+    if (cnpj.length != 14 || cnpj == _lastLookupCnpj) return;
+    if (!_isValidCnpj(cnpj)) return;
+    _lookupCompanyByCnpj(cnpj);
   }
 
   void _onCepChanged() {
@@ -172,6 +221,109 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
     });
   }
 
+  Future<void> _lookupCompanyByCnpj(String cnpj) async {
+    if (_cnpjCache.containsKey(cnpj)) {
+      await _handleCompanyLookupResult(cnpj, _cnpjCache[cnpj]!);
+      return;
+    }
+    if (_cnpjErrorCache.contains(cnpj)) {
+      _lastLookupCnpj = cnpj;
+      return;
+    }
+
+    setState(() => _loadingCnpj = true);
+    try {
+      final data = await widget.apiClient.lookupCnpj(cnpj);
+      if (!mounted) return;
+      _cnpjCache[cnpj] = data;
+      await _handleCompanyLookupResult(cnpj, data);
+    } on CnpjLookupException catch (error) {
+      if (!mounted) return;
+      _cnpjErrorCache.add(cnpj);
+      _lastLookupCnpj = cnpj;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message.toUpperCase())),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      _cnpjErrorCache.add(cnpj);
+      _lastLookupCnpj = cnpj;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('FALHA AO CONSULTAR CNPJ. TENTE NOVAMENTE.')),
+      );
+    } finally {
+      if (mounted) setState(() => _loadingCnpj = false);
+    }
+  }
+
+  Future<void> _handleCompanyLookupResult(String cnpj, Map<String, dynamic> data) async {
+    _lastLookupCnpj = cnpj;
+    if (!mounted) return;
+
+    final confirmed = await _showCompanyConfirmationDialog(data);
+    if (!mounted) return;
+
+    setState(() {
+      _companyLookupInfo = data;
+      if (confirmed) {
+        final razao = data['razao_social']?.toString().trim() ?? '';
+        final fantasia = data['nome_fantasia']?.toString().trim() ?? '';
+        if (razao.isNotEmpty) _nameController.text = razao;
+        if (fantasia.isNotEmpty) _nickController.text = fantasia;
+      }
+    });
+  }
+
+  Future<bool> _showCompanyConfirmationDialog(Map<String, dynamic> data) async {
+    final razao = (data['razao_social'] ?? '').toString();
+    final fantasia = (data['nome_fantasia'] ?? '').toString();
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('DADOS DA EMPRESA ENCONTRADOS'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('RAZÃO SOCIAL: ${razao.isEmpty ? 'N/A' : razao}'),
+            const SizedBox(height: 8),
+            Text('NOME FANTASIA: ${fantasia.isEmpty ? 'N/A' : fantasia}'),
+            const SizedBox(height: 12),
+            const Text('Deseja aplicar esses dados automaticamente?'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('MANTER MANUAL'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('APLICAR'),
+          ),
+        ],
+      ),
+    );
+
+    return result ?? false;
+  }
+
+  void _setSuspectType(String type) {
+    final digits = _onlyDigits(_cpfController.text);
+    setState(() {
+      _suspectType = type;
+      _cpfController.text = type == 'COMPANY' ? _formatCnpj(digits) : _formatCpf(digits);
+      _cpfController.selection = TextSelection.collapsed(offset: _cpfController.text.length);
+    });
+    if (type == 'COMPANY') {
+      final cnpj = _onlyDigits(_cpfController.text);
+      if (cnpj.length == 14 && cnpj != _lastLookupCnpj) {
+        _lookupCompanyByCnpj(cnpj);
+      }
+    }
+  }
+
   Future<void> _fetchTeams() async {
     try {
       final op = await widget.apiClient.getOperation(widget.operationId);
@@ -198,6 +350,12 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
     if (_suspectType == 'PERSON' && identifier.isNotEmpty && !_isValidCpf(identifier)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text('CPF INVÁLIDO'),
+      ));
+      return;
+    }
+    if (_suspectType == 'COMPANY' && identifier.isNotEmpty && !_isValidCnpj(identifier)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('CNPJ INVÁLIDO'),
       ));
       return;
     }
@@ -332,15 +490,29 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
                           decoration: InputDecoration(
                             labelText: (_suspectType == 'PERSON' ? 'CPF' : 'CNPJ').toUpperCase(),
                             labelStyle: const TextStyle(fontSize: 12, letterSpacing: 1.1),
+                            suffixIcon: _suspectType == 'COMPANY' && _loadingCnpj
+                                ? const Padding(
+                                    padding: EdgeInsets.all(10),
+                                    child: SizedBox(
+                                      height: 18,
+                                      width: 18,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    ),
+                                  )
+                                : null,
                           ),
                           keyboardType: TextInputType.number,
                           inputFormatters: _suspectType == 'PERSON'
                               ? [FilteringTextInputFormatter.digitsOnly, _CpfInputFormatter()]
-                              : [FilteringTextInputFormatter.digitsOnly],
+                              : [FilteringTextInputFormatter.digitsOnly, _CnpjInputFormatter()],
                         ),
                       ),
                     ],
                   ),
+                  if (_suspectType == 'COMPANY' && _companyLookupInfo != null) ...[
+                    const SizedBox(height: 16),
+                    _buildCompanyInfoPanel(_companyLookupInfo!),
+                  ],
                   const SizedBox(height: 32),
                   const Text('LOCALIZAÇÃO OPERACIONAL', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.1)),
                   const SizedBox(height: 16),
@@ -453,7 +625,7 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
 
     return Expanded(
       child: InkWell(
-        onTap: () => setState(() => _suspectType = type),
+        onTap: () => _setSuspectType(type),
         borderRadius: BorderRadius.circular(12),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 20),
@@ -481,6 +653,53 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
       ),
     );
   }
+
+  Widget _buildCompanyInfoPanel(Map<String, dynamic> info) {
+    final address = (info['address'] as Map<String, dynamic>?) ?? {};
+    final socios = (info['socios'] as List? ?? []);
+    final sociosPreview = socios
+        .take(3)
+        .map((s) => '${s['nome'] ?? ''} (${s['qualificacao'] ?? ''})')
+        .where((s) => s.trim().isNotEmpty)
+        .join(' | ');
+    final addressPreview = [
+      address['logradouro'],
+      address['numero'],
+      address['complemento'],
+      address['bairro'],
+      '${address['municipio'] ?? ''}/${address['uf'] ?? ''}',
+      address['cep'],
+    ].where((p) => (p ?? '').toString().trim().isNotEmpty).join(', ');
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF5F5F7),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('DADOS RECEITA (SOMENTE LEITURA)', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Text('SITUAÇÃO: ${(info['situacao_cadastral'] ?? 'N/A').toString().toUpperCase()}', style: const TextStyle(fontSize: 11)),
+          Text('CNAE: ${(info['cnae_fiscal_descricao'] ?? 'N/A').toString().toUpperCase()}', style: const TextStyle(fontSize: 11)),
+          Text('ABERTURA: ${(info['data_abertura'] ?? 'N/A').toString().toUpperCase()}', style: const TextStyle(fontSize: 11)),
+          Text('PORTE: ${(info['porte'] ?? 'N/A').toString().toUpperCase()}', style: const TextStyle(fontSize: 11)),
+          Text('CAPITAL SOCIAL: ${(info['capital_social'] ?? 'N/A').toString().toUpperCase()}', style: const TextStyle(fontSize: 11)),
+          if (addressPreview.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text('ENDEREÇO: ${addressPreview.toUpperCase()}', style: const TextStyle(fontSize: 11)),
+          ],
+          if (sociosPreview.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text('SÓCIOS: ${sociosPreview.toUpperCase()}', style: const TextStyle(fontSize: 11)),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class _CpfInputFormatter extends TextInputFormatter {
@@ -496,6 +715,31 @@ class _CpfInputFormatter extends TextInputFormatter {
     for (var i = 0; i < limited.length; i++) {
       if (i == 3 || i == 6) buffer.write('.');
       if (i == 9) buffer.write('-');
+      buffer.write(limited[i]);
+    }
+
+    final formatted = buffer.toString();
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+}
+
+class _CnpjInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    final limited = digits.length > 14 ? digits.substring(0, 14) : digits;
+
+    final buffer = StringBuffer();
+    for (var i = 0; i < limited.length; i++) {
+      if (i == 2 || i == 5) buffer.write('.');
+      if (i == 8) buffer.write('/');
+      if (i == 12) buffer.write('-');
       buffer.write(limited[i]);
     }
 

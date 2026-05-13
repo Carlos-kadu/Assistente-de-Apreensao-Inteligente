@@ -19,6 +19,16 @@ class CepLookupException implements Exception {
   String toString() => message;
 }
 
+class CnpjLookupException implements Exception {
+  const CnpjLookupException(this.message, {this.statusCode});
+
+  final String message;
+  final int? statusCode;
+
+  @override
+  String toString() => message;
+}
+
 class ApiClient {
   ApiClient({
     required this.baseUrl,
@@ -371,6 +381,29 @@ class ApiClient {
         // Keep fallback message.
       }
       throw CepLookupException(message, statusCode: response.statusCode);
+    }
+
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> lookupCnpj(String cnpj) async {
+    final response = await _sendWithAuth(() => http.get(
+          Uri.parse('$baseUrl/api/operations/cnpj/$cnpj/'),
+          headers: _authHeadersOnly(),
+        ));
+
+    if (response.statusCode >= 400) {
+      String message = 'Falha ao consultar CNPJ.';
+      try {
+        final payload = jsonDecode(response.body) as Map<String, dynamic>;
+        final detail = payload['detail']?.toString();
+        if (detail != null && detail.isNotEmpty) {
+          message = detail;
+        }
+      } catch (_) {
+        // Keep fallback message.
+      }
+      throw CnpjLookupException(message, statusCode: response.statusCode);
     }
 
     return jsonDecode(response.body) as Map<String, dynamic>;

@@ -28,3 +28,28 @@ def validate_cpf(value: str) -> str:
         raise serializers.ValidationError("CPF invalido.")
 
     return cpf
+
+
+def validate_cnpj(value: str) -> str:
+    cnpj = only_digits(value)
+
+    if len(cnpj) != 14:
+        raise serializers.ValidationError("CNPJ deve conter exatamente 14 digitos.")
+
+    if cnpj == cnpj[0] * 14:
+        raise serializers.ValidationError("CNPJ invalido.")
+
+    def _digit(base: str, weights: list[int]) -> int:
+        total = sum(int(number) * weight for number, weight in zip(base, weights))
+        remainder = total % 11
+        return 0 if remainder < 2 else 11 - remainder
+
+    first_weights = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+    second_weights = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+    first_digit = _digit(cnpj[:12], first_weights)
+    second_digit = _digit(cnpj[:12] + str(first_digit), second_weights)
+
+    if cnpj[-2:] != f"{first_digit}{second_digit}":
+        raise serializers.ValidationError("CNPJ invalido.")
+
+    return cnpj

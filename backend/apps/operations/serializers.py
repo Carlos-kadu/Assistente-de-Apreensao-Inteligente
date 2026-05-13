@@ -2,7 +2,7 @@ import re
 
 from rest_framework import serializers
 from apps.operations.models import Operation, OperationApprovalPermission, OperationMember, Team, Suspect
-from apps.operations.validators import only_digits, validate_cpf
+from apps.operations.validators import only_digits, validate_cnpj, validate_cpf
 from apps.users.models import UserRole
 
 
@@ -43,6 +43,8 @@ class SuspectSerializer(serializers.ModelSerializer):
 
         if suspect_type == "PERSON" and cpf_to_check:
             attrs["cpf"] = validate_cpf(cpf_to_check)
+        if suspect_type == "COMPANY" and cpf_to_check:
+            attrs["cpf"] = validate_cnpj(cpf_to_check)
 
         return attrs
 
