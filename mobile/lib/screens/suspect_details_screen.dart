@@ -3,53 +3,8 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/api_client.dart';
+import '../widgets/app_map_marker.dart';
 import 'seizure_record_editor_screen.dart';
-
-class LeafletMarker extends StatelessWidget {
-  final Color color;
-  const LeafletMarker({super.key, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      clipBehavior: Clip.none,
-      alignment: Alignment.bottomCenter,
-      children: [
-        // Sombra projetada (Efeito 3D)
-        Positioned(
-          bottom: 4,
-          right: -8,
-          child: Transform(
-            alignment: Alignment.bottomCenter,
-            transform: Matrix4.skewX(-0.5)..scale(1.1, 0.4),
-            child: Icon(Icons.location_on, color: Colors.black.withOpacity(0.2), size: 40),
-          ),
-        ),
-        // Corpo do Pin
-        Icon(Icons.location_on, color: color, size: 45),
-        // Círculo interno com profundidade
-        Positioned(
-          top: 7,
-          child: Container(
-            width: 14,
-            height: 14,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white,
-              gradient: RadialGradient(
-                colors: [Colors.white, Colors.grey.shade300],
-                center: const Alignment(-0.2, -0.2),
-              ),
-              boxShadow: [
-                BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 1, spreadRadius: 0.5)
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
 
 class SuspectDetailsScreen extends StatefulWidget {
   final Map<String, dynamic> suspect;
@@ -218,12 +173,13 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
                       markers: [
                         Marker(
                           point: pos,
-                          width: 45,
-                          height: 45,
+                          width: AppMapMarker.width,
+                          height: AppMapMarker.height,
                           alignment: Alignment.bottomCenter,
+                          rotate: false,
                           child: GestureDetector(
                             onTap: () => _showMarkerInfo('Suspeito: ${_suspect['name']}', pos),
-                            child: LeafletMarker(color: Colors.red),
+                            child: const AppMapMarker(),
                           ),
                         ),
                         if (_selectedMarkerPos != null && _selectedMarkerInfo != null)
@@ -232,7 +188,11 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
                             width: 230,
                             height: 200,
                             alignment: Alignment.bottomCenter,
-                            child: _buildMarkerPopup(),
+                            rotate: false,
+                            child: Transform.translate(
+                              offset: Offset(0, AppMapMarker.popupYOffset()),
+                              child: _buildMarkerPopup(),
+                            ),
                           ),
                       ],
                     ),
@@ -361,8 +321,7 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
             ],
           ),
         ),
-        Icon(Icons.arrow_drop_down, color: Colors.white, size: 20),
-        const SizedBox(height: 50),
+        const Icon(Icons.arrow_drop_down, color: Colors.white, size: 20),
       ],
     );
   }
@@ -419,7 +378,7 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
   }
 }
 
-class FullScreenSuspectMap extends StatelessWidget {
+class FullScreenSuspectMap extends StatefulWidget {
   final LatLng initialCenter;
   final String suspectName;
 
@@ -430,11 +389,19 @@ class FullScreenSuspectMap extends StatelessWidget {
   });
 
   @override
+  State<FullScreenSuspectMap> createState() => _FullScreenSuspectMapState();
+}
+
+class _FullScreenSuspectMapState extends State<FullScreenSuspectMap> {
+  final MapController _mapController = MapController();
+  LatLng? _selectedMarkerPos;
+  String? _selectedMarkerInfo;
+
+  @override
   Widget build(BuildContext context) {
-    final mapController = MapController();
     return Scaffold(
       appBar: AppBar(
-        title: Text('MAPA: $suspectName'.toUpperCase()),
+        title: Text('MAPA: ${widget.suspectName}'.toUpperCase()),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black,
         elevation: 0,
@@ -442,10 +409,14 @@ class FullScreenSuspectMap extends StatelessWidget {
       body: Stack(
         children: [
           FlutterMap(
-            mapController: mapController,
+            mapController: _mapController,
             options: MapOptions(
-              initialCenter: initialCenter,
+              initialCenter: widget.initialCenter,
               initialZoom: 15,
+              onTap: (_, __) => setState(() {
+                _selectedMarkerPos = null;
+                _selectedMarkerInfo = null;
+              }),
             ),
             children: [
               TileLayer(
@@ -455,12 +426,28 @@ class FullScreenSuspectMap extends StatelessWidget {
               MarkerLayer(
                 markers: [
                   Marker(
-                    point: initialCenter,
-                    width: 45,
-                    height: 45,
+                    point: widget.initialCenter,
+                    width: AppMapMarker.width,
+                    height: AppMapMarker.height,
                     alignment: Alignment.bottomCenter,
-                    child: const LeafletMarker(color: Colors.red),
+                    rotate: false,
+                    child: GestureDetector(
+                      onTap: () => _showMarkerInfo('Suspeito: ${widget.suspectName}', widget.initialCenter),
+                      child: const AppMapMarker(),
+                    ),
                   ),
+                  if (_selectedMarkerPos != null && _selectedMarkerInfo != null)
+                    Marker(
+                      point: _selectedMarkerPos!,
+                      width: 230,
+                      height: 200,
+                      alignment: Alignment.bottomCenter,
+                      rotate: false,
+                      child: Transform.translate(
+                        offset: Offset(0, AppMapMarker.popupYOffset()),
+                        child: _buildMarkerPopup(),
+                      ),
+                    ),
                 ],
               ),
             ],
@@ -472,17 +459,17 @@ class FullScreenSuspectMap extends StatelessWidget {
               children: [
                 _buildFabControl(
                   icon: Icons.add,
-                  onPressed: () => mapController.move(mapController.camera.center, mapController.camera.zoom + 1),
+                  onPressed: () => _mapController.move(_mapController.camera.center, _mapController.camera.zoom + 1),
                 ),
                 const SizedBox(height: 8),
                 _buildFabControl(
                   icon: Icons.remove,
-                  onPressed: () => mapController.move(mapController.camera.center, mapController.camera.zoom - 1),
+                  onPressed: () => _mapController.move(_mapController.camera.center, _mapController.camera.zoom - 1),
                 ),
                 const SizedBox(height: 8),
                 _buildFabControl(
                   icon: Icons.my_location,
-                  onPressed: () => mapController.move(initialCenter, 15),
+                  onPressed: () => _mapController.move(widget.initialCenter, 15),
                 ),
               ],
             ),
@@ -490,6 +477,81 @@ class FullScreenSuspectMap extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  void _showMarkerInfo(String info, LatLng pos) {
+    setState(() {
+      _selectedMarkerPos = pos;
+      _selectedMarkerInfo = info;
+    });
+  }
+
+  Widget _buildMarkerPopup() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 4, offset: const Offset(0, 2))],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  GestureDetector(
+                    onTap: () => setState(() {
+                      _selectedMarkerPos = null;
+                      _selectedMarkerInfo = null;
+                    }),
+                    child: const Icon(Icons.close, size: 16, color: Colors.grey),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(
+                  _selectedMarkerInfo!.toUpperCase(),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                ),
+              ),
+              const SizedBox(height: 8),
+              ElevatedButton.icon(
+                onPressed: () => _openInGoogleMaps(_selectedMarkerPos!),
+                icon: const Icon(Icons.directions, size: 16),
+                label: const Text(
+                  'TRAÇAR ROTA (GOOGLE MAPS)',
+                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFBEA55A),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  minimumSize: const Size(0, 32),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                ),
+              ),
+              const SizedBox(height: 4),
+            ],
+          ),
+        ),
+        const Icon(Icons.arrow_drop_down, color: Colors.white, size: 20),
+      ],
+    );
+  }
+
+  Future<void> _openInGoogleMaps(LatLng pos) async {
+    final url = 'https://www.google.com/maps/dir/?api=1&destination=${pos.latitude},${pos.longitude}';
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
   }
 
   Widget _buildFabControl({required IconData icon, required VoidCallback onPressed}) {

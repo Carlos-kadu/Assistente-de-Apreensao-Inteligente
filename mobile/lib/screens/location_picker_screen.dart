@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import '../widgets/app_map_marker.dart';
 
 class LocationPickerScreen extends StatefulWidget {
   const LocationPickerScreen({
@@ -63,9 +64,11 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                   markers: [
                     Marker(
                       point: _selectedLocation!,
-                      width: 80,
-                      height: 80,
-                      child: const Icon(Icons.location_on, color: Colors.red, size: 40),
+                      width: AppMapMarker.width,
+                      height: AppMapMarker.height,
+                      alignment: Alignment.bottomCenter,
+                      rotate: false,
+                      child: const AppMapMarker(),
                     ),
                   ],
                 ),
