@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/api_client.dart';
+import '../widgets/agent_location_map.dart';
 import '../widgets/app_map_marker.dart';
 import 'seizure_record_editor_screen.dart';
 
@@ -20,7 +21,8 @@ class SuspectDetailsScreen extends StatefulWidget {
   State<SuspectDetailsScreen> createState() => _SuspectDetailsScreenState();
 }
 
-class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
+class _SuspectDetailsScreenState extends State<SuspectDetailsScreen>
+    with AgentLocationMapMixin<SuspectDetailsScreen> {
   late Map<String, dynamic> _suspect;
   bool _loading = false;
   final MapController _mapController = MapController();
@@ -57,6 +59,14 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
     final lat = double.tryParse(_suspect['latitude']?.toString() ?? '');
     final lon = double.tryParse(_suspect['longitude']?.toString() ?? '');
     final pos = (lat != null && lon != null) ? LatLng(lat, lon) : null;
+    if (pos != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        promptForAgentLocationOnFirstMapOpen(
+          mapController: _mapController,
+          zoom: 15,
+        );
+      });
+    }
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -83,29 +93,47 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildInfoSection('DADOS DO ALVO', [
-                          _buildInfoRow('TIPO', _suspect['type'] == 'COMPANY' ? 'PESSOA JURÍDICA' : 'PESSOA FÍSICA'),
-                          _buildInfoRow(_suspect['type'] == 'COMPANY' ? 'FANTASIA' : 'APELIDO', _suspect['nickname'] ?? 'N/A'),
-                          _buildInfoRow(_suspect['type'] == 'COMPANY' ? 'CNPJ' : 'CPF', _suspect['cpf'] ?? 'N/A'),
+                          _buildInfoRow(
+                              'TIPO',
+                              _suspect['type'] == 'COMPANY'
+                                  ? 'PESSOA JURÍDICA'
+                                  : 'PESSOA FÍSICA'),
+                          _buildInfoRow(
+                              _suspect['type'] == 'COMPANY'
+                                  ? 'FANTASIA'
+                                  : 'APELIDO',
+                              _suspect['nickname'] ?? 'N/A'),
+                          _buildInfoRow(
+                              _suspect['type'] == 'COMPANY' ? 'CNPJ' : 'CPF',
+                              _suspect['cpf'] ?? 'N/A'),
                         ]),
                         const SizedBox(height: 32),
                         _buildInfoSection('VÍNCULO OPERACIONAL', [
-                          _buildInfoRow('EQUIPE', _suspect['team_name'] ?? 'NÃO ATRIBUÍDO'),
+                          _buildInfoRow('EQUIPE',
+                              _suspect['team_name'] ?? 'NÃO ATRIBUÍDO'),
                         ]),
                         const SizedBox(height: 32),
                         _buildInfoSection('ENDEREÇO', [
                           _buildInfoRow('CEP', _suspect['cep'] ?? 'N/A'),
                           _buildInfoRow('UF', _suspect['state'] ?? 'N/A'),
                           _buildInfoRow('CIDADE', _suspect['city'] ?? 'N/A'),
-                          _buildInfoRow('BAIRRO', _suspect['neighborhood'] ?? 'N/A'),
-                          _buildInfoRow('LOGRADOURO', _suspect['street'] ?? 'N/A'),
+                          _buildInfoRow(
+                              'BAIRRO', _suspect['neighborhood'] ?? 'N/A'),
+                          _buildInfoRow(
+                              'LOGRADOURO', _suspect['street'] ?? 'N/A'),
                           _buildInfoRow('NÚMERO', _suspect['number'] ?? 'N/A'),
-                          _buildInfoRow('COMPLEMENTO', _suspect['complement'] ?? 'N/A'),
+                          _buildInfoRow(
+                              'COMPLEMENTO', _suspect['complement'] ?? 'N/A'),
                         ]),
                         const SizedBox(height: 32),
                         _buildInfoSection('OBSERVAÇÕES', [
                           Text(
-                            _suspect['notes']?.toString().toUpperCase() ?? 'SEM OBSERVAÇÕES.',
-                            style: const TextStyle(fontSize: 13, color: Colors.black87, height: 1.5),
+                            _suspect['notes']?.toString().toUpperCase() ??
+                                'SEM OBSERVAÇÕES.',
+                            style: const TextStyle(
+                                fontSize: 13,
+                                color: Colors.black87,
+                                height: 1.5),
                           ),
                         ]),
                       ],
@@ -130,7 +158,8 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
             await _refreshSuspect();
           }
         },
-        label: const Text('NOVO AUTO', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+        label: const Text('NOVO AUTO',
+            style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
         icon: const Icon(Icons.assignment_add),
         backgroundColor: pcdfGold,
         elevation: 4,
@@ -148,7 +177,8 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
               child: const Center(
                 child: Text(
                   'LOCALIZAÇÃO NÃO CADASTRADA',
-                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey),
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold, color: Colors.grey),
                 ),
               ),
             )
@@ -166,7 +196,8 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
                   ),
                   children: [
                     TileLayer(
-                      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      urlTemplate:
+                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                       userAgentPackageName: 'com.pcdf.apreensao_inteligente',
                     ),
                     MarkerLayer(
@@ -178,11 +209,17 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
                           alignment: Alignment.bottomCenter,
                           rotate: false,
                           child: GestureDetector(
-                            onTap: () => _showMarkerInfo('Suspeito: ${_suspect['name']}', pos),
+                            onTap: () => _showMarkerInfo(
+                                'Suspeito: ${_suspect['name']}', pos),
                             child: const AppMapMarker(),
                           ),
                         ),
-                        if (_selectedMarkerPos != null && _selectedMarkerInfo != null)
+                        ...buildAgentLocationMarkers(
+                          onTap: () => _showMarkerInfo(
+                              agentLocationInfo, agentLocation!),
+                        ),
+                        if (_selectedMarkerPos != null &&
+                            _selectedMarkerInfo != null)
                           Marker(
                             point: _selectedMarkerPos!,
                             width: 230,
@@ -198,6 +235,7 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
                     ),
                   ],
                 ),
+                buildAgentLocationWarningBanner(),
                 Positioned(
                   right: 8,
                   top: 8,
@@ -205,12 +243,16 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
                     children: [
                       _buildMapControl(
                         icon: Icons.add,
-                        onPressed: () => _mapController.move(_mapController.camera.center, _mapController.camera.zoom + 1),
+                        onPressed: () => _mapController.move(
+                            _mapController.camera.center,
+                            _mapController.camera.zoom + 1),
                       ),
                       const SizedBox(height: 4),
                       _buildMapControl(
                         icon: Icons.remove,
-                        onPressed: () => _mapController.move(_mapController.camera.center, _mapController.camera.zoom - 1),
+                        onPressed: () => _mapController.move(
+                            _mapController.camera.center,
+                            _mapController.camera.zoom - 1),
                       ),
                       const SizedBox(height: 8),
                       _buildMapControl(
@@ -218,10 +260,8 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
                         onPressed: () => _openFullScreenMap(pos, gold),
                       ),
                       const SizedBox(height: 4),
-                      _buildMapControl(
-                        icon: Icons.my_location,
-                        onPressed: () => _mapController.move(pos, 15),
-                      ),
+                      buildAgentLocationControl(
+                          mapController: _mapController, zoom: 15),
                     ],
                   ),
                 ),
@@ -230,13 +270,14 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
     );
   }
 
-  Widget _buildMapControl({required IconData icon, required VoidCallback onPressed}) {
+  Widget _buildMapControl(
+      {required IconData icon, required VoidCallback onPressed}) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.9),
+        color: Colors.white.withValues(alpha: 0.9),
         borderRadius: BorderRadius.circular(4),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 4),
+          BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 4),
         ],
       ),
       child: IconButton(
@@ -275,7 +316,12 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(8),
-            boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 4, offset: const Offset(0, 2))],
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black26,
+                  blurRadius: 4,
+                  offset: const Offset(0, 2))
+            ],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -288,7 +334,8 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
                       _selectedMarkerPos = null;
                       _selectedMarkerInfo = null;
                     }),
-                    child: const Icon(Icons.close, size: 16, color: Colors.grey),
+                    child:
+                        const Icon(Icons.close, size: 16, color: Colors.grey),
                   ),
                 ],
               ),
@@ -297,7 +344,8 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
                 child: Text(
                   _selectedMarkerInfo!.toUpperCase(),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                      fontSize: 10, fontWeight: FontWeight.bold),
                 ),
               ),
               const SizedBox(height: 8),
@@ -312,9 +360,11 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
                   backgroundColor: const Color(0xFFBEA55A),
                   foregroundColor: Colors.white,
                   elevation: 0,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   minimumSize: const Size(0, 32),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(4)),
                 ),
               ),
               const SizedBox(height: 4),
@@ -327,7 +377,8 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
   }
 
   Future<void> _openInGoogleMaps(LatLng pos) async {
-    final url = 'https://www.google.com/maps/dir/?api=1&destination=${pos.latitude},${pos.longitude}';
+    final url =
+        'https://www.google.com/maps/dir/?api=1&destination=${pos.latitude},${pos.longitude}';
     final uri = Uri.parse(url);
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -363,7 +414,10 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen> {
             width: 100,
             child: Text(
               label.toUpperCase(),
-              style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                  fontSize: 11,
+                  color: Colors.grey,
+                  fontWeight: FontWeight.bold),
             ),
           ),
           Expanded(
@@ -392,10 +446,22 @@ class FullScreenSuspectMap extends StatefulWidget {
   State<FullScreenSuspectMap> createState() => _FullScreenSuspectMapState();
 }
 
-class _FullScreenSuspectMapState extends State<FullScreenSuspectMap> {
+class _FullScreenSuspectMapState extends State<FullScreenSuspectMap>
+    with AgentLocationMapMixin<FullScreenSuspectMap> {
   final MapController _mapController = MapController();
   LatLng? _selectedMarkerPos;
   String? _selectedMarkerInfo;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      promptForAgentLocationOnFirstMapOpen(
+        mapController: _mapController,
+        zoom: 15,
+      );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -432,9 +498,15 @@ class _FullScreenSuspectMapState extends State<FullScreenSuspectMap> {
                     alignment: Alignment.bottomCenter,
                     rotate: false,
                     child: GestureDetector(
-                      onTap: () => _showMarkerInfo('Suspeito: ${widget.suspectName}', widget.initialCenter),
+                      onTap: () => _showMarkerInfo(
+                          'Suspeito: ${widget.suspectName}',
+                          widget.initialCenter),
                       child: const AppMapMarker(),
                     ),
+                  ),
+                  ...buildAgentLocationMarkers(
+                    onTap: () =>
+                        _showMarkerInfo(agentLocationInfo, agentLocation!),
                   ),
                   if (_selectedMarkerPos != null && _selectedMarkerInfo != null)
                     Marker(
@@ -452,6 +524,7 @@ class _FullScreenSuspectMapState extends State<FullScreenSuspectMap> {
               ),
             ],
           ),
+          buildAgentLocationWarningBanner(),
           Positioned(
             right: 16,
             bottom: 16,
@@ -459,18 +532,20 @@ class _FullScreenSuspectMapState extends State<FullScreenSuspectMap> {
               children: [
                 _buildFabControl(
                   icon: Icons.add,
-                  onPressed: () => _mapController.move(_mapController.camera.center, _mapController.camera.zoom + 1),
+                  onPressed: () => _mapController.move(
+                      _mapController.camera.center,
+                      _mapController.camera.zoom + 1),
                 ),
                 const SizedBox(height: 8),
                 _buildFabControl(
                   icon: Icons.remove,
-                  onPressed: () => _mapController.move(_mapController.camera.center, _mapController.camera.zoom - 1),
+                  onPressed: () => _mapController.move(
+                      _mapController.camera.center,
+                      _mapController.camera.zoom - 1),
                 ),
                 const SizedBox(height: 8),
-                _buildFabControl(
-                  icon: Icons.my_location,
-                  onPressed: () => _mapController.move(widget.initialCenter, 15),
-                ),
+                buildAgentLocationControl(
+                    mapController: _mapController, zoom: 15),
               ],
             ),
           ),
@@ -495,7 +570,12 @@ class _FullScreenSuspectMapState extends State<FullScreenSuspectMap> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(8),
-            boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 4, offset: const Offset(0, 2))],
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black26,
+                  blurRadius: 4,
+                  offset: const Offset(0, 2))
+            ],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -508,7 +588,8 @@ class _FullScreenSuspectMapState extends State<FullScreenSuspectMap> {
                       _selectedMarkerPos = null;
                       _selectedMarkerInfo = null;
                     }),
-                    child: const Icon(Icons.close, size: 16, color: Colors.grey),
+                    child:
+                        const Icon(Icons.close, size: 16, color: Colors.grey),
                   ),
                 ],
               ),
@@ -517,7 +598,8 @@ class _FullScreenSuspectMapState extends State<FullScreenSuspectMap> {
                 child: Text(
                   _selectedMarkerInfo!.toUpperCase(),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                      fontSize: 10, fontWeight: FontWeight.bold),
                 ),
               ),
               const SizedBox(height: 8),
@@ -532,9 +614,11 @@ class _FullScreenSuspectMapState extends State<FullScreenSuspectMap> {
                   backgroundColor: const Color(0xFFBEA55A),
                   foregroundColor: Colors.white,
                   elevation: 0,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   minimumSize: const Size(0, 32),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(4)),
                 ),
               ),
               const SizedBox(height: 4),
@@ -547,14 +631,16 @@ class _FullScreenSuspectMapState extends State<FullScreenSuspectMap> {
   }
 
   Future<void> _openInGoogleMaps(LatLng pos) async {
-    final url = 'https://www.google.com/maps/dir/?api=1&destination=${pos.latitude},${pos.longitude}';
+    final url =
+        'https://www.google.com/maps/dir/?api=1&destination=${pos.latitude},${pos.longitude}';
     final uri = Uri.parse(url);
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }
 
-  Widget _buildFabControl({required IconData icon, required VoidCallback onPressed}) {
+  Widget _buildFabControl(
+      {required IconData icon, required VoidCallback onPressed}) {
     return FloatingActionButton(
       heroTag: null,
       mini: true,

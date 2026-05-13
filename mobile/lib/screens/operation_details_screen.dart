@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/api_client.dart';
+import '../widgets/agent_location_map.dart';
 import '../widgets/app_map_marker.dart';
 import 'operation_approval_permissions_screen.dart';
 import 'operation_seizure_records_screen.dart';
@@ -24,7 +25,8 @@ class OperationDetailsScreen extends StatefulWidget {
   State<OperationDetailsScreen> createState() => _OperationDetailsScreenState();
 }
 
-class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
+class _OperationDetailsScreenState extends State<OperationDetailsScreen>
+    with AgentLocationMapMixin<OperationDetailsScreen> {
   Map<String, dynamic>? _operation;
   bool _loading = true;
   final MapController _mapController = MapController();
@@ -56,10 +58,10 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
       setState(() => _loading = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('ERRO AO CARREGAR DETALHES: $e'.toUpperCase()),
-        ),
-      );
+          SnackBar(
+            content: Text('ERRO AO CARREGAR DETALHES: $e'.toUpperCase()),
+          ),
+        );
       }
     }
   }
@@ -67,21 +69,34 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     const pcdfGold = Color(0xFFBEA55A);
-    if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator(color: pcdfGold)));
-    if (_operation == null)
+    if (_loading) {
+      return const Scaffold(
+          body: Center(child: CircularProgressIndicator(color: pcdfGold)));
+    }
+    if (_operation == null) {
       return const Scaffold(
         body: Center(
           child: Text(
             'OPERAÇÃO NÃO ENCONTRADA',
-            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.1),
+            style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Colors.grey,
+                letterSpacing: 1.1),
           ),
         ),
       );
+    }
 
     final lat = double.tryParse(_operation!['latitude']?.toString() ?? '');
     final lon = double.tryParse(_operation!['longitude']?.toString() ?? '');
     final operationPos = (lat != null && lon != null) ? LatLng(lat, lon) : null;
     final suspects = (_operation!['operation_suspects'] as List? ?? []);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      promptForAgentLocationOnFirstMapOpen(
+        mapController: _mapController,
+        zoom: 13,
+      );
+    });
 
     return Scaffold(
       appBar: AppBar(
@@ -110,17 +125,26 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
                 children: [
                   const Text(
                     'DESCRIÇÃO DA OPERAÇÃO',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.2),
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.grey,
+                        letterSpacing: 1.2),
                   ),
                   const SizedBox(height: 16),
                   Text(
                     _operation!['description'] ?? 'SEM DESCRIÇÃO DETALHADA.',
-                    style: const TextStyle(fontSize: 14, color: Colors.black87, height: 1.6),
+                    style: const TextStyle(
+                        fontSize: 14, color: Colors.black87, height: 1.6),
                   ),
                   const SizedBox(height: 40),
                   const Text(
                     'GERENCIAMENTO OPERACIONAL',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.2),
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.grey,
+                        letterSpacing: 1.2),
                   ),
                   const SizedBox(height: 8),
                   _buildFlatMenuAction(
@@ -140,7 +164,8 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
                   const Divider(height: 1, color: Color(0xFFEEEEEE)),
                   _buildFlatMenuAction(
                     title: 'Gestão de Equipes',
-                    subtitle: '${(_operation!['teams'] as List? ?? []).length} EQUIPES OPERACIONAIS',
+                    subtitle:
+                        '${(_operation!['teams'] as List? ?? []).length} EQUIPES OPERACIONAIS',
                     icon: Icons.groups_outlined,
                     onTap: () => Navigator.push(
                       context,
@@ -175,7 +200,8 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => OperationApprovalPermissionsScreen(
+                        builder: (context) =>
+                            OperationApprovalPermissionsScreen(
                           operationId: widget.operationId,
                           apiClient: widget.apiClient,
                         ),
@@ -189,22 +215,23 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
           ],
         ),
       ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () async {
-            await Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => SeizureRecordEditorScreen(
-                  apiClient: widget.apiClient,
-                  operationId: widget.operationId,
-                ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => SeizureRecordEditorScreen(
+                apiClient: widget.apiClient,
+                operationId: widget.operationId,
               ),
-            );
-            if (mounted) {
-              await _fetchDetails();
-            }
-          },
-        label: const Text('NOVO AUTO', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+            ),
+          );
+          if (mounted) {
+            await _fetchDetails();
+          }
+        },
+        label: const Text('NOVO AUTO',
+            style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
         icon: const Icon(Icons.assignment_add),
         backgroundColor: pcdfGold,
         elevation: 4,
@@ -242,7 +269,8 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
         padding: const EdgeInsets.only(top: 4),
         child: Text(
           subtitle.toUpperCase(),
-          style: const TextStyle(color: Colors.grey, fontSize: 10, letterSpacing: 1.0),
+          style: const TextStyle(
+              color: Colors.grey, fontSize: 10, letterSpacing: 1.0),
         ),
       ),
       trailing: const Icon(Icons.chevron_right, color: Color(0xFFEEEEEE)),
@@ -279,11 +307,15 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
                       alignment: Alignment.bottomCenter,
                       rotate: false,
                       child: GestureDetector(
-                        onTap: () => _showMarkerInfo('Operação: ${_operation!['name']}', operationPos),
+                        onTap: () => _showMarkerInfo(
+                            'Operação: ${_operation!['name']}', operationPos),
                         child: const AppMapMarker(),
                       ),
                     ),
-                  ...suspects.where((s) => s['latitude'] != null && s['longitude'] != null).map((s) {
+                  ...suspects
+                      .where((s) =>
+                          s['latitude'] != null && s['longitude'] != null)
+                      .map((s) {
                     final sPos = LatLng(
                       double.parse(s['latitude'].toString()),
                       double.parse(s['longitude'].toString()),
@@ -295,11 +327,17 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
                       alignment: Alignment.bottomCenter,
                       rotate: false,
                       child: GestureDetector(
-                        onTap: () => _showMarkerInfo('Suspeito: ${s['name']}\nApelido: ${s['nickname'] ?? 'N/A'}', sPos),
+                        onTap: () => _showMarkerInfo(
+                            'Suspeito: ${s['name']}\nApelido: ${s['nickname'] ?? 'N/A'}',
+                            sPos),
                         child: const AppMapMarker(),
                       ),
                     );
                   }),
+                  ...buildAgentLocationMarkers(
+                    onTap: () =>
+                        _showMarkerInfo(agentLocationInfo, agentLocation!),
+                  ),
                   if (_selectedMarkerPos != null && _selectedMarkerInfo != null)
                     Marker(
                       point: _selectedMarkerPos!,
@@ -316,6 +354,7 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
               ),
             ],
           ),
+          buildAgentLocationWarningBanner(),
           Positioned(
             right: 8,
             top: 8,
@@ -323,23 +362,26 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
               children: [
                 _buildMapControl(
                   icon: Icons.add,
-                  onPressed: () => _mapController.move(_mapController.camera.center, _mapController.camera.zoom + 1),
+                  onPressed: () => _mapController.move(
+                      _mapController.camera.center,
+                      _mapController.camera.zoom + 1),
                 ),
                 const SizedBox(height: 4),
                 _buildMapControl(
                   icon: Icons.remove,
-                  onPressed: () => _mapController.move(_mapController.camera.center, _mapController.camera.zoom - 1),
+                  onPressed: () => _mapController.move(
+                      _mapController.camera.center,
+                      _mapController.camera.zoom - 1),
                 ),
                 const SizedBox(height: 8),
                 _buildMapControl(
                   icon: Icons.fullscreen,
-                  onPressed: () => _openFullScreenMap(operationPos, suspects, gold),
+                  onPressed: () =>
+                      _openFullScreenMap(operationPos, suspects, gold),
                 ),
                 const SizedBox(height: 4),
-                _buildMapControl(
-                  icon: Icons.my_location,
-                  onPressed: () => _mapController.move(operationPos ?? const LatLng(-15.7942, -47.8822), 13),
-                ),
+                buildAgentLocationControl(
+                    mapController: _mapController, zoom: 15),
               ],
             ),
           ),
@@ -348,13 +390,14 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
     );
   }
 
-  Widget _buildMapControl({required IconData icon, required VoidCallback onPressed}) {
+  Widget _buildMapControl(
+      {required IconData icon, required VoidCallback onPressed}) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.9),
+        color: Colors.white.withValues(alpha: 0.9),
         borderRadius: BorderRadius.circular(4),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 4),
+          BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 4),
         ],
       ),
       child: IconButton(
@@ -396,7 +439,12 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(8),
-            boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 4, offset: const Offset(0, 2))],
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black26,
+                  blurRadius: 4,
+                  offset: const Offset(0, 2))
+            ],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -409,7 +457,8 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
                       _selectedMarkerPos = null;
                       _selectedMarkerInfo = null;
                     }),
-                    child: const Icon(Icons.close, size: 16, color: Colors.grey),
+                    child:
+                        const Icon(Icons.close, size: 16, color: Colors.grey),
                   ),
                 ],
               ),
@@ -418,7 +467,8 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
                 child: Text(
                   _selectedMarkerInfo!.toUpperCase(),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                      fontSize: 10, fontWeight: FontWeight.bold),
                 ),
               ),
               const SizedBox(height: 8),
@@ -433,9 +483,11 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
                   backgroundColor: const Color(0xFFBEA55A),
                   foregroundColor: Colors.white,
                   elevation: 0,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   minimumSize: const Size(0, 32),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(4)),
                 ),
               ),
               const SizedBox(height: 4),
@@ -448,7 +500,8 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen> {
   }
 
   Future<void> _openInGoogleMaps(LatLng pos) async {
-    final url = 'https://www.google.com/maps/dir/?api=1&destination=${pos.latitude},${pos.longitude}';
+    final url =
+        'https://www.google.com/maps/dir/?api=1&destination=${pos.latitude},${pos.longitude}';
     final uri = Uri.parse(url);
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -476,10 +529,22 @@ class FullScreenMap extends StatefulWidget {
   State<FullScreenMap> createState() => _FullScreenMapState();
 }
 
-class _FullScreenMapState extends State<FullScreenMap> {
+class _FullScreenMapState extends State<FullScreenMap>
+    with AgentLocationMapMixin<FullScreenMap> {
   final MapController _mapController = MapController();
   LatLng? _selectedMarkerPos;
   String? _selectedMarkerInfo;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      promptForAgentLocationOnFirstMapOpen(
+        mapController: _mapController,
+        zoom: 15,
+      );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -524,7 +589,10 @@ class _FullScreenMapState extends State<FullScreenMap> {
                         child: const AppMapMarker(),
                       ),
                     ),
-                  ...widget.suspects.where((s) => s['latitude'] != null && s['longitude'] != null).map((s) {
+                  ...widget.suspects
+                      .where((s) =>
+                          s['latitude'] != null && s['longitude'] != null)
+                      .map((s) {
                     final sPos = LatLng(
                       double.parse(s['latitude'].toString()),
                       double.parse(s['longitude'].toString()),
@@ -544,6 +612,10 @@ class _FullScreenMapState extends State<FullScreenMap> {
                       ),
                     );
                   }),
+                  ...buildAgentLocationMarkers(
+                    onTap: () =>
+                        _showMarkerInfo(agentLocationInfo, agentLocation!),
+                  ),
                   if (_selectedMarkerPos != null && _selectedMarkerInfo != null)
                     Marker(
                       point: _selectedMarkerPos!,
@@ -560,6 +632,7 @@ class _FullScreenMapState extends State<FullScreenMap> {
               ),
             ],
           ),
+          buildAgentLocationWarningBanner(),
           Positioned(
             right: 16,
             bottom: 16,
@@ -567,18 +640,20 @@ class _FullScreenMapState extends State<FullScreenMap> {
               children: [
                 _buildFabControl(
                   icon: Icons.add,
-                  onPressed: () => _mapController.move(_mapController.camera.center, _mapController.camera.zoom + 1),
+                  onPressed: () => _mapController.move(
+                      _mapController.camera.center,
+                      _mapController.camera.zoom + 1),
                 ),
                 const SizedBox(height: 8),
                 _buildFabControl(
                   icon: Icons.remove,
-                  onPressed: () => _mapController.move(_mapController.camera.center, _mapController.camera.zoom - 1),
+                  onPressed: () => _mapController.move(
+                      _mapController.camera.center,
+                      _mapController.camera.zoom - 1),
                 ),
                 const SizedBox(height: 8),
-                _buildFabControl(
-                  icon: Icons.my_location,
-                  onPressed: () => _mapController.move(widget.initialCenter, 15),
-                ),
+                buildAgentLocationControl(
+                    mapController: _mapController, zoom: 15),
               ],
             ),
           ),
@@ -603,7 +678,12 @@ class _FullScreenMapState extends State<FullScreenMap> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(8),
-            boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 4, offset: const Offset(0, 2))],
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black26,
+                  blurRadius: 4,
+                  offset: const Offset(0, 2))
+            ],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -616,7 +696,8 @@ class _FullScreenMapState extends State<FullScreenMap> {
                       _selectedMarkerPos = null;
                       _selectedMarkerInfo = null;
                     }),
-                    child: const Icon(Icons.close, size: 16, color: Colors.grey),
+                    child:
+                        const Icon(Icons.close, size: 16, color: Colors.grey),
                   ),
                 ],
               ),
@@ -625,7 +706,8 @@ class _FullScreenMapState extends State<FullScreenMap> {
                 child: Text(
                   _selectedMarkerInfo!.toUpperCase(),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                      fontSize: 10, fontWeight: FontWeight.bold),
                 ),
               ),
               const SizedBox(height: 8),
@@ -640,9 +722,11 @@ class _FullScreenMapState extends State<FullScreenMap> {
                   backgroundColor: const Color(0xFFBEA55A),
                   foregroundColor: Colors.white,
                   elevation: 0,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   minimumSize: const Size(0, 32),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(4)),
                 ),
               ),
               const SizedBox(height: 4),
@@ -655,14 +739,16 @@ class _FullScreenMapState extends State<FullScreenMap> {
   }
 
   Future<void> _openInGoogleMaps(LatLng pos) async {
-    final url = 'https://www.google.com/maps/dir/?api=1&destination=${pos.latitude},${pos.longitude}';
+    final url =
+        'https://www.google.com/maps/dir/?api=1&destination=${pos.latitude},${pos.longitude}';
     final uri = Uri.parse(url);
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }
 
-  Widget _buildFabControl({required IconData icon, required VoidCallback onPressed}) {
+  Widget _buildFabControl(
+      {required IconData icon, required VoidCallback onPressed}) {
     return FloatingActionButton(
       heroTag: null,
       mini: true,

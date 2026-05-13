@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import '../widgets/agent_location_map.dart';
 import '../widgets/app_map_marker.dart';
 
 class LocationPickerScreen extends StatefulWidget {
@@ -15,7 +16,8 @@ class LocationPickerScreen extends StatefulWidget {
   State<LocationPickerScreen> createState() => _LocationPickerScreenState();
 }
 
-class _LocationPickerScreenState extends State<LocationPickerScreen> {
+class _LocationPickerScreenState extends State<LocationPickerScreen>
+    with AgentLocationMapMixin<LocationPickerScreen> {
   LatLng? _selectedLocation;
   final MapController _mapController = MapController();
 
@@ -23,23 +25,31 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
   void initState() {
     super.initState();
     _selectedLocation = widget.initialLocation;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      promptForAgentLocationOnFirstMapOpen(
+        mapController: _mapController,
+        zoom: 13,
+      );
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     const pcdfGold = Color(0xFFBEA55A);
-    final defaultLocation = const LatLng(-15.7938, -47.8827); // Brasília
+    const defaultLocation = LatLng(-15.7938, -47.8827); // Brasília
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Selecionar Localização', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('Selecionar Localização',
+            style: TextStyle(fontWeight: FontWeight.bold)),
         elevation: 0,
         backgroundColor: Colors.white,
         foregroundColor: Colors.black,
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, _selectedLocation),
-            child: const Text('CONFIRMAR', style: TextStyle(fontWeight: FontWeight.bold, color: pcdfGold)),
+            child: const Text('CONFIRMAR',
+                style: TextStyle(fontWeight: FontWeight.bold, color: pcdfGold)),
           ),
         ],
       ),
@@ -57,11 +67,12 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
             children: [
               TileLayer(
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.example.apreensao_inteligente_mobile',
+                userAgentPackageName:
+                    'com.example.apreensao_inteligente_mobile',
               ),
-              if (_selectedLocation != null)
-                MarkerLayer(
-                  markers: [
+              MarkerLayer(
+                markers: [
+                  if (_selectedLocation != null)
                     Marker(
                       point: _selectedLocation!,
                       width: AppMapMarker.width,
@@ -70,10 +81,19 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                       rotate: false,
                       child: const AppMapMarker(),
                     ),
-                  ],
-                ),
+                  ...buildAgentLocationMarkers(
+                    onTap: () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                            content: Text(agentLocationInfo.toUpperCase())),
+                      );
+                    },
+                  ),
+                ],
+              ),
             ],
           ),
+          buildAgentLocationWarningBanner(),
           Positioned(
             right: 16,
             bottom: 80,
@@ -83,7 +103,9 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                   heroTag: 'zoom_in',
                   mini: true,
                   backgroundColor: Colors.white,
-                  onPressed: () => _mapController.move(_mapController.camera.center, _mapController.camera.zoom + 1),
+                  onPressed: () => _mapController.move(
+                      _mapController.camera.center,
+                      _mapController.camera.zoom + 1),
                   child: const Icon(Icons.add, color: Colors.black87),
                 ),
                 const SizedBox(height: 8),
@@ -91,9 +113,14 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                   heroTag: 'zoom_out',
                   mini: true,
                   backgroundColor: Colors.white,
-                  onPressed: () => _mapController.move(_mapController.camera.center, _mapController.camera.zoom - 1),
+                  onPressed: () => _mapController.move(
+                      _mapController.camera.center,
+                      _mapController.camera.zoom - 1),
                   child: const Icon(Icons.remove, color: Colors.black87),
                 ),
+                const SizedBox(height: 8),
+                buildAgentLocationControl(
+                    mapController: _mapController, zoom: 15),
               ],
             ),
           ),
