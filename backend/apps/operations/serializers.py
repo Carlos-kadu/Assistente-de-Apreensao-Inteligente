@@ -2,6 +2,7 @@ import re
 
 from rest_framework import serializers
 from apps.operations.models import Operation, OperationApprovalPermission, OperationMember, Team, Suspect
+from apps.operations.validators import only_digits, validate_cpf
 from apps.users.models import UserRole
 
 
@@ -25,6 +26,25 @@ class SuspectSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = ["id", "created_at", "team_name"]
+
+    def validate(self, attrs):
+        suspect_type = attrs.get("type")
+        if suspect_type is None and self.instance is not None:
+            suspect_type = self.instance.type
+
+        if "cpf" in attrs:
+            cpf_value = attrs.get("cpf")
+            if isinstance(cpf_value, str):
+                attrs["cpf"] = only_digits(cpf_value) or None
+
+        cpf_to_check = attrs.get("cpf")
+        if "cpf" not in attrs and self.instance is not None:
+            cpf_to_check = self.instance.cpf
+
+        if suspect_type == "PERSON" and cpf_to_check:
+            attrs["cpf"] = validate_cpf(cpf_to_check)
+
+        return attrs
 
 
 class TeamSerializer(serializers.ModelSerializer):

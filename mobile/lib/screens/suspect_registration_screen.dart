@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 import '../services/api_client.dart';
 import 'location_picker_screen.dart';
@@ -48,7 +49,9 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
     _cepController.addListener(_onCepChanged);
     _nameController = TextEditingController(text: s?['name']?.toString());
     _nickController = TextEditingController(text: s?['nickname']?.toString());
-    _cpfController = TextEditingController(text: s?['cpf']?.toString());
+    _cpfController = TextEditingController(
+      text: _formatCpf(s?['cpf']?.toString() ?? ''),
+    );
     _latController = TextEditingController(text: s?['latitude']?.toString());
     _lonController = TextEditingController(text: s?['longitude']?.toString());
     _notesController = TextEditingController(text: s?['notes']?.toString());
@@ -70,6 +73,39 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
   }
 
   String _normalizeCep(String value) => value.replaceAll(RegExp(r'\D'), '');
+  String _onlyDigits(String value) => value.replaceAll(RegExp(r'\D'), '');
+
+  String _formatCpf(String value) {
+    final digits = _onlyDigits(value);
+    if (digits.isEmpty) return '';
+
+    final buffer = StringBuffer();
+    for (var i = 0; i < digits.length && i < 11; i++) {
+      if (i == 3 || i == 6) buffer.write('.');
+      if (i == 9) buffer.write('-');
+      buffer.write(digits[i]);
+    }
+    return buffer.toString();
+  }
+
+  bool _isValidCpf(String value) {
+    final cpf = _onlyDigits(value);
+    if (cpf.length != 11) return false;
+    if (RegExp(r'^(\d)\1{10}$').hasMatch(cpf)) return false;
+
+    int digit(String base, int startWeight) {
+      var total = 0;
+      for (var i = 0; i < base.length; i++) {
+        total += int.parse(base[i]) * (startWeight - i);
+      }
+      final remainder = total % 11;
+      return remainder < 2 ? 0 : 11 - remainder;
+    }
+
+    final first = digit(cpf.substring(0, 9), 10);
+    final second = digit('${cpf.substring(0, 9)}$first', 11);
+    return cpf.endsWith('$first$second');
+  }
 
   void _onCepChanged() {
     final cep = _normalizeCep(_cepController.text);
@@ -150,7 +186,7 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
 
   Future<void> _save() async {
     final name = _nameController.text.trim();
-    final identifier = _cpfController.text.trim().replaceAll(RegExp(r'[^0-9]'), '');
+    final identifier = _onlyDigits(_cpfController.text.trim());
 
     if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -159,18 +195,11 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
       return;
     }
 
-    if (identifier.isNotEmpty) {
-      if (_suspectType == 'PERSON' && identifier.length != 11) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('CPF INVÁLIDO (DEVE TER 11 DÍGITOS)'),
+    if (_suspectType == 'PERSON' && identifier.isNotEmpty && !_isValidCpf(identifier)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('CPF INVÁLIDO'),
       ));
-        return;
-      } else if (_suspectType == 'COMPANY' && identifier.length != 14) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('CNPJ INVÁLIDO (DEVE TER 14 DÍGITOS)'),
-      ));
-        return;
-      }
+      return;
     }
 
     setState(() => _saving = true);
@@ -181,7 +210,7 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
           id: widget.suspectToEdit!['id'],
           name: _nameController.text,
           nickname: _nickController.text,
-          cpf: _cpfController.text,
+          cpf: identifier,
           latitude: double.tryParse(_latController.text),
           longitude: double.tryParse(_lonController.text),
           type: _suspectType,
@@ -195,7 +224,7 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
           teamId: _selectedTeamId,
           name: _nameController.text,
           nickname: _nickController.text,
-          cpf: _cpfController.text,
+          cpf: identifier,
           latitude: double.tryParse(_latController.text),
           longitude: double.tryParse(_lonController.text),
           type: _suspectType,
@@ -304,6 +333,10 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
                             labelText: (_suspectType == 'PERSON' ? 'CPF' : 'CNPJ').toUpperCase(),
                             labelStyle: const TextStyle(fontSize: 12, letterSpacing: 1.1),
                           ),
+                          keyboardType: TextInputType.number,
+                          inputFormatters: _suspectType == 'PERSON'
+                              ? [FilteringTextInputFormatter.digitsOnly, _CpfInputFormatter()]
+                              : [FilteringTextInputFormatter.digitsOnly],
                         ),
                       ),
                     ],
@@ -446,6 +479,30 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _CpfInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    final limited = digits.length > 11 ? digits.substring(0, 11) : digits;
+
+    final buffer = StringBuffer();
+    for (var i = 0; i < limited.length; i++) {
+      if (i == 3 || i == 6) buffer.write('.');
+      if (i == 9) buffer.write('-');
+      buffer.write(limited[i]);
+    }
+
+    final formatted = buffer.toString();
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
     );
   }
 }
