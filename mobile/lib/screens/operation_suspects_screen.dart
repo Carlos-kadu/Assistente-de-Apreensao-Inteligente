@@ -80,7 +80,7 @@ class _OperationSuspectsScreenState extends State<OperationSuspectsScreen> {
         ),
       ),
     );
-    if (result == true) _fetchSuspects();
+    if (result != null) _fetchSuspects();
   }
 
   @override
@@ -304,7 +304,7 @@ class _OperationSuspectsScreenState extends State<OperationSuspectsScreen> {
               ),
             ),
           );
-          if (result == true) _fetchSuspects();
+          if (result != null) _fetchSuspects();
         },
         label: const Text('NOVO SUSPEITO', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
         icon: const Icon(Icons.person_add_outlined),
@@ -344,7 +344,7 @@ class _OperationSuspectsScreenState extends State<OperationSuspectsScreen> {
                   ),
                 ),
               );
-              if (result == true) _fetchSuspects();
+              if (result != null) _fetchSuspects();
             },
             icon: const Icon(Icons.add),
             label: const Text('CADASTRAR PRIMEIRO SUSPEITO', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
