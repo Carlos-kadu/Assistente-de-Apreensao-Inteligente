@@ -1,10 +1,12 @@
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
+from django.utils import timezone
 
-from apps.custody.models import SeizureItem, SeizureRecord
-from apps.operations.models import OperationApprovalPermission
+from apps.custody.models import SeizureItem, SeizureRecord, SeizureStatus
+from apps.custody.permissions import CanApproveSeizureRecord, CanManageSeizureRecord
 from apps.custody.serializers import (
     SeizureRecordCloseSerializer,
     SeizureItemSerializer,
@@ -20,6 +22,15 @@ class SeizureRecordViewSet(viewsets.ModelViewSet):
         "items__form_template"
     ).order_by("-created_at", "-id")
     serializer_class = SeizureRecordSerializer
+
+    def get_permissions(self):
+        if self.action in {"create", "update", "partial_update", "destroy"}:
+            permission_classes = [IsAuthenticated, CanManageSeizureRecord]
+        elif self.action == "close":
+            permission_classes = [IsAuthenticated, CanApproveSeizureRecord]
+        else:
+            permission_classes = [IsAuthenticated]
+        return [permission() for permission in permission_classes]
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -55,26 +66,14 @@ class SeizureRecordViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def close(self, request, pk=None):
         seizure_record = self.get_object()
+        self.check_object_permissions(request, seizure_record)
         serializer = SeizureRecordCloseSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        user = request.user
-        can_approve = bool(
-            user
-            and (
-                user.is_staff
-                or user.is_superuser
-                or getattr(user, "is_admin", False)
-                or getattr(user, "role", "") == "delegado"
-                or OperationApprovalPermission.objects.filter(operation=seizure_record.operation, user=user).exists()
-            )
-        )
-        if not can_approve:
-            raise ValidationError("Sem permissao para aprovar este auto nesta operacao.")
-
-        seizure_record.approved_by = user if user.is_authenticated else None
-        seizure_record.close()
-        seizure_record.save(update_fields=["approved_by", "updated_at"])
+        seizure_record.status = SeizureStatus.CLOSED
+        seizure_record.closed_at = seizure_record.closed_at or timezone.now()
+        seizure_record.approved_by = request.user
+        seizure_record.save(update_fields=["status", "closed_at", "approved_by", "updated_at"])
         return Response(self.get_serializer(seizure_record).data)
 
 
