@@ -29,6 +29,8 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
   Map<String, dynamic>? _record;
   bool _loading = true;
   bool _savingRecord = false;
+  bool _approvingRecord = false;
+  bool _canApproveRecord = false;
   List<Map<String, dynamic>> _suspects = [];
   bool _loadingSuspects = false;
   String _suspectQuery = '';
@@ -61,6 +63,7 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
         _draftSuspectId = record['suspect'] as int?;
         _loading = false;
       });
+      await _loadApprovalPermissionForRecord(record);
     } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
@@ -80,6 +83,7 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
         _draftSuspectId = record['suspect'] as int?;
         _loading = false;
       });
+      await _loadApprovalPermissionForRecord(record);
     } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
@@ -232,6 +236,69 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
     final id = await _ensureRecordSaved();
     if (id != null && mounted) {
       Navigator.pop(context, _record);
+    }
+  }
+
+  Future<void> _loadApprovalPermissionForRecord(
+      Map<String, dynamic> record) async {
+    final operationId = record['operation'] as int?;
+    if (operationId == null) {
+      if (!mounted) return;
+      setState(() => _canApproveRecord = false);
+      return;
+    }
+
+    try {
+      final user = await widget.apiClient.getCurrentUser();
+      final isDelegateOrAdmin =
+          (user['role']?.toString().toLowerCase() == 'delegado') ||
+              (user['is_admin'] == true) ||
+              (user['is_staff'] == true) ||
+              (user['is_superuser'] == true);
+
+      if (isDelegateOrAdmin) {
+        if (!mounted) return;
+        setState(() => _canApproveRecord = true);
+        return;
+      }
+
+      final permissions =
+          await widget.apiClient.listOperationApprovalPermissions(
+        operationId: operationId,
+      );
+      final userId = user['id'];
+      final canApprove =
+          permissions.any((permission) => permission['user'] == userId);
+      if (!mounted) return;
+      setState(() => _canApproveRecord = canApprove);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _canApproveRecord = false);
+    }
+  }
+
+  Future<void> _approveRecord() async {
+    final int? id = (widget.seizureRecordId ?? _record?['id']) as int?;
+    if (id == null) return;
+
+    setState(() => _approvingRecord = true);
+    try {
+      await widget.apiClient.closeSeizureRecord(id);
+      if (!mounted) return;
+      await _fetchRecordById(id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('AUTO APROVADO E ENCERRADO COM SUCESSO')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('ERRO AO APROVAR AUTO: $e'.toUpperCase())),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _approvingRecord = false);
+      }
     }
   }
 
@@ -564,6 +631,10 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
                       ),
                     ),
                     _buildBottomAction(pcdfGold),
+                    if (_record != null &&
+                        _record!['status']?.toString() == 'REVIEW' &&
+                        _canApproveRecord)
+                      _buildApproveAction(pcdfGold),
                   ],
                 ),
     );
@@ -580,6 +651,18 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
       default:
         return status ?? '-';
     }
+  }
+
+  String _formatDateTime(String? value) {
+    if (value == null || value.isEmpty) return '-';
+    final parsed = DateTime.tryParse(value);
+    if (parsed == null) return '-';
+    final day = parsed.day.toString().padLeft(2, '0');
+    final month = parsed.month.toString().padLeft(2, '0');
+    final year = parsed.year.toString();
+    final hour = parsed.hour.toString().padLeft(2, '0');
+    final minute = parsed.minute.toString().padLeft(2, '0');
+    return '$day/$month/$year $hour:$minute';
   }
 
   Widget _buildItemCard(int index, Map<String, dynamic> item, Color pcdfGold) {
@@ -745,6 +828,37 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
     );
   }
 
+  Widget _buildApproveAction(Color pcdfGold) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      color: Colors.white,
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          width: double.infinity,
+          height: 54,
+          child: ElevatedButton(
+            onPressed: _approvingRecord ? null : _approveRecord,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: pcdfGold,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
+              elevation: 0,
+            ),
+            child: _approvingRecord
+                ? const CircularProgressIndicator(color: Colors.white)
+                : const Text(
+                    'APROVAR AUTO',
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold, letterSpacing: 1.1),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildHeader() {
     final record = _record;
     final operationName = record == null
@@ -772,6 +886,10 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
         : _translateStatus(record['status']?.toString());
     final itemsCount =
         record == null ? 0 : (record['items'] as List? ?? []).length;
+    final approverName = (record?['approver_name']?.toString().trim().isNotEmpty ?? false)
+        ? record!['approver_name'].toString()
+        : 'NAO INFORMADO';
+    final closedAtText = _formatDateTime(record?['closed_at']?.toString());
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -854,6 +972,26 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
               _statusChip('$itemsCount ITENS'),
             ],
           ),
+          if (record != null && record['status']?.toString() == 'CLOSED') ...[
+            const SizedBox(height: 12),
+            Text(
+              'APROVADOR: ${approverName.toUpperCase()}',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: Colors.grey.shade800,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'ENCERRADO EM: $closedAtText',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: Colors.grey.shade700,
+              ),
+            ),
+          ],
         ],
       ),
     );

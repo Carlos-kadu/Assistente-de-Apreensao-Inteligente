@@ -158,6 +158,16 @@ class _OperationSeizureRecordsScreenState
     }
   }
 
+  String _formatDate(DateTime? dateTime) {
+    if (dateTime == null) return '-';
+    final day = dateTime.day.toString().padLeft(2, '0');
+    final month = dateTime.month.toString().padLeft(2, '0');
+    final year = dateTime.year.toString();
+    final hour = dateTime.hour.toString().padLeft(2, '0');
+    final minute = dateTime.minute.toString().padLeft(2, '0');
+    return '$day/$month/$year $hour:$minute';
+  }
+
   @override
   Widget build(BuildContext context) {
     const pcdfGold = Color(0xFFBEA55A);
@@ -354,6 +364,10 @@ class _OperationSeizureRecordsScreenState
     final dateStr = date != null
         ? '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}'
         : '-';
+    final closedAt = DateTime.tryParse(record['closed_at']?.toString() ?? '');
+    final approverName = (record['approver_name']?.toString().trim().isNotEmpty ?? false)
+        ? record['approver_name'].toString()
+        : 'NAO INFORMADO';
 
     Color statusColor;
     String statusLabel;
@@ -422,6 +436,26 @@ class _OperationSeizureRecordsScreenState
                         ),
                       ],
                     ),
+                    if (status == 'CLOSED') ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'APROVADOR: ${approverName.toUpperCase()}',
+                        style: TextStyle(
+                          color: Colors.grey.shade700,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'ENCERRADO EM: ${_formatDate(closedAt)}',
+                        style: TextStyle(
+                          color: Colors.grey.shade600,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

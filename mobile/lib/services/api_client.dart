@@ -1150,6 +1150,17 @@ class ApiClient {
     }
   }
 
+  Future<Map<String, dynamic>> closeSeizureRecord(int id) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/custody/records/$id/close/'),
+          headers: _authHeadersOnly(),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao aprovar auto de apreensão: ${response.body}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
   Future<List<Map<String, dynamic>>> listOperationApprovalPermissions(
       {required int operationId}) {
     return _getList(

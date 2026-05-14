@@ -43,8 +43,8 @@ class SeizureItemSerializer(serializers.ModelSerializer):
 class SeizureRecordSerializer(serializers.ModelSerializer):
     operation_display = OperationSerializer(source="operation", read_only=True)
     suspect_display = SuspectSerializer(source="suspect", read_only=True)
-    creator_name = serializers.CharField(source="created_by.get_full_name", read_only=True)
-    approver_name = serializers.CharField(source="approved_by.get_full_name", read_only=True)
+    creator_name = serializers.SerializerMethodField()
+    approver_name = serializers.SerializerMethodField()
     is_locked = serializers.SerializerMethodField()
     items = SeizureItemSerializer(many=True, read_only=True)
     items_count = serializers.SerializerMethodField()
@@ -90,6 +90,20 @@ class SeizureRecordSerializer(serializers.ModelSerializer):
 
     def get_items_count(self, instance):
         return instance.items.count()
+
+    def get_creator_name(self, instance):
+        user = instance.created_by
+        if not user:
+            return ""
+        full_name = (user.get_full_name() or "").strip()
+        return full_name or user.username or ""
+
+    def get_approver_name(self, instance):
+        user = instance.approved_by
+        if not user:
+            return ""
+        full_name = (user.get_full_name() or "").strip()
+        return full_name or user.username or ""
 
     def validate(self, attrs):
         instance = getattr(self, "instance", None)
