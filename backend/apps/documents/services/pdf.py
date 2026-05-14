@@ -1,17 +1,122 @@
+import base64
+import os
 from io import BytesIO
+from pathlib import Path
 
+from django.conf import settings
+from django.template.loader import render_to_string
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle, Image as RLImage
-import os
+from reportlab.platypus import (
+    Image as RLImage,
+    PageBreak,
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle,
+)
 
 from apps.custody.models import SeizureRecord
+
+try:
+    from xhtml2pdf import pisa
+except Exception:  # pragma: no cover - optional runtime dependency
+    pisa = None
 
 
 class SeizurePdfBuilder:
     def build(self, seizure_record: SeizureRecord) -> bytes:
+        html_pdf = self._build_from_html_template(seizure_record)
+        if html_pdf:
+            return html_pdf
+        return self._build_with_reportlab_fallback(seizure_record)
+
+    def _build_from_html_template(self, seizure_record: SeizureRecord) -> bytes | None:
+        if pisa is None:
+            return None
+
+        context = self._build_template_context(seizure_record)
+        html = render_to_string("documents/seizure_auto.html", context)
+
+        output = BytesIO()
+        result = pisa.CreatePDF(src=html, dest=output, encoding="utf-8")
+        if result.err:
+            return None
+        pdf_bytes = output.getvalue()
+        output.close()
+        return pdf_bytes
+
+    def _build_template_context(self, seizure_record: SeizureRecord) -> dict:
+        members_qs = seizure_record.operation.members.select_related("user", "team")
+        if seizure_record.suspect and seizure_record.suspect.team_id:
+            members_qs = members_qs.filter(team_id=seizure_record.suspect.team_id)
+        members = members_qs.order_by("team__name", "user__username")
+        items = list(
+            seizure_record.items.select_related("form_template").prefetch_related("attachments")
+        )
+        return {
+            "record": seizure_record,
+            "operation_address": self._build_operation_address(seizure_record),
+            "suspect_address": self._build_suspect_address(seizure_record),
+            "members": [
+                {
+                    "name": self._format_user_name(member.user),
+                    "registration": self._format_registration(member.user),
+                    "role": member.user.get_role_display(),
+                    "team": member.team.name,
+                }
+                for member in members
+            ],
+            "officers": seizure_record.officers_json or [],
+            "items": [self._serialize_item(item) for item in items],
+            "relator_signature": self._format_user_signature(seizure_record.created_by),
+            "approver_signature": self._format_user_signature(seizure_record.approved_by),
+            "header_img_left": self._load_header_image("img38.jpg"),
+            "header_img_right": self._load_header_image("img39.jpg"),
+        }
+
+    def _serialize_item(self, item):
+        respostas = item.respostas_json.get("respostas", {})
+        followups = item.respostas_json.get("followups", {})
+        sections = []
+        for section in item.form_template.estrutura_json.get("sections", []):
+            rows = []
+            for question in section.get("perguntas", []):
+                qid = question.get("id")
+                label = question.get("titulo") or qid
+                value = respostas.get(qid)
+                rows.append({"label": label, "value": str(value or "-")})
+                if qid in followups:
+                    for f_qid, f_value in followups[qid].items():
+                        f_label = self._find_question_label(question.get("followups", []), f_qid)
+                        rows.append({"label": f"> {f_label}", "value": str(f_value or "-")})
+            sections.append({"title": section.get("titulo", ""), "rows": rows})
+
+        return {
+            "title": item.form_template.name,
+            "identifier": item.identifier,
+            "sections": sections,
+        }
+
+    def _load_header_image(self, filename: str) -> str | None:
+        image_path = (
+            Path(settings.BASE_DIR)
+            / "apps"
+            / "documents"
+            / "static"
+            / "documents"
+            / filename
+        )
+        if not image_path.exists():
+            return None
+        mime = "image/jpeg" if image_path.suffix.lower() in {".jpg", ".jpeg"} else "image/png"
+        encoded = base64.b64encode(image_path.read_bytes()).decode("ascii")
+        return f"data:{mime};base64,{encoded}"
+
+    def _build_with_reportlab_fallback(self, seizure_record: SeizureRecord) -> bytes:
         buffer = BytesIO()
         document = SimpleDocTemplate(
             buffer,
@@ -46,30 +151,43 @@ class SeizurePdfBuilder:
         body_style.leading = 12
 
         story = [
-            Paragraph("PCDF - Auto de Apreensão", title_style),
+            Paragraph("PCDF - AUTO DE APREENSAO", title_style),
             Spacer(1, 6 * mm),
-            Paragraph("Dados da Operação", section_style),
+            Paragraph("POLICIA CIVIL DO DISTRITO FEDERAL - DIFRAUDES / CORF", body_style),
+            Spacer(1, 2 * mm),
+            Paragraph("DADOS DA OPERACAO", section_style),
             self._two_column_table([
-                ["Operação", seizure_record.operation.name],
+                ["Operacao", seizure_record.operation.name],
                 ["Data do Auto", seizure_record.created_at.strftime("%d/%m/%Y %H:%M")],
-                ["Relator", seizure_record.creator_name or "-"],
+                ["Data da Operacao", seizure_record.operation.date.strftime("%d/%m/%Y") if seizure_record.operation.date else "-"],
+                ["Endereco da Operacao", self._build_operation_address(seizure_record)],
+                ["Relator", self._format_user_name(seizure_record.created_by)],
+                ["Matricula do Relator", self._format_registration(seizure_record.created_by)],
+                ["Aprovador", self._format_user_name(seizure_record.approved_by)],
                 ["Status", seizure_record.get_status_display()],
             ]),
             Spacer(1, 4 * mm),
-            Paragraph("Alvo / Vinculado", section_style),
+            Paragraph("ALVO / VINCULADO", section_style),
             self._two_column_table([
-                ["Nome/Razão Social", (seizure_record.suspect.name if seizure_record.suspect else "NÃO IDENTIFICADO").upper()],
+                ["Nome/Razao Social", (seizure_record.suspect.name if seizure_record.suspect else "NAO IDENTIFICADO").upper()],
                 ["CPF/CNPJ", seizure_record.suspect.cpf if seizure_record.suspect else "-"],
+                ["Tipo", seizure_record.suspect.get_type_display() if seizure_record.suspect else "-"],
+                ["Endereco do Alvo", self._build_suspect_address(seizure_record)],
             ]),
             Spacer(1, 6 * mm),
-            Paragraph("Conteúdo do Auto", section_style),
+            Paragraph("EQUIPE DA OPERACAO", section_style),
         ]
+        story.append(self._build_members_table(seizure_record))
+        story.append(Spacer(1, 6 * mm))
+        story.append(Paragraph("CONTEUDO DO AUTO", section_style))
 
         items = list(seizure_record.items.select_related("form_template").prefetch_related("attachments"))
         if not items:
             story.append(Paragraph("Nenhum item vinculado.", body_style))
         else:
             for index, item in enumerate(items, start=1):
+                if index > 1:
+                    story.append(PageBreak())
                 header = f"ITEM {index} - {item.form_template.name}".upper()
                 if item.identifier:
                     header += f" (ID: {item.identifier})"
@@ -120,6 +238,17 @@ class SeizurePdfBuilder:
 
                 story.append(Spacer(1, 2 * mm))
 
+        story.append(Spacer(1, 8 * mm))
+        story.append(Paragraph("ASSINATURAS", section_style))
+        story.append(
+            self._two_column_table(
+                [
+                    ["Relator", self._format_user_signature(seizure_record.created_by)],
+                    ["Aprovador", self._format_user_signature(seizure_record.approved_by)],
+                ]
+            )
+        )
+
         document.build(story)
         pdf_bytes = buffer.getvalue()
         buffer.close()
@@ -142,6 +271,94 @@ class SeizurePdfBuilder:
                 [
                     ("BACKGROUND", (0, 0), (-1, -1), colors.white),
                     ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#2D2D2D")),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                    ("TOPPADDING", (0, 0), (-1, -1), 3),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                ]
+            )
+        )
+        return table
+
+    def _format_user_name(self, user):
+        if user is None:
+            return "-"
+        return user.get_full_name() or user.username or "-"
+
+    def _format_registration(self, user):
+        if user is None:
+            return "-"
+        return user.registration_number or "-"
+
+    def _format_user_signature(self, user):
+        if user is None:
+            return "-\nMATRICULA: -"
+        return f"{self._format_user_name(user)}\nMATRICULA: {self._format_registration(user)}"
+
+    def _join_address_parts(self, parts):
+        cleaned = [str(p).strip() for p in parts if p]
+        return ", ".join(cleaned) if cleaned else "-"
+
+    def _build_operation_address(self, seizure_record: SeizureRecord):
+        operation = seizure_record.operation
+        if operation.address:
+            return operation.address
+        return self._join_address_parts(
+            [
+                operation.street,
+                operation.number,
+                operation.complement,
+                operation.neighborhood,
+                operation.city,
+                operation.state,
+                operation.cep,
+            ]
+        )
+
+    def _build_suspect_address(self, seizure_record: SeizureRecord):
+        suspect = seizure_record.suspect
+        if suspect is None:
+            return "-"
+        return self._join_address_parts(
+            [
+                suspect.street,
+                suspect.number,
+                suspect.complement,
+                suspect.neighborhood,
+                suspect.city,
+                suspect.state,
+                suspect.cep,
+            ]
+        )
+
+    def _build_members_table(self, seizure_record: SeizureRecord):
+        members_qs = seizure_record.operation.members.select_related("user", "team")
+        if seizure_record.suspect and seizure_record.suspect.team_id:
+            members_qs = members_qs.filter(team_id=seizure_record.suspect.team_id)
+        members = members_qs.order_by("team__name", "user__username")
+        if not members:
+            return Paragraph("Sem membros vinculados a operacao.", getSampleStyleSheet()["BodyText"])
+
+        rows = [["Nome", "Matricula", "Funcao", "Equipe"]]
+        for member in members:
+            rows.append(
+                [
+                    self._format_user_name(member.user),
+                    self._format_registration(member.user),
+                    member.user.get_role_display(),
+                    member.team.name,
+                ]
+            )
+
+        table = Table(rows, colWidths=[70 * mm, 25 * mm, 35 * mm, 42 * mm])
+        table.setStyle(
+            TableStyle(
+                [
+                    ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#2D2D2D")),
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EFE7D3")),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 8),
                     ("VALIGN", (0, 0), (-1, -1), "TOP"),
                     ("LEFTPADDING", (0, 0), (-1, -1), 4),
                     ("RIGHTPADDING", (0, 0), (-1, -1), 4),

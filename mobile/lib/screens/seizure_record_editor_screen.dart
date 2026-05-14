@@ -38,6 +38,42 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
   bool _loadingSuspects = false;
   String _suspectQuery = '';
   int? _draftSuspectId;
+  final TextEditingController _documentNumberController =
+      TextEditingController();
+  final TextEditingController _processNumberController =
+      TextEditingController();
+  final TextEditingController _protocolNumberController =
+      TextEditingController();
+  final TextEditingController _warrantNumberController =
+      TextEditingController();
+  final TextEditingController _issuingCourtController =
+      TextEditingController();
+  final TextEditingController _judgeNameController = TextEditingController();
+  final TextEditingController _diligenceDateController =
+      TextEditingController();
+  final TextEditingController _diligenceCityController =
+      TextEditingController();
+  final TextEditingController _diligenceAddressController =
+      TextEditingController();
+  final TextEditingController _linkedPersonController =
+      TextEditingController();
+  final TextEditingController _authorityNameController =
+      TextEditingController();
+  final TextEditingController _authorityRegistrationController =
+      TextEditingController();
+  final TextEditingController _teamNameController = TextEditingController();
+  final TextEditingController _complementaryNotesController =
+      TextEditingController();
+  final TextEditingController _forcedEntryNotesController =
+      TextEditingController();
+  final TextEditingController _forceAgainstPropertyNotesController =
+      TextEditingController();
+  final TextEditingController _residentAbsentNotesController =
+      TextEditingController();
+  bool? _forcedEntryRequired;
+  bool? _forceAgainstPropertyRequired;
+  bool? _residentAbsent;
+  List<Map<String, String>> _officers = [];
 
   @override
   void initState() {
@@ -75,6 +111,7 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
         _draftSuspectId = record['suspect'] as int?;
         _loading = false;
       });
+      _hydratePdfFields(record);
       await _loadApprovalPermissionForRecord(record);
     } catch (e) {
       if (!mounted) return;
@@ -95,6 +132,7 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
         _draftSuspectId = record['suspect'] as int?;
         _loading = false;
       });
+      _hydratePdfFields(record);
       await _loadApprovalPermissionForRecord(record);
     } catch (e) {
       if (!mounted) return;
@@ -246,8 +284,194 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
 
   Future<void> _saveRecordAndClose() async {
     final id = await _ensureRecordSaved();
+    if (id != null) {
+      await _saveRecordMetadata(id);
+    }
     if (id != null && mounted) {
       Navigator.pop(context, _record);
+    }
+  }
+
+  String _isoToBrDate(String? value) {
+    if (value == null || value.trim().isEmpty) return '';
+    final parts = value.trim().split('-');
+    if (parts.length == 3) {
+      final y = parts[0];
+      final m = parts[1].padLeft(2, '0');
+      final d = parts[2].padLeft(2, '0');
+      return '$d/$m/$y';
+    }
+    return value;
+  }
+
+  String? _brToIsoDate(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    final parts = trimmed.split('/');
+    if (parts.length == 3) {
+      final d = parts[0].padLeft(2, '0');
+      final m = parts[1].padLeft(2, '0');
+      final y = parts[2];
+      return '$y-$m-$d';
+    }
+    return trimmed;
+  }
+
+  void _hydratePdfFields(Map<String, dynamic> record) {
+    _documentNumberController.text = record['document_number']?.toString() ?? '';
+    _processNumberController.text = record['process_number']?.toString() ?? '';
+    _protocolNumberController.text = record['protocol_number']?.toString() ?? '';
+    _warrantNumberController.text = record['warrant_number']?.toString() ?? '';
+    _issuingCourtController.text = record['issuing_court']?.toString() ?? '';
+    _judgeNameController.text = record['judge_name']?.toString() ?? '';
+    _diligenceDateController.text =
+        _isoToBrDate(record['diligence_date']?.toString());
+    _diligenceCityController.text = record['diligence_city']?.toString() ?? '';
+    _diligenceAddressController.text =
+        record['diligence_address_text']?.toString() ?? '';
+    _linkedPersonController.text = record['linked_person_text']?.toString() ?? '';
+    _authorityNameController.text =
+        record['authority_name_text']?.toString() ?? '';
+    _authorityRegistrationController.text =
+        record['authority_registration_text']?.toString() ?? '';
+    _teamNameController.text = record['team_name_text']?.toString() ?? '';
+    _complementaryNotesController.text =
+        record['complementary_notes']?.toString() ?? '';
+    _forcedEntryNotesController.text =
+        record['forced_entry_notes']?.toString() ?? '';
+    _forceAgainstPropertyNotesController.text =
+        record['force_against_property_notes']?.toString() ?? '';
+    _residentAbsentNotesController.text =
+        record['resident_absent_notes']?.toString() ?? '';
+    _forcedEntryRequired = record['forced_entry_required'] as bool?;
+    _forceAgainstPropertyRequired =
+        record['force_against_property_required'] as bool?;
+    _residentAbsent = record['resident_absent'] as bool?;
+    final officersRaw = (record['officers_json'] as List? ?? const <dynamic>[]);
+    _officers = officersRaw
+        .whereType<Map>()
+        .map((e) => {
+              'name': (e['name'] ?? '').toString(),
+              'registration_number': (e['registration_number'] ?? '').toString(),
+            })
+        .where((e) => e['name']!.trim().isNotEmpty || e['registration_number']!.trim().isNotEmpty)
+        .toList();
+  }
+
+  Map<String, dynamic> _collectPdfMetadataPayload() {
+    String? clean(String value) {
+      final trimmed = value.trim();
+      return trimmed.isEmpty ? null : trimmed;
+    }
+
+    final payload = <String, dynamic>{};
+    void putIfNotNull(String key, dynamic value) {
+      if (value != null) payload[key] = value;
+    }
+
+    putIfNotNull('document_number', clean(_documentNumberController.text));
+    putIfNotNull('process_number', clean(_processNumberController.text));
+    putIfNotNull('protocol_number', clean(_protocolNumberController.text));
+    putIfNotNull('warrant_number', clean(_warrantNumberController.text));
+    putIfNotNull('issuing_court', clean(_issuingCourtController.text));
+    putIfNotNull('judge_name', clean(_judgeNameController.text));
+    putIfNotNull(
+        'diligence_date', _brToIsoDate(_diligenceDateController.text));
+    putIfNotNull('diligence_city', clean(_diligenceCityController.text));
+    putIfNotNull(
+        'diligence_address_text', clean(_diligenceAddressController.text));
+    putIfNotNull('linked_person_text', clean(_linkedPersonController.text));
+    putIfNotNull('authority_name_text', clean(_authorityNameController.text));
+    putIfNotNull('authority_registration_text',
+        clean(_authorityRegistrationController.text));
+    putIfNotNull('team_name_text', clean(_teamNameController.text));
+    putIfNotNull(
+        'complementary_notes', clean(_complementaryNotesController.text));
+    putIfNotNull('forced_entry_notes', clean(_forcedEntryNotesController.text));
+    putIfNotNull('force_against_property_notes',
+        clean(_forceAgainstPropertyNotesController.text));
+    putIfNotNull(
+        'resident_absent_notes', clean(_residentAbsentNotesController.text));
+
+    if (_forcedEntryRequired != null) {
+      payload['forced_entry_required'] = _forcedEntryRequired;
+    }
+    if (_forceAgainstPropertyRequired != null) {
+      payload['force_against_property_required'] =
+          _forceAgainstPropertyRequired;
+    }
+    if (_residentAbsent != null) {
+      payload['resident_absent'] = _residentAbsent;
+    }
+    payload['officers_json'] = _officers
+        .map((e) => {
+              'name': (e['name'] ?? '').trim(),
+              'registration_number': (e['registration_number'] ?? '').trim(),
+            })
+        .where((e) => (e['name']?.toString().isNotEmpty ?? false) || (e['registration_number']?.toString().isNotEmpty ?? false))
+        .toList();
+
+    return payload;
+  }
+
+  Future<void> _saveRecordMetadata(int id) async {
+    await widget.apiClient.updateSeizureRecord(
+      id: id,
+      extraData: _collectPdfMetadataPayload(),
+    );
+    await _fetchRecordById(id);
+  }
+
+  Future<void> _fillFromLastRecord() async {
+    final id = await _ensureRecordSaved();
+    if (id == null) return;
+    try {
+      final updated = await widget.apiClient.fillSeizureRecordFromLastRecord(id);
+      if (!mounted) return;
+      setState(() {
+        _record = updated;
+      });
+      _hydratePdfFields(updated);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('MANDADO, VARA E JUIZ COPIADOS DO ÚLTIMO AUTO DA OPERAÇÃO'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Não foi possível recuperar dados do auto anterior. Verifique se já existe um auto com essas informações.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _generatePdf() async {
+    final int? id = (widget.seizureRecordId ?? _record?['id']) as int?;
+    if (id == null) return;
+    try {
+      await _saveRecordMetadata(id);
+      final generated = await widget.apiClient.generateSeizurePdf(id);
+      if (!mounted) return;
+      final fileUrl = generated['file']?.toString() ?? '';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            fileUrl.isNotEmpty
+                ? 'PDF GERADO COM SUCESSO'
+                : 'PDF GERADO COM SUCESSO',
+          ),
+        ),
+      );
+      await _fetchRecordById(id);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('ERRO AO GERAR PDF: $e')),
+      );
     }
   }
 
@@ -340,6 +564,7 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
     try {
       final id = await _ensureRecordSaved();
       if (id == null) return;
+      await _saveRecordMetadata(id);
 
       final updated = await widget.apiClient.submitSeizureRecord(id);
       if (!mounted) return;
@@ -408,6 +633,7 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
 
     setState(() => _approvingRecord = true);
     try {
+      await _saveRecordMetadata(id);
       await widget.apiClient.closeSeizureRecord(id);
       if (!mounted) return;
       await _fetchRecordById(id);
@@ -778,7 +1004,9 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
                                     entry.value as Map<String, dynamic>;
                                 return _buildItemCard(index, item, pcdfGold);
                               })),
-                            const SizedBox(height: 24),
+                            _buildAutoMetadataSection(pcdfGold),
+                            _buildOfficersSection(pcdfGold),
+                            const SizedBox(height: 48),
                           ],
                         ),
                       ),
@@ -789,6 +1017,10 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
                         _canApproveRecord) ...[
                       _buildRejectAction(),
                       _buildApproveAction(pcdfGold),
+                    ],
+                    if (_record != null &&
+                        _record!['status']?.toString() == 'CLOSED') ...[
+                      _buildGeneratePdfAction(pcdfGold),
                     ],
                   ],
                 ),
@@ -1197,6 +1429,35 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
     );
   }
 
+  Widget _buildGeneratePdfAction(Color pcdfGold) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      color: Colors.white,
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          width: double.infinity,
+          height: 54,
+          child: ElevatedButton.icon(
+            onPressed: _generatePdf,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: pcdfGold,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
+              elevation: 0,
+            ),
+            icon: const Icon(Icons.picture_as_pdf),
+            label: const Text(
+              'GERAR PDF DO AUTO',
+              style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildHeader() {
     final record = _record;
     final operationName = record == null
@@ -1290,7 +1551,7 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
                             style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.grey.shade500)),
+                                color: Colors.black54)),
                         const SizedBox(height: 2),
                         Text(suspectName.toUpperCase(),
                             style: const TextStyle(
@@ -1351,6 +1612,635 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
             fontSize: 10, fontWeight: FontWeight.bold, color: Colors.black87),
       ),
     );
+  }
+
+  Widget _nullableBoolField(
+      {required String label,
+      required bool? value,
+      required ValueChanged<bool?> onChanged,
+      required Color gold}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label.toUpperCase(),
+          style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: Colors.black87,
+              letterSpacing: 1.2),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            _buildDeselectableRadio(
+              label: 'SIM',
+              value: true,
+              groupValue: value,
+              color: gold,
+              onChanged: _canEditRecord ? onChanged : null,
+            ),
+            const SizedBox(width: 16),
+            _buildDeselectableRadio(
+              label: 'NÃO',
+              value: false,
+              groupValue: value,
+              color: gold,
+              onChanged: _canEditRecord ? onChanged : null,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDeselectableRadio({
+    required String label,
+    required bool value,
+    required bool? groupValue,
+    required Color color,
+    required ValueChanged<bool?>? onChanged,
+  }) {
+    final isSelected = groupValue == value;
+    return Expanded(
+      child: InkWell(
+        onTap: onChanged == null
+            ? null
+            : () {
+                if (isSelected) {
+                  onChanged(null);
+                } else {
+                  onChanged(value);
+                }
+              },
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            color: isSelected ? color.withOpacity(0.1) : Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: isSelected ? color : Colors.grey.shade300,
+              width: isSelected ? 2 : 1,
+            ),
+          ),
+          child: Center(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                color: isSelected ? color : Colors.black87,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _metadataField(
+      {required String label,
+      required TextEditingController controller,
+      int maxLines = 1,
+      String? hint}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label.toUpperCase(),
+          style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: Colors.black87,
+              letterSpacing: 1.2),
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: controller,
+          enabled: _canEditRecord,
+          maxLines: maxLines,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+          decoration: InputDecoration(
+            hintText: hint?.toUpperCase(),
+            hintStyle: TextStyle(
+                color: Colors.grey.shade600,
+                fontSize: 11,
+                fontWeight: FontWeight.normal),
+            filled: true,
+            fillColor: _canEditRecord ? Colors.grey.shade50 : Colors.grey.shade100,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: Colors.grey.shade300),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: Colors.grey.shade200),
+            ),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAutoMetadataSection(Color pcdfGold) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 32),
+        const Text(
+          'DADOS JUDICIAIS',
+          style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: Colors.black87,
+              letterSpacing: 1.2),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFDF6E3).withOpacity(0.5),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFEED9A3)),
+          ),
+          child: Column(
+            children: [
+              _metadataField(
+                  label: 'Número do Mandado',
+                  controller: _warrantNumberController,
+                  hint: 'Ex: 0001234-56.2024.8.07.0001'),
+              const SizedBox(height: 16),
+              _metadataField(
+                  label: 'Vara Emissora',
+                  controller: _issuingCourtController,
+                  hint: 'Ex: 1ª Vara Criminal de Brasília'),
+              const SizedBox(height: 16),
+              _metadataField(
+                  label: 'Nome do Juiz',
+                  controller: _judgeNameController,
+                  hint: 'Nome do magistrado solicitante'),
+              if (_canEditRecord) ...[
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _fillFromLastRecord,
+                    icon: const Icon(Icons.history, size: 16),
+                    label: const Text(
+                      'IMPORTAR DADOS DO ÚLTIMO AUTO',
+                      style:
+                          TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF856404),
+                      side: const BorderSide(color: Color(0xFFEED9A3)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 32),
+        const Text(
+          'INFORMAÇÕES DA DILIGÊNCIA',
+          style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: Colors.black87,
+              letterSpacing: 1.2),
+        ),
+        const SizedBox(height: 16),
+        _metadataField(
+            label: 'Número do Auto',
+            controller: _documentNumberController,
+            hint: 'Identificação interna do auto'),
+        const SizedBox(height: 16),
+        _metadataField(
+            label: 'Número do Processo',
+            controller: _processNumberController,
+            hint: 'Processo judicial vinculado'),
+        const SizedBox(height: 16),
+        _metadataField(
+            label: 'Número de Protocolo',
+            controller: _protocolNumberController),
+        const SizedBox(height: 16),
+        _metadataField(
+            label: 'Data da Diligência',
+            controller: _diligenceDateController,
+            hint: 'DD/MM/AAAA'),
+        const SizedBox(height: 16),
+        _metadataField(
+            label: 'Cidade da Diligência',
+            controller: _diligenceCityController),
+        const SizedBox(height: 16),
+        _metadataField(
+            label: 'Endereço Completo',
+            controller: _diligenceAddressController,
+            maxLines: 3),
+        const SizedBox(height: 16),
+        _metadataField(
+            label: 'Pessoa/Empresa Alvo',
+            controller: _linkedPersonController,
+            hint: 'Nome ou razão social do alvo principal'),
+        const SizedBox(height: 16),
+        _metadataField(
+            label: 'Autoridade Policial (Delegado)',
+            controller: _authorityNameController),
+        const SizedBox(height: 16),
+        _metadataField(
+            label: 'Matrícula da Autoridade',
+            controller: _authorityRegistrationController),
+        const SizedBox(height: 16),
+        _metadataField(
+            label: 'Identificação da Equipe',
+            controller: _teamNameController,
+            hint: 'Ex: Equipe Alpha / Seção de Roubos'),
+        const SizedBox(height: 32),
+        const Text(
+          'OCORRÊNCIAS ESPECIAIS',
+          style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: Colors.black87,
+              letterSpacing: 1.2),
+        ),
+        const SizedBox(height: 16),
+        _nullableBoolField(
+          label: 'Houve necessidade de arrombamento?',
+          value: _forcedEntryRequired,
+          gold: pcdfGold,
+          onChanged: (v) => setState(() => _forcedEntryRequired = v),
+        ),
+        const SizedBox(height: 12),
+        _metadataField(
+          label: 'Relatório de Arrombamento',
+          controller: _forcedEntryNotesController,
+          maxLines: 3,
+          hint: 'Descreva as circunstâncias do arrombamento',
+        ),
+        const SizedBox(height: 24),
+        _nullableBoolField(
+          label: 'Houve emprego de força contra bens?',
+          value: _forceAgainstPropertyRequired,
+          gold: pcdfGold,
+          onChanged: (v) => setState(() => _forceAgainstPropertyRequired = v),
+        ),
+        const SizedBox(height: 12),
+        _metadataField(
+          label: 'Relatório de Uso de Força',
+          controller: _forceAgainstPropertyNotesController,
+          maxLines: 3,
+        ),
+        const SizedBox(height: 24),
+        _nullableBoolField(
+          label: 'O morador estava ausente?',
+          value: _residentAbsent,
+          gold: pcdfGold,
+          onChanged: (v) => setState(() => _residentAbsent = v),
+        ),
+        const SizedBox(height: 12),
+        _metadataField(
+          label: 'Relatório de Ausência',
+          controller: _residentAbsentNotesController,
+          maxLines: 3,
+        ),
+        const SizedBox(height: 24),
+        _metadataField(
+            label: 'Observações Complementares do Auto',
+            controller: _complementaryNotesController,
+            maxLines: 5),
+      ],
+    );
+  }
+
+  Widget _buildOfficersSection(Color gold) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 32),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'EQUIPE PARTICIPANTE',
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey,
+                  letterSpacing: 1.2),
+            ),
+            if (_canEditRecord)
+              TextButton.icon(
+                onPressed: _showAddOfficersFromSystem,
+                icon: const Icon(Icons.person_add_outlined, size: 18),
+                label: const Text('ADICIONAR POLICIAL',
+                    style:
+                        TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                style: TextButton.styleFrom(foregroundColor: gold),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        if (_officers.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.grey.shade50,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.grey.shade200),
+            ),
+            child: Column(
+              children: [
+                Icon(Icons.people_outline,
+                    size: 32, color: Colors.grey.shade300),
+                const SizedBox(height: 12),
+                Text(
+                  'NENHUM POLICIAL ADICIONADO.',
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey.shade400),
+                ),
+              ],
+            ),
+          )
+        else
+          ..._officers.asMap().entries.map((entry) {
+            final idx = entry.key;
+            final m = entry.value;
+            final name = (m['name'] ?? '-').toString();
+            final reg = (m['registration_number'] ?? '-').toString();
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.grey.shade200),
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundColor: gold.withOpacity(0.1),
+                    child: Icon(Icons.shield, size: 16, color: gold),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name.toUpperCase(),
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 13),
+                        ),
+                        Text(
+                          'MATRÍCULA: $reg',
+                          style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.grey.shade600),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_canEditRecord)
+                    IconButton(
+                      onPressed: () => setState(() => _officers.removeAt(idx)),
+                      icon: const Icon(Icons.remove_circle_outline,
+                          size: 20, color: Colors.redAccent),
+                    ),
+                ],
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
+  Future<void> _showAddOfficersFromSystem() async {
+    List<Map<String, dynamic>> users = [];
+    try {
+      users = await widget.apiClient.listUsers(isActive: true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erro ao carregar usuários: $e')),
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    final selectedIds = <int>{};
+    String query = '';
+    String roleFilter = 'todos';
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setModalState) {
+          final filtered = users.where((u) {
+            final role = (u['role'] ?? '').toString().toLowerCase();
+            if (roleFilter != 'todos' && role != roleFilter) return false;
+            final name = (
+              ((u['first_name'] ?? '').toString() + ' ' + (u['last_name'] ?? '').toString()).trim().isEmpty
+                  ? (u['username'] ?? '').toString()
+                  : ((u['first_name'] ?? '').toString() + ' ' + (u['last_name'] ?? '').toString()).trim()
+            ).toLowerCase();
+            final reg = (u['registration_number'] ?? '').toString().toLowerCase();
+            return query.isEmpty || name.contains(query) || reg.contains(query);
+          }).toList();
+
+          final allFilteredSelected = filtered.isNotEmpty &&
+              filtered.every((u) => selectedIds.contains(u['id'] as int));
+
+          return Container(
+            height: MediaQuery.of(context).size.height * 0.85,
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'ADICIONAR POLICIAIS',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    ),
+                    TextButton(
+                      onPressed: filtered.isEmpty
+                          ? null
+                          : () {
+                              setModalState(() {
+                                if (allFilteredSelected) {
+                                  for (final u in filtered) {
+                                    selectedIds.remove(u['id'] as int);
+                                  }
+                                } else {
+                                  for (final u in filtered) {
+                                    selectedIds.add(u['id'] as int);
+                                  }
+                                }
+                              });
+                            },
+                      child: Text(allFilteredSelected ? 'DESMARCAR' : 'TODOS'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  decoration: InputDecoration(
+                    hintText: 'BUSCAR POR NOME OU MATRÍCULA...',
+                    hintStyle: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                    prefixIcon: const Icon(Icons.search),
+                  ),
+                  onChanged: (v) => setModalState(() => query = v.toLowerCase()),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  value: roleFilter,
+                  items: const [
+                    DropdownMenuItem(value: 'todos', child: Text('TODOS AS FUNÇÕES')),
+                    DropdownMenuItem(value: 'delegado', child: Text('DELEGADOS')),
+                    DropdownMenuItem(value: 'agente', child: Text('AGENTES')),
+                    DropdownMenuItem(value: 'escrivao', child: Text('ESCRIVÃES')),
+                  ],
+                  onChanged: (v) =>
+                      setModalState(() => roleFilter = v ?? 'todos'),
+                  decoration: const InputDecoration(
+                    labelText: 'FILTRAR POR FUNÇÃO',
+                    labelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black87, letterSpacing: 0.5),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Expanded(
+                  child: filtered.isEmpty
+                      ? const Center(child: Text('NENHUM POLICIAL ENCONTRADO'))
+                      : ListView.builder(
+                          itemCount: filtered.length,
+                          itemBuilder: (context, index) {
+                            final u = filtered[index];
+                            final id = u['id'] as int;
+                            final name = (
+                              ((u['first_name'] ?? '').toString() + ' ' + (u['last_name'] ?? '').toString()).trim().isEmpty
+                                  ? (u['username'] ?? '').toString()
+                                  : ((u['first_name'] ?? '').toString() + ' ' + (u['last_name'] ?? '').toString()).trim()
+                            );
+                            final reg = (u['registration_number'] ?? '').toString();
+                            final isSelected = selectedIds.contains(id);
+
+                            return ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              onTap: () {
+                                setModalState(() {
+                                  if (isSelected) {
+                                    selectedIds.remove(id);
+                                  } else {
+                                    selectedIds.add(id);
+                                  }
+                                });
+                              },
+                              leading: Checkbox(
+                                value: isSelected,
+                                activeColor: const Color(0xFFBEA55A),
+                                onChanged: (v) {
+                                  setModalState(() {
+                                    if (v == true) {
+                                      selectedIds.add(id);
+                                    } else {
+                                      selectedIds.remove(id);
+                                    }
+                                  });
+                                },
+                              ),
+                              title: Text(name.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                              subtitle: Text(
+                                'MATRÍCULA: ${reg.isEmpty ? "-" : reg}',
+                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: ElevatedButton(
+                    onPressed: selectedIds.isEmpty
+                        ? null
+                        : () {
+                            setState(() {
+                              for (final u in users) {
+                                final id = u['id'] as int;
+                                if (!selectedIds.contains(id)) continue;
+                                final name = (
+                                  ((u['first_name'] ?? '').toString() + ' ' + (u['last_name'] ?? '').toString()).trim().isEmpty
+                                      ? (u['username'] ?? '').toString()
+                                      : ((u['first_name'] ?? '').toString() + ' ' + (u['last_name'] ?? '').toString()).trim()
+                                );
+                                final reg =
+                                    (u['registration_number'] ?? '').toString();
+                                final exists = _officers.any((o) =>
+                                    (o['name'] ?? '').trim().toLowerCase() ==
+                                        name.toLowerCase() &&
+                                    (o['registration_number'] ?? '').trim() == reg);
+                                if (!exists) {
+                                  _officers.add({
+                                    'name': name,
+                                    'registration_number': reg,
+                                  });
+                                }
+                              }
+                            });
+                            Navigator.pop(context);
+                          },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFBEA55A),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                    ),
+                    child: Text('ADICIONAR SELECIONADOS (${selectedIds.length})'),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _documentNumberController.dispose();
+    _processNumberController.dispose();
+    _protocolNumberController.dispose();
+    _warrantNumberController.dispose();
+    _issuingCourtController.dispose();
+    _judgeNameController.dispose();
+    _diligenceDateController.dispose();
+    _diligenceCityController.dispose();
+    _diligenceAddressController.dispose();
+    _linkedPersonController.dispose();
+    _authorityNameController.dispose();
+    _authorityRegistrationController.dispose();
+    _teamNameController.dispose();
+    _complementaryNotesController.dispose();
+    _forcedEntryNotesController.dispose();
+    _forceAgainstPropertyNotesController.dispose();
+    _residentAbsentNotesController.dispose();
+    super.dispose();
   }
 }
 

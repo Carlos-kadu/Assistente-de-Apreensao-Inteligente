@@ -80,6 +80,7 @@ class TeamSerializer(serializers.ModelSerializer):
 class OperationMemberSerializer(serializers.ModelSerializer):
     user_display = serializers.SerializerMethodField()
     user_role = serializers.CharField(source="user.role", read_only=True)
+    user_registration_number = serializers.CharField(source="user.registration_number", read_only=True)
     operation_name = serializers.CharField(source="operation.name", read_only=True)
     team_name = serializers.CharField(source="team.name", read_only=True, default="Sem equipe")
 
@@ -94,9 +95,18 @@ class OperationMemberSerializer(serializers.ModelSerializer):
             "user",
             "user_display",
             "user_role",
+            "user_registration_number",
             "created_at",
         ]
-        read_only_fields = ["id", "created_at", "user_display", "user_role", "operation_name", "team_name"]
+        read_only_fields = [
+            "id",
+            "created_at",
+            "user_display",
+            "user_role",
+            "user_registration_number",
+            "operation_name",
+            "team_name",
+        ]
 
     def get_user_display(self, obj):
         user = obj.user

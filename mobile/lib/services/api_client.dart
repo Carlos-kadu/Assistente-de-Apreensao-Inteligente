@@ -990,14 +990,19 @@ class ApiClient {
   Future<Map<String, dynamic>> createSeizureRecord({
     required int operationId,
     int? suspectId,
+    Map<String, dynamic>? extraData,
   }) async {
+    final body = <String, dynamic>{
+      'operation': operationId,
+      'suspect': suspectId,
+    };
+    if (extraData != null) {
+      body.addAll(extraData);
+    }
     final response = await _sendWithAuth(() => http.post(
           Uri.parse('$baseUrl/api/custody/records/'),
           headers: _jsonHeaders(),
-          body: jsonEncode({
-            'operation': operationId,
-            'suspect': suspectId,
-          }),
+          body: jsonEncode(body),
         ));
     if (response.statusCode >= 400) {
       throw Exception('Erro ao criar auto de apreensão: ${response.body}');
@@ -1009,12 +1014,16 @@ class ApiClient {
     required int id,
     int? suspectId,
     bool clearSuspect = false,
+    Map<String, dynamic>? extraData,
   }) async {
     final body = <String, dynamic>{};
     if (clearSuspect) {
       body['suspect'] = null;
     } else if (suspectId != null) {
       body['suspect'] = suspectId;
+    }
+    if (extraData != null) {
+      body.addAll(extraData);
     }
 
     final response = await _sendWithAuth(() => http.patch(
@@ -1179,6 +1188,28 @@ class ApiClient {
         ));
     if (response.statusCode >= 400) {
       throw Exception('Erro ao reprovar auto de apreensao: ${response.body}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> fillSeizureRecordFromLastRecord(int id) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/custody/records/$id/fill_from_last_record/'),
+          headers: _authHeadersOnly(),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao recuperar dados do último auto: ${response.body}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> generateSeizurePdf(int id) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/documents/seizures/$id/generate-pdf/'),
+          headers: _authHeadersOnly(),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao gerar PDF: ${response.body}');
     }
     return jsonDecode(response.body) as Map<String, dynamic>;
   }

@@ -6,7 +6,7 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from apps.custody.models import SeizureRecord
+from apps.custody.models import SeizureRecord, SeizureStatus
 from apps.documents.models import GeneratedDocument
 from apps.documents.serializers import GeneratedDocumentSerializer
 from apps.documents.services.pdf import SeizurePdfBuilder
@@ -20,15 +20,26 @@ class GeneratedDocumentViewSet(viewsets.ReadOnlyModelViewSet):
 @api_view(["POST"])
 def generate_seizure_pdf_view(request, pk):
     seizure_record = get_object_or_404(
-        SeizureRecord.objects.select_related("operation", "suspect", "created_by", "approved_by").prefetch_related(
+        SeizureRecord.objects.select_related(
+            "operation", "suspect", "created_by", "approved_by", "authority_user"
+        ).prefetch_related(
             "items__form_template"
         ),
         pk=pk,
     )
 
-    if not seizure_record.is_locked():
+    if seizure_record.status != SeizureStatus.CLOSED:
         return Response(
-            {"detail": "O PDF pode ser gerado somente apos o encerramento do auto."},
+            {"detail": "O PDF so pode ser gerado para autos com status CLOSED."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    missing_fields = seizure_record.missing_required_pdf_fields()
+    if missing_fields:
+        return Response(
+            {
+                "detail": "Campos obrigatórios do PDF não preenchidos.",
+                "missing_fields": missing_fields,
+            },
             status=status.HTTP_400_BAD_REQUEST,
         )
 

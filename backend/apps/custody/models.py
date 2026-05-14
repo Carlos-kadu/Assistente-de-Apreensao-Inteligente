@@ -44,6 +44,50 @@ class SeizureRecord(models.Model):
         related_name="approved_seizure_records",
         verbose_name=_("Aprovador"),
     )
+    document_number = models.CharField(max_length=120, blank=True, null=True, verbose_name=_("Numero do Documento"))
+    process_number = models.CharField(max_length=120, blank=True, null=True, verbose_name=_("Numero do Processo"))
+    protocol_number = models.CharField(max_length=120, blank=True, null=True, verbose_name=_("Numero do Protocolo"))
+    warrant_number = models.CharField(max_length=120, blank=True, null=True, verbose_name=_("Numero do Mandado"))
+    issuing_court = models.CharField(max_length=180, blank=True, null=True, verbose_name=_("Vara Emissora"))
+    judge_name = models.CharField(max_length=180, blank=True, null=True, verbose_name=_("Nome do Juiz"))
+
+    diligence_date = models.DateField(blank=True, null=True, verbose_name=_("Data da Diligencia"))
+    diligence_city = models.CharField(max_length=100, blank=True, null=True, verbose_name=_("Cidade da Diligencia"))
+    diligence_address_text = models.TextField(blank=True, null=True, verbose_name=_("Endereco da Diligencia"))
+    linked_person_text = models.TextField(blank=True, null=True, verbose_name=_("Pessoa/Empresa Vinculada"))
+
+    authority_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="authority_seizure_records",
+        verbose_name=_("Autoridade Policial"),
+    )
+    authority_name_text = models.CharField(max_length=180, blank=True, null=True, verbose_name=_("Nome da Autoridade"))
+    authority_registration_text = models.CharField(max_length=50, blank=True, null=True, verbose_name=_("Matricula da Autoridade"))
+    team_name_text = models.CharField(max_length=120, blank=True, null=True, verbose_name=_("Equipe Impressa"))
+
+    forced_entry_required = models.BooleanField(null=True, blank=True, verbose_name=_("Necessidade de Arrombamento"))
+    forced_entry_notes = models.TextField(blank=True, null=True, verbose_name=_("Observacoes Arrombamento"))
+    force_against_property_required = models.BooleanField(
+        null=True, blank=True, verbose_name=_("Necessidade de Forca Contra Coisas")
+    )
+    force_against_property_notes = models.TextField(blank=True, null=True, verbose_name=_("Observacoes Forca Contra Coisas"))
+    resident_absent = models.BooleanField(null=True, blank=True, verbose_name=_("Morador Ausente"))
+    resident_absent_notes = models.TextField(blank=True, null=True, verbose_name=_("Observacoes Morador Ausente"))
+    complementary_notes = models.TextField(blank=True, null=True, verbose_name=_("Observacoes Complementares"))
+
+    resident_present = models.BooleanField(null=True, blank=True, verbose_name=_("Morador Presente"))
+    resident_name = models.CharField(max_length=180, blank=True, null=True, verbose_name=_("Nome do Morador"))
+    resident_cpf = models.CharField(max_length=20, blank=True, null=True, verbose_name=_("CPF do Morador"))
+    resident_rg = models.CharField(max_length=20, blank=True, null=True, verbose_name=_("RG do Morador"))
+    resident_parent_1 = models.CharField(max_length=180, blank=True, null=True, verbose_name=_("Filiacao 1 do Morador"))
+    resident_parent_2 = models.CharField(max_length=180, blank=True, null=True, verbose_name=_("Filiacao 2 do Morador"))
+    resident_phone = models.CharField(max_length=30, blank=True, null=True, verbose_name=_("Telefone do Morador"))
+    officers_json = models.JSONField(default=list, blank=True, verbose_name=_("Policiais Participantes"))
+    witnesses_json = models.JSONField(default=list, blank=True, verbose_name=_("Testemunhas"))
+    absent_resident_witness_json = models.JSONField(default=dict, blank=True, verbose_name=_("Testemunha Morador Ausente"))
 
     closed_at = models.DateTimeField(null=True, blank=True, verbose_name=_("Encerrado em"))
     created_at = models.DateTimeField(auto_now_add=True, verbose_name=_("Criado em"))
@@ -65,6 +109,10 @@ class SeizureRecord(models.Model):
         self.status = SeizureStatus.CLOSED
         self.closed_at = self.closed_at or timezone.now()
         self.save(update_fields=["status", "closed_at", "updated_at"])
+
+    def missing_required_pdf_fields(self) -> list[str]:
+        # No momento não há obrigatoriedade fechada para os campos documentais.
+        return []
 
 
 class SeizureItem(models.Model):
