@@ -1,6 +1,7 @@
 from rest_framework.permissions import BasePermission
 
 from apps.operations.models import OperationApprovalPermission, OperationMember
+from apps.custody.models import SeizureStatus
 
 
 def _is_delegate_or_admin(user) -> bool:
@@ -48,7 +49,9 @@ class CanManageSeizureRecord(BasePermission):
             return True
 
         if view.action == "destroy":
-            self.message = "Apenas delegado/admin pode remover auto de apreensão."
+            if obj.created_by == user and obj.status == SeizureStatus.DRAFT:
+                return True
+            self.message = "Apenas delegado/admin ou o relator (em rascunho) pode remover auto de apreensão."
             return False
 
         return OperationMember.objects.filter(

@@ -33,6 +33,7 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
   bool _approvingRecord = false;
   bool _rejectingRecord = false;
   bool _canApproveRecord = false;
+  int? _currentUserId;
   List<Map<String, dynamic>> _suspects = [];
   bool _loadingSuspects = false;
   String _suspectQuery = '';
@@ -42,6 +43,7 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
   void initState() {
     super.initState();
     _draftSuspectId = widget.initialSuspectId;
+    _fetchCurrentUser();
     if (widget.seizureRecordId == null) {
       _loading = false;
       if (_draftSuspectId != null) {
@@ -50,6 +52,14 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
     } else {
       _fetchRecord();
     }
+  }
+
+  Future<void> _fetchCurrentUser() async {
+    try {
+      final user = await widget.apiClient.getCurrentUser();
+      if (!mounted) return;
+      setState(() => _currentUserId = user['id'] as int?);
+    } catch (_) {}
   }
 
   Future<void> _fetchRecord() async {
@@ -248,6 +258,57 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
         record['is_locked'] != true;
   }
 
+  bool get _isRelator {
+    if (_record == null || _currentUserId == null) return false;
+    return _record!['created_by'] == _currentUserId;
+  }
+
+  bool get _canDeleteRecord {
+    if (_record == null) return false;
+    return _record!['status']?.toString() == 'DRAFT' &&
+        (_canApproveRecord || _isRelator);
+  }
+
+  Future<void> _deleteRecord() async {
+    final id = _record?['id'] as int?;
+    if (id == null) return;
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('EXCLUIR AUTO DE APREENSÃO?'),
+        content: const Text(
+            'Esta ação não pode ser desfeita e todos os itens vinculados serão removidos.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('CANCELAR')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('EXCLUIR'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    setState(() => _savingRecord = true);
+    try {
+      await widget.apiClient.deleteSeizureRecord(id);
+      if (!mounted) return;
+      Navigator.pop(context, 'deleted');
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('ERRO AO EXCLUIR AUTO: $e'.toUpperCase())),
+      );
+    } finally {
+      if (mounted) setState(() => _savingRecord = false);
+    }
+  }
+
   Future<void> _showFinalizeConfirmation() async {
     final shouldFinalize = await showDialog<bool>(
       context: context,
@@ -309,6 +370,11 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
 
     try {
       final user = await widget.apiClient.getCurrentUser();
+      if (!mounted) return;
+      setState(() {
+        _currentUserId = user['id'] as int?;
+      });
+
       final isDelegateOrAdmin =
           (user['role']?.toString().toLowerCase() == 'delegado') ||
               (user['is_admin'] == true) ||
@@ -1008,6 +1074,29 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
                       ),
               ),
             ),
+            if (_canDeleteRecord) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: OutlinedButton(
+                  onPressed: _savingRecord || _submittingRecord
+                      ? null
+                      : _deleteRecord,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.red,
+                    side: const BorderSide(color: Colors.red),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: const Text(
+                    'EXCLUIR RASCUNHO',
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold, letterSpacing: 1.1),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
