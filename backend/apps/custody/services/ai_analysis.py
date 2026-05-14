@@ -21,6 +21,12 @@ class AIAnalysisService:
         self.gemini_model_name = getattr(settings, "GOOGLE_AI_MODEL", "gemini-2.0-flash-lite")
         self.ollama_host = getattr(settings, "OLLAMA_HOST", "http://ollama:11434").rstrip("/")
         self.ollama_model_name = getattr(settings, "OLLAMA_MODEL", "qwen3-vl:8b")
+        self.ollama_timeout_seconds = float(getattr(settings, "OLLAMA_TIMEOUT_SECONDS", 180))
+        self.ollama_reasoning_effort = getattr(settings, "OLLAMA_REASONING_EFFORT", "").strip()
+        self.ollama_keep_alive = getattr(settings, "OLLAMA_KEEP_ALIVE", "").strip()
+        self.image_max_width = int(getattr(settings, "AI_IMAGE_MAX_WIDTH", 800))
+        self.image_max_height = int(getattr(settings, "AI_IMAGE_MAX_HEIGHT", 800))
+        self.image_quality = int(getattr(settings, "AI_IMAGE_QUALITY", 75))
 
         self.gemini_client = None
         self.ollama_client = None
@@ -38,7 +44,7 @@ class AIAnalysisService:
             self.ollama_client = AsyncOpenAI(
                 base_url=f"{self.ollama_host}/v1",
                 api_key="ollama",
-                timeout=180.0,
+                timeout=self.ollama_timeout_seconds,
                 max_retries=2,
             )
             logger.info(
@@ -51,9 +57,15 @@ class AIAnalysisService:
                 "Valores suportados: gemini, ollama_cpu, ollama_gpu."
             )
 
-    def _resize_image(self, img_file, max_width=800, max_height=800, quality=75):
+    def _resize_image(self, img_file, max_width=None, max_height=None, quality=None):
+        max_width = max_width or self.image_max_width
+        max_height = max_height or self.image_max_height
+        quality = quality or self.image_quality
         try:
+            img_file.seek(0)
             img = Image.open(img_file)
+            if img.mode != "RGB":
+                img = img.convert("RGB")
             img.thumbnail((max_width, max_height), Image.Resampling.LANCZOS)
             output = BytesIO()
             img.save(output, format="JPEG", quality=quality)
@@ -61,6 +73,7 @@ class AIAnalysisService:
             return output.read()
         except Exception as e:
             logger.warning(f"Erro ao redimensionar imagem: {e}. Usando original.")
+            img_file.seek(0)
             return img_file.read()
 
     def _normalize_result(self, raw_result):
@@ -101,11 +114,16 @@ class AIAnalysisService:
             return {"error": "Servico de IA indisponivel (cliente Ollama nao inicializado)"}
         if self.provider not in {"gemini", "ollama_cpu", "ollama_gpu"}:
             return {"error": f"AI_PROVIDER invalido: {self.provider}"}
+        if not image_files:
+            return {"error": "Nenhuma imagem enviada para analise"}
 
         checklist_name = checklist_structure.get("name", "N/A")
         checklist_category = checklist_structure.get("category_name", "Geral")
         checklist_desc = checklist_structure.get("description", "")
         questions_schema = checklist_structure.get("estrutura_json", checklist_structure)
+        questions_schema_json = json.dumps(
+            questions_schema, ensure_ascii=False, separators=(",", ":")
+        )
 
         system_instruction = (
             "Voce e um investigador forense especializado da PCDF. "
@@ -136,20 +154,26 @@ Retorne exatamente este objeto JSON:
 Regras:
 1. Se a imagem NAO for compativel com o checklist, defina "is_match": false e campos vazios.
 2. Extraia o identificador principal para "identifier".
-3. Use os IDs deste esquema: {json.dumps(questions_schema)}
+3. Use os IDs deste esquema: {questions_schema_json}
 """
 
-        gemini_contents = [prompt]
-        ollama_content = [{"type": "text", "text": f"{system_instruction}\n\n{prompt}"}]
+        gemini_contents = None
+        ollama_content = None
+        if self.provider == "gemini":
+            gemini_contents = [prompt]
+        else:
+            ollama_content = [{"type": "text", "text": f"{system_instruction}\n\n{prompt}"}]
 
         try:
             for img_file in image_files:
                 img_data = self._resize_image(img_file)
-                gemini_contents.append(types.Part.from_bytes(data=img_data, mime_type="image/jpeg"))
-                b64_image = base64.b64encode(img_data).decode("utf-8")
-                ollama_content.append(
-                    {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64_image}"}}
-                )
+                if self.provider == "gemini":
+                    gemini_contents.append(types.Part.from_bytes(data=img_data, mime_type="image/jpeg"))
+                else:
+                    b64_image = base64.b64encode(img_data).decode("utf-8")
+                    ollama_content.append(
+                        {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64_image}"}}
+                    )
         except Exception as e:
             logger.error(f"Erro ao processar imagens: {e}")
             return {"error": str(e)}
@@ -168,24 +192,36 @@ Regras:
                 )
                 text_response = (response.text or "").strip()
             else:
-                response = await self.ollama_client.chat.completions.create(
-                    model=self.ollama_model_name,
-                    messages=[{"role": "user", "content": ollama_content}],
-                    temperature=0.1,
-                )
+                ollama_kwargs = {
+                    "model": self.ollama_model_name,
+                    "messages": [{"role": "user", "content": ollama_content}],
+                    "temperature": 0.1,
+                    "timeout": self.ollama_timeout_seconds,
+                }
+
+                extra_body = {}
+                if self.ollama_keep_alive:
+                    extra_body["keep_alive"] = self.ollama_keep_alive
+                if self.ollama_reasoning_effort:
+                    extra_body["reasoning_effort"] = self.ollama_reasoning_effort
+                if extra_body:
+                    ollama_kwargs["extra_body"] = extra_body
+
+                response = await self.ollama_client.chat.completions.create(**ollama_kwargs)
                 text_response = (response.choices[0].message.content or "").strip()
 
             ai_duration = time.time() - ai_start
-            logger.info(f"--- [IA RESPONSE] ---\n{text_response}\n---------------------")
+            logger.debug("IA raw response (inicio): %s", text_response[:1000])
 
-            if "```" in text_response:
-                text_response = re.sub(r"```(?:json)?|```", "", text_response).strip()
-
-            json_match = re.search(r"([\[\{].*[\]\}])", text_response, re.DOTALL)
-            if json_match:
-                text_response = json_match.group(1)
-
-            raw_result = json.loads(text_response)
+            try:
+                raw_result = json.loads(text_response)
+            except json.JSONDecodeError:
+                if "```" in text_response:
+                    text_response = re.sub(r"```(?:json)?|```", "", text_response).strip()
+                json_match = re.search(r"([\[\{].*[\]\}])", text_response, re.DOTALL)
+                if json_match:
+                    text_response = json_match.group(1)
+                raw_result = json.loads(text_response)
             result = self._normalize_result(raw_result)
 
             logger.info(
