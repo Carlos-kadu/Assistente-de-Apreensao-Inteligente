@@ -16,6 +16,7 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
   List<dynamic> _teams = [];
   List<dynamic> _operationMembers = [];
   bool _loading = true;
+  bool _canManageMembers = false;
   bool _loadingMoreMembers = false;
   bool _hasNextMembersPage = false;
   int _membersPage = 1;
@@ -29,11 +30,16 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
   Future<void> _fetchData() async {
     setState(() => _loading = true);
     try {
+      final me = await widget.apiClient.getCurrentUser();
+      final isAdmin = me['is_admin'] == true ||
+          me['is_staff'] == true ||
+          me['is_superuser'] == true;
       final op = await widget.apiClient.getOperation(widget.operationId);
       final membersPage = await widget.apiClient.listOperationMembersPage(
         operationId: widget.operationId,
       );
       setState(() {
+        _canManageMembers = isAdmin;
         _teams = op['teams'] ?? [];
         _operationMembers = membersPage.results;
         _membersPage = 1;
@@ -169,6 +175,16 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
 
   Future<void> _manageTeamMembers(int teamId, String teamName,
       {required bool isAdding}) async {
+    if (!_canManageMembers) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              'APENAS ADMINISTRADORES PODEM ADICIONAR OU REMOVER INTEGRANTES.'),
+        ));
+      }
+      return;
+    }
+
     try {
       final allMembers = await widget.apiClient.listOperationMembers(
         operationId: widget.operationId,
@@ -418,7 +434,8 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
                                     ),
                                     Row(
                                       children: [
-                                        if (members.isNotEmpty)
+                                        if (_canManageMembers &&
+                                            members.isNotEmpty)
                                           TextButton.icon(
                                             onPressed: () => _manageTeamMembers(
                                                 teamId, team['name'],
@@ -434,19 +451,21 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
                                                     letterSpacing: 1.1,
                                                     color: Colors.red)),
                                           ),
-                                        TextButton.icon(
-                                          onPressed: () => _manageTeamMembers(
-                                              teamId, team['name'],
-                                              isAdding: true),
-                                          icon: const Icon(Icons.add, size: 16),
-                                          label: const Text('ADICIONAR',
-                                              style: TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.bold,
-                                                  letterSpacing: 1.1)),
-                                          style: TextButton.styleFrom(
-                                              foregroundColor: pcdfGold),
-                                        ),
+                                        if (_canManageMembers)
+                                          TextButton.icon(
+                                            onPressed: () => _manageTeamMembers(
+                                                teamId, team['name'],
+                                                isAdding: true),
+                                            icon:
+                                                const Icon(Icons.add, size: 16),
+                                            label: const Text('ADICIONAR',
+                                                style: TextStyle(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.bold,
+                                                    letterSpacing: 1.1)),
+                                            style: TextButton.styleFrom(
+                                                foregroundColor: pcdfGold),
+                                          ),
                                       ],
                                     ),
                                   ],

@@ -27,6 +27,7 @@ class _TeamRegistrationScreenState extends State<TeamRegistrationScreen> {
   List<Map<String, dynamic>> _allUsers = [];
   List<Map<String, dynamic>> _filteredUsers = [];
   final Set<int> _selectedUserIds = {};
+  bool _canManageMembers = false;
   bool _loading = true;
   bool _saving = false;
   bool get _isEditing => widget.teamToEdit != null;
@@ -52,13 +53,26 @@ class _TeamRegistrationScreenState extends State<TeamRegistrationScreen> {
 
   Future<void> _fetchUsers() async {
     try {
+      final me = await widget.apiClient.getCurrentUser();
+      final isAdmin = me['is_admin'] == true ||
+          me['is_staff'] == true ||
+          me['is_superuser'] == true;
+
+      if (!isAdmin || _isEditing) {
+        setState(() {
+          _canManageMembers = isAdmin;
+          _loading = false;
+        });
+        return;
+      }
+
       final users = await widget.apiClient.listUsers();
       final op = await widget.apiClient.getOperation(widget.operationId);
-      final opMemberUserIds = (op['members'] as List? ?? [])
-          .map((m) => m['user'] as int)
-          .toSet();
+      final opMemberUserIds =
+          (op['members'] as List? ?? []).map((m) => m['user'] as int).toSet();
 
       setState(() {
+        _canManageMembers = true;
         _allUsers = users.where((u) => !opMemberUserIds.contains(u['id'])).toList();
         _filteredUsers = _allUsers;
         _loading = false;
@@ -110,7 +124,7 @@ class _TeamRegistrationScreenState extends State<TeamRegistrationScreen> {
 
         final teamId = team['id'] as int;
 
-        if (_selectedUserIds.isNotEmpty) {
+        if (_canManageMembers && _selectedUserIds.isNotEmpty) {
           await widget.apiClient.createTeamMembersBulk(
             operationId: widget.operationId,
             teamId: teamId,
@@ -207,7 +221,7 @@ class _TeamRegistrationScreenState extends State<TeamRegistrationScreen> {
                     ],
                   ),
                 ),
-                if (!_isEditing) ...[
+                if (!_isEditing && _canManageMembers) ...[
                   const Divider(height: 1),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),

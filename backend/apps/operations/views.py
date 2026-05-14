@@ -24,7 +24,7 @@ from apps.operations.serializers import (
     TeamSerializer,
     SuspectSerializer
 )
-from apps.users.permissions import IsDelegateOrAdmin
+from apps.users.permissions import IsAdminOrSuperuser, IsDelegateOrAdmin
 
 
 @api_view(["GET"])
@@ -167,6 +167,7 @@ class SuspectViewSet(viewsets.ModelViewSet):
 class OperationMemberViewSet(viewsets.ModelViewSet):
     queryset = OperationMember.objects.select_related("operation", "user", "team").order_by("operation_id", "user_id", "id")
     serializer_class = OperationMemberSerializer
+    permission_classes = [IsAdminOrSuperuser]
 
     def get_queryset(self):
         queryset = super().get_queryset()
