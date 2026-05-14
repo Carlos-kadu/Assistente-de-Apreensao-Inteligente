@@ -1152,11 +1152,33 @@ class ApiClient {
 
   Future<Map<String, dynamic>> closeSeizureRecord(int id) async {
     final response = await _sendWithAuth(() => http.post(
-          Uri.parse('$baseUrl/api/custody/records/$id/close/'),
+          Uri.parse('$baseUrl/api/custody/records/$id/approve/'),
           headers: _authHeadersOnly(),
         ));
     if (response.statusCode >= 400) {
       throw Exception('Erro ao aprovar auto de apreensão: ${response.body}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> submitSeizureRecord(int id) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/custody/records/$id/submit/'),
+          headers: _authHeadersOnly(),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao enviar auto para revisao: ${response.body}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> rejectSeizureRecord(int id) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/custody/records/$id/reject/'),
+          headers: _authHeadersOnly(),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao reprovar auto de apreensao: ${response.body}');
     }
     return jsonDecode(response.body) as Map<String, dynamic>;
   }

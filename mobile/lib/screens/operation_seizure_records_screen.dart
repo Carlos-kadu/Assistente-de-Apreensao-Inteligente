@@ -365,9 +365,10 @@ class _OperationSeizureRecordsScreenState
         ? '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}'
         : '-';
     final closedAt = DateTime.tryParse(record['closed_at']?.toString() ?? '');
-    final approverName = (record['approver_name']?.toString().trim().isNotEmpty ?? false)
-        ? record['approver_name'].toString()
-        : 'NAO INFORMADO';
+    final approverName =
+        (record['approver_name']?.toString().trim().isNotEmpty ?? false)
+            ? record['approver_name'].toString()
+            : 'NÃO INFORMADO';
 
     Color statusColor;
     String statusLabel;
@@ -462,7 +463,7 @@ class _OperationSeizureRecordsScreenState
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (status != 'CLOSED')
+                  if (status == 'DRAFT')
                     IconButton(
                       icon: const Icon(Icons.delete_outline,
                           color: Colors.redAccent, size: 20),

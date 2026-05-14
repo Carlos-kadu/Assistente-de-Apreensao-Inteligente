@@ -59,7 +59,7 @@ class SeizureRecord(models.Model):
         return f"Auto {self.id} - {target}"
 
     def is_locked(self) -> bool:
-        return self.status == SeizureStatus.CLOSED or self.operation.is_closed
+        return self.status in {SeizureStatus.REVIEW, SeizureStatus.CLOSED} or self.operation.is_closed
 
     def close(self) -> None:
         self.status = SeizureStatus.CLOSED

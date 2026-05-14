@@ -26,8 +26,10 @@ class SeizureRecordViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in {"create", "update", "partial_update", "destroy"}:
             permission_classes = [IsAuthenticated, CanManageSeizureRecord]
-        elif self.action == "close":
+        elif self.action in {"approve", "close", "reject"}:
             permission_classes = [IsAuthenticated, CanApproveSeizureRecord]
+        elif self.action == "submit":
+            permission_classes = [IsAuthenticated, CanManageSeizureRecord]
         else:
             permission_classes = [IsAuthenticated]
         return [permission() for permission in permission_classes]
@@ -55,25 +57,59 @@ class SeizureRecordViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         instance = self.get_object()
         if instance.is_locked():
-            raise ValidationError("Nao e permitido alterar um auto encerrado.")
+            raise ValidationError("Não é permitido alterar um auto encerrado.")
         serializer.save()
 
     def perform_destroy(self, instance):
         if instance.is_locked():
-            raise ValidationError("Nao e permitido remover um auto encerrado.")
+            raise ValidationError("Não é permitido remover um auto em revisão ou encerrado.")
         instance.delete()
 
     @action(detail=True, methods=["post"])
-    def close(self, request, pk=None):
+    def submit(self, request, pk=None):
+        seizure_record = self.get_object()
+        self.check_object_permissions(request, seizure_record)
+        if seizure_record.operation.is_closed:
+            raise ValidationError("Não é permitido finalizar auto de operação encerrada.")
+        if seizure_record.status != SeizureStatus.DRAFT:
+            raise ValidationError("Apenas autos em rascunho podem ser enviados para revisão.")
+
+        seizure_record.status = SeizureStatus.REVIEW
+        seizure_record.approved_by = None
+        seizure_record.closed_at = None
+        seizure_record.save(update_fields=["status", "approved_by", "closed_at", "updated_at"])
+        return Response(self.get_serializer(seizure_record).data)
+
+    @action(detail=True, methods=["post"])
+    def approve(self, request, pk=None):
         seizure_record = self.get_object()
         self.check_object_permissions(request, seizure_record)
         serializer = SeizureRecordCloseSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        if seizure_record.status != SeizureStatus.REVIEW:
+            raise ValidationError("Apenas autos em revisão podem ser aprovados.")
 
         seizure_record.status = SeizureStatus.CLOSED
         seizure_record.closed_at = seizure_record.closed_at or timezone.now()
         seizure_record.approved_by = request.user
         seizure_record.save(update_fields=["status", "closed_at", "approved_by", "updated_at"])
+        return Response(self.get_serializer(seizure_record).data)
+
+    @action(detail=True, methods=["post"])
+    def close(self, request, pk=None):
+        return self.approve(request, pk=pk)
+
+    @action(detail=True, methods=["post"])
+    def reject(self, request, pk=None):
+        seizure_record = self.get_object()
+        self.check_object_permissions(request, seizure_record)
+        if seizure_record.status != SeizureStatus.REVIEW:
+            raise ValidationError("Apenas autos em revisão podem ser reprovados.")
+
+        seizure_record.status = SeizureStatus.DRAFT
+        seizure_record.approved_by = None
+        seizure_record.closed_at = None
+        seizure_record.save(update_fields=["status", "approved_by", "closed_at", "updated_at"])
         return Response(self.get_serializer(seizure_record).data)
 
 
@@ -104,7 +140,7 @@ class SeizureItemViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         seizure_record = serializer.validated_data.get("seizure_record")
         if seizure_record and seizure_record.is_locked():
-            raise ValidationError("Nao e permitido adicionar itens a um auto encerrado.")
+            raise ValidationError("Não é permitido adicionar itens a um auto em revisão ou encerrado.")
 
         instance = serializer.save()
         self._handle_attachments(instance)
@@ -112,7 +148,7 @@ class SeizureItemViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         instance = self.get_object()
         if instance.seizure_record.is_locked():
-            raise ValidationError("Nao e permitido alterar itens de um auto encerrado.")
+            raise ValidationError("Não é permitido alterar itens de um auto em revisão ou encerrado.")
 
         updated_instance = serializer.save()
         self._handle_attachments(updated_instance)
@@ -147,7 +183,7 @@ class SeizureItemViewSet(viewsets.ModelViewSet):
 
         target_record = SeizureRecord.objects.get(id=target_record_id)
         if target_record.is_locked():
-            raise ValidationError("O auto de destino esta encerrado.")
+            raise ValidationError("O auto de destino está em revisão ou encerrado.")
 
         # Duplica o item
         new_item = SeizureItem.objects.create(
@@ -188,7 +224,7 @@ class SeizureItemViewSet(viewsets.ModelViewSet):
 
         if not checklist_structure or not images:
             return Response(
-                {"error": "Estrutura do checklist e imagens sao obrigatorios."},
+                {"error": "Estrutura do checklist e imagens são obrigatórios."},
                 status=status.HTTP_400_BAD_REQUEST
             )
 

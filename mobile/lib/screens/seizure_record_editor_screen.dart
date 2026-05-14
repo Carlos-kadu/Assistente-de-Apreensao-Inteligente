@@ -29,7 +29,9 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
   Map<String, dynamic>? _record;
   bool _loading = true;
   bool _savingRecord = false;
+  bool _submittingRecord = false;
   bool _approvingRecord = false;
+  bool _rejectingRecord = false;
   bool _canApproveRecord = false;
   List<Map<String, dynamic>> _suspects = [];
   bool _loadingSuspects = false;
@@ -239,6 +241,63 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
     }
   }
 
+  bool get _canEditRecord {
+    final record = _record;
+    if (record == null) return true;
+    return record['status']?.toString() == 'DRAFT' &&
+        record['is_locked'] != true;
+  }
+
+  Future<void> _showFinalizeConfirmation() async {
+    final shouldFinalize = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('FINALIZAR EDIÇÃO?'),
+        content: const Text(
+          'Após finalizar a edição, o auto não poderá mais ser editado até passar pela revisão do aprovador.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('VOLTAR A EDITAR'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('FINALIZAR EDIÇÃO'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldFinalize == true) {
+      await _submitRecordForReview();
+    }
+  }
+
+  Future<void> _submitRecordForReview() async {
+    setState(() => _submittingRecord = true);
+    try {
+      final id = await _ensureRecordSaved();
+      if (id == null) return;
+
+      final updated = await widget.apiClient.submitSeizureRecord(id);
+      if (!mounted) return;
+      setState(() => _record = updated);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('AUTO ENVIADO PARA REVISÃO')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('ERRO AO FINALIZAR AUTO: $e'.toUpperCase())),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _submittingRecord = false);
+      }
+    }
+  }
+
   Future<void> _loadApprovalPermissionForRecord(
       Map<String, dynamic> record) async {
     final operationId = record['operation'] as int?;
@@ -298,6 +357,32 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
     } finally {
       if (mounted) {
         setState(() => _approvingRecord = false);
+      }
+    }
+  }
+
+  Future<void> _rejectRecord() async {
+    final int? id = (widget.seizureRecordId ?? _record?['id']) as int?;
+    if (id == null) return;
+
+    setState(() => _rejectingRecord = true);
+    try {
+      await widget.apiClient.rejectSeizureRecord(id);
+      if (!mounted) return;
+      await _fetchRecordById(id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('AUTO REPROVADO E DEVOLVIDO PARA RASCUNHO')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('ERRO AO REPROVAR AUTO: $e'.toUpperCase())),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _rejectingRecord = false);
       }
     }
   }
@@ -528,6 +613,7 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
   Widget build(BuildContext context) {
     const pcdfGold = Color(0xFFBEA55A);
     final items = (_record?['items'] as List? ?? const <dynamic>[]);
+    final canEditRecord = _canEditRecord;
 
     return Scaffold(
       appBar: AppBar(
@@ -571,16 +657,17 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
                                       color: Colors.grey,
                                       letterSpacing: 1.2),
                                 ),
-                                TextButton.icon(
-                                  onPressed: _addItem,
-                                  icon: const Icon(Icons.add, size: 16),
-                                  label: const Text('ADICIONAR ITEM',
-                                      style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold)),
-                                  style: TextButton.styleFrom(
-                                      foregroundColor: pcdfGold),
-                                ),
+                                if (canEditRecord)
+                                  TextButton.icon(
+                                    onPressed: _addItem,
+                                    icon: const Icon(Icons.add, size: 16),
+                                    label: const Text('ADICIONAR ITEM',
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold)),
+                                    style: TextButton.styleFrom(
+                                        foregroundColor: pcdfGold),
+                                  ),
                               ],
                             ),
                             const SizedBox(height: 12),
@@ -630,11 +717,13 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
                         ),
                       ),
                     ),
-                    _buildBottomAction(pcdfGold),
+                    if (canEditRecord) _buildDraftActions(pcdfGold),
                     if (_record != null &&
                         _record!['status']?.toString() == 'REVIEW' &&
-                        _canApproveRecord)
+                        _canApproveRecord) ...[
+                      _buildRejectAction(),
                       _buildApproveAction(pcdfGold),
+                    ],
                   ],
                 ),
     );
@@ -749,38 +838,85 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
                 ],
               ),
             ),
-            IconButton(
-              icon:
-                  const Icon(Icons.edit_outlined, color: Colors.grey, size: 20),
-              onPressed: () async {
-                final operationId =
-                    (_record?['operation'] as int?) ?? widget.operationId;
-                if (operationId == null) return;
+            (_record?['status']?.toString() == 'REVIEW')
+                ? TextButton(
+                    onPressed: () async {
+                      final operationId =
+                          (_record?['operation'] as int?) ?? widget.operationId;
+                      if (operationId == null) return;
 
-                // Get full checklist structure
-                final checklists = await widget.apiClient
-                    .listChecklists(name: item['form_name']);
-                final checklist = checklists.firstWhere(
-                    (c) => c['name'] == item['form_name'],
-                    orElse: () => {});
+                      final checklists = await widget.apiClient
+                          .listChecklists(name: item['form_name']);
+                      final checklist = checklists.firstWhere(
+                          (c) => c['name'] == item['form_name'],
+                          orElse: () => {});
 
-                if (!mounted) return;
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => SeizureRegistrationScreen(
-                      apiClient: widget.apiClient,
-                      operationId: operationId,
-                      seizureRecordId: _record!['id'],
-                      suspectId: _record!['suspect'],
-                      checklist: checklist,
-                      itemToEdit: item,
+                      if (!mounted) return;
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => SeizureRegistrationScreen(
+                            apiClient: widget.apiClient,
+                            operationId: operationId,
+                            seizureRecordId: _record!['id'],
+                            suspectId: _record!['suspect'],
+                            checklist: checklist,
+                            itemToEdit: item,
+                            readOnly: true,
+                          ),
+                        ),
+                      );
+                    },
+                    style: TextButton.styleFrom(
+                      foregroundColor: pcdfGold,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8),
                     ),
+                    child: const Text(
+                      'MOSTRAR MAIS',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                  )
+                : IconButton(
+                    icon: Icon(
+                        _canEditRecord
+                            ? Icons.edit_outlined
+                            : Icons.visibility_outlined,
+                        color: Colors.grey,
+                        size: 20),
+                    onPressed: () async {
+                      final operationId =
+                          (_record?['operation'] as int?) ?? widget.operationId;
+                      if (operationId == null) return;
+
+                      // Get full checklist structure
+                      final checklists = await widget.apiClient
+                          .listChecklists(name: item['form_name']);
+                      final checklist = checklists.firstWhere(
+                          (c) => c['name'] == item['form_name'],
+                          orElse: () => {});
+
+                      if (!mounted) return;
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => SeizureRegistrationScreen(
+                            apiClient: widget.apiClient,
+                            operationId: operationId,
+                            seizureRecordId: _record!['id'],
+                            suspectId: _record!['suspect'],
+                            checklist: checklist,
+                            itemToEdit: item,
+                          ),
+                        ),
+                      );
+                      if (_canEditRecord) await _fetchRecord();
+                    },
                   ),
-                );
-                await _fetchRecord();
-              },
-            ),
             const Icon(Icons.check_circle, color: Colors.green, size: 20),
           ],
         ),
@@ -788,6 +924,7 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
     );
   }
 
+  // ignore: unused_element
   Widget _buildBottomAction(Color pcdfGold) {
     return Container(
       padding: const EdgeInsets.all(20),
@@ -828,6 +965,117 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
     );
   }
 
+  Widget _buildDraftActions(Color pcdfGold) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 10,
+              offset: const Offset(0, -5)),
+        ],
+      ),
+      child: SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton(
+                onPressed: _savingRecord || _submittingRecord
+                    ? null
+                    : _saveRecordAndClose,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: pcdfGold,
+                  side: BorderSide(color: pcdfGold),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                ),
+                child: _savingRecord
+                    ? SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                            color: pcdfGold, strokeWidth: 2),
+                      )
+                    : const Text(
+                        'SALVAR RASCUNHO',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, letterSpacing: 1.1),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              height: 54,
+              child: ElevatedButton(
+                onPressed: _savingRecord || _submittingRecord
+                    ? null
+                    : _showFinalizeConfirmation,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: pcdfGold,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  elevation: 0,
+                ),
+                child: _submittingRecord
+                    ? const CircularProgressIndicator(color: Colors.white)
+                    : Text(
+                        _record == null
+                            ? 'SALVAR AUTO DE APREENSÃO'
+                            : 'FINALIZAR EDIÇÃO',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, letterSpacing: 1.1),
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRejectAction() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+      color: Colors.white,
+      child: SafeArea(
+        top: false,
+        bottom: false,
+        child: SizedBox(
+          width: double.infinity,
+          height: 48,
+          child: OutlinedButton(
+            onPressed:
+                _rejectingRecord || _approvingRecord ? null : _rejectRecord,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.redAccent,
+              side: const BorderSide(color: Colors.redAccent),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
+            ),
+            child: _rejectingRecord
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text(
+                    'REPROVAR AUTO',
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold, letterSpacing: 1.1),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildApproveAction(Color pcdfGold) {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -838,7 +1086,8 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
           width: double.infinity,
           height: 54,
           child: ElevatedButton(
-            onPressed: _approvingRecord ? null : _approveRecord,
+            onPressed:
+                _approvingRecord || _rejectingRecord ? null : _approveRecord,
             style: ElevatedButton.styleFrom(
               backgroundColor: pcdfGold,
               foregroundColor: Colors.white,
@@ -886,9 +1135,10 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
         : _translateStatus(record['status']?.toString());
     final itemsCount =
         record == null ? 0 : (record['items'] as List? ?? []).length;
-    final approverName = (record?['approver_name']?.toString().trim().isNotEmpty ?? false)
-        ? record!['approver_name'].toString()
-        : 'NAO INFORMADO';
+    final approverName =
+        (record?['approver_name']?.toString().trim().isNotEmpty ?? false)
+            ? record!['approver_name'].toString()
+            : 'NÃO INFORMADO';
     final closedAtText = _formatDateTime(record?['closed_at']?.toString());
 
     return Container(
@@ -927,7 +1177,7 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
           ),
           const SizedBox(height: 16),
           InkWell(
-            onTap: _showSuspectSelectionSheet,
+            onTap: _canEditRecord ? _showSuspectSelectionSheet : null,
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.all(16),
@@ -959,7 +1209,8 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
                       ],
                     ),
                   ),
-                  const Icon(Icons.edit, size: 16, color: Colors.grey),
+                  if (_canEditRecord)
+                    const Icon(Icons.edit, size: 16, color: Colors.grey),
                 ],
               ),
             ),

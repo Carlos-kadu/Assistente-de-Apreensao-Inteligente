@@ -36,7 +36,7 @@ class SeizureItemSerializer(serializers.ModelSerializer):
         instance = getattr(self, "instance", None)
         seizure_record = attrs.get("seizure_record") or getattr(instance, "seizure_record", None)
         if seizure_record and seizure_record.is_locked():
-            raise serializers.ValidationError("Nao e permitido editar itens de um auto encerrado.")
+            raise serializers.ValidationError("Não é permitido editar itens de um auto em revisão ou encerrado.")
         return attrs
 
 
@@ -73,6 +73,7 @@ class SeizureRecordSerializer(serializers.ModelSerializer):
             "id",
             "created_by",
             "approved_by",
+            "status",
             "closed_at",
             "created_at",
             "updated_at",
@@ -108,7 +109,7 @@ class SeizureRecordSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         instance = getattr(self, "instance", None)
         if instance and instance.is_locked():
-            raise serializers.ValidationError("Nao e permitido editar um auto encerrado ou vinculado a operacao encerrada.")
+            raise serializers.ValidationError("Não é permitido editar um auto em revisão, encerrado ou vinculado a operação encerrada.")
         return attrs
 
 

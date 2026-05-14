@@ -14,6 +14,7 @@ class SeizureRegistrationScreen extends StatefulWidget {
     this.suspectId,
     required this.checklist,
     this.itemToEdit,
+    this.readOnly = false,
   });
 
   final ApiClient apiClient;
@@ -22,9 +23,11 @@ class SeizureRegistrationScreen extends StatefulWidget {
   final int? suspectId;
   final Map<String, dynamic> checklist;
   final Map<String, dynamic>? itemToEdit;
+  final bool readOnly;
 
   @override
-  State<SeizureRegistrationScreen> createState() => _SeizureRegistrationScreenState();
+  State<SeizureRegistrationScreen> createState() =>
+      _SeizureRegistrationScreenState();
 }
 
 class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
@@ -50,7 +53,8 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
     return activeCount > 0;
   }
 
-  bool get _canAnalyzeWithAI => _selectedImages.isNotEmpty || _hasActiveAttachments;
+  bool get _canAnalyzeWithAI =>
+      _selectedImages.isNotEmpty || _hasActiveAttachments;
 
   @override
   void initState() {
@@ -64,12 +68,13 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
   void _loadExistingData() {
     final item = widget.itemToEdit!;
     _identifierController.text = item['identifier']?.toString() ?? '';
-    _responses = Map<String, dynamic>.from(item['respostas_json']?['respostas'] ?? {});
-    _followups = Map<String, dynamic>.from(item['respostas_json']?['followups'] ?? {});
+    _responses =
+        Map<String, dynamic>.from(item['respostas_json']?['respostas'] ?? {});
+    _followups =
+        Map<String, dynamic>.from(item['respostas_json']?['followups'] ?? {});
 
     _existingAttachments.addAll(
-      (item['attachments'] as List? ?? []).cast<Map<String, dynamic>>()
-    );
+        (item['attachments'] as List? ?? []).cast<Map<String, dynamic>>());
 
     _responses.forEach((key, value) {
       if (_controllers.containsKey(key)) {
@@ -89,7 +94,8 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
   }
 
   void _initializeControllers() {
-    final structure = widget.checklist['estrutura_json'] as Map<String, dynamic>?;
+    final structure =
+        widget.checklist['estrutura_json'] as Map<String, dynamic>?;
     if (structure == null) return;
 
     final sections = structure['sections'] as List? ?? [];
@@ -101,7 +107,8 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
     }
   }
 
-  void _createControllerForQuestion(Map<String, dynamic> q, {String? parentId}) {
+  void _createControllerForQuestion(Map<String, dynamic> q,
+      {String? parentId}) {
     final String id = q['id'];
     final String type = q['tipo'] ?? 'shorttext';
 
@@ -125,6 +132,7 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
   }
 
   Future<void> _pickImages() async {
+    if (widget.readOnly) return;
     if (_selectedImages.length >= 5) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('LIMITE DE 5 FOTOS ATINGIDO')),
@@ -146,6 +154,7 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
   }
 
   Future<void> _takePhoto() async {
+    if (widget.readOnly) return;
     if (_selectedImages.length >= 5) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('LIMITE DE 5 FOTOS ATINGIDO')),
@@ -177,6 +186,7 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
   }
 
   Future<void> _analyzeWithAI() async {
+    if (widget.readOnly) return;
     final activeAttachments = _existingAttachments
         .where((att) => !_attachmentsToRemove.contains(att['id']))
         .map((att) => att['id'] as int)
@@ -184,7 +194,8 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
 
     if (_selectedImages.isEmpty && activeAttachments.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('ANEXE OU SELECIONE AO MENOS UMA FOTO PARA ANALISE')),
+        const SnackBar(
+            content: Text('ANEXE OU SELECIONE AO MENOS UMA FOTO PARA ANALISE')),
       );
       return;
     }
@@ -207,12 +218,14 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
 
       if (result.containsKey('respostas')) {
         setState(() {
-          if (result['identifier'] != null && result['identifier'].toString().isNotEmpty) {
+          if (result['identifier'] != null &&
+              result['identifier'].toString().isNotEmpty) {
             _identifierController.text = result['identifier'].toString();
           }
 
           final aiRespostas = result['respostas'] as Map<String, dynamic>;
-          final aiFollowups = result['followups'] as Map<String, dynamic>? ?? {};
+          final aiFollowups =
+              result['followups'] as Map<String, dynamic>? ?? {};
 
           aiRespostas.forEach((key, value) {
             if (value != null && value.toString().isNotEmpty) {
@@ -242,16 +255,19 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
 
         final confidence = result['confidence_level'] ?? 'N/A';
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('ANALISE CONCLUIDA (CONFIANÇA: $confidence/10)')),
+          SnackBar(
+              content: Text('ANALISE CONCLUIDA (CONFIANÇA: $confidence/10)')),
         );
       }
     } catch (e) {
       String errorMessage = 'ERRO NA ANALISE IA: $e';
       final errorStr = e.toString();
       if (errorStr.contains('IA_OVERLOAD')) {
-        errorMessage = 'O SERVIÇO DE IA ESTÁ SOBRECARREGADO. POR FAVOR, AGUARDE ALGUNS SEGUNDOS E TENTE NOVAMENTE.';
+        errorMessage =
+            'O SERVIÇO DE IA ESTÁ SOBRECARREGADO. POR FAVOR, AGUARDE ALGUNS SEGUNDOS E TENTE NOVAMENTE.';
       } else if (errorStr.contains('503') || errorStr.contains('UNAVAILABLE')) {
-        errorMessage = 'IA INDISPONÍVEL NO MOMENTO (ALTA DEMANDA). TENTE NOVAMENTE EM BREVE.';
+        errorMessage =
+            'IA INDISPONÍVEL NO MOMENTO (ALTA DEMANDA). TENTE NOVAMENTE EM BREVE.';
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -267,6 +283,7 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
   }
 
   Future<void> _save() async {
+    if (widget.readOnly) return;
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _saving = true);
@@ -296,10 +313,14 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(widget.itemToEdit != null ? 'ITEM ATUALIZADO COM SUCESSO' : 'ITEM DO AUTO REGISTRADO COM SUCESSO')),
+          SnackBar(
+              content: Text(widget.itemToEdit != null
+                  ? 'ITEM ATUALIZADO COM SUCESSO'
+                  : 'ITEM DO AUTO REGISTRADO COM SUCESSO')),
         );
         Navigator.pop(context);
-        if (widget.itemToEdit == null) Navigator.pop(context); // Pop selector too if new
+        if (widget.itemToEdit == null)
+          Navigator.pop(context); // Pop selector too if new
       }
     } catch (e) {
       setState(() => _saving = false);
@@ -312,6 +333,7 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
   }
 
   void _updateResponse(String id, dynamic value, {String? parentId}) {
+    if (widget.readOnly) return;
     setState(() {
       if (parentId != null) {
         if (value == null) {
@@ -359,14 +381,16 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
   @override
   Widget build(BuildContext context) {
     const pcdfGold = Color(0xFFBEA55A);
-    final structure = widget.checklist['estrutura_json'] as Map<String, dynamic>?;
-    final sections = structure != null ? (structure['sections'] as List? ?? []) : [];
+    final structure =
+        widget.checklist['estrutura_json'] as Map<String, dynamic>?;
+    final sections =
+        structure != null ? (structure['sections'] as List? ?? []) : [];
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('ITEM DO AUTO'),
         actions: [
-          if (!_saving)
+          if (!_saving && !widget.readOnly)
             IconButton(
               icon: const Icon(Icons.check),
               onPressed: _save,
@@ -382,11 +406,16 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
             const SizedBox(height: 32),
             const Text(
               'DADOS DE IDENTIFICAÇÃO',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.2),
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey,
+                  letterSpacing: 1.2),
             ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _identifierController,
+              enabled: !widget.readOnly,
               decoration: const InputDecoration(
                 labelText: 'IDENTIFICADOR ÚNICO (IMEI, PLACA, SERIAL)',
                 hintText: 'Ex: 350123456789012',
@@ -396,25 +425,40 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
             const SizedBox(height: 32),
             const Text(
               'DADOS DO ITEM',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.2),
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey,
+                  letterSpacing: 1.2),
             ),
             const SizedBox(height: 16),
-            ...sections.map((sec) => _buildSection(sec, pcdfGold)),
-            const SizedBox(height: 40),
-            SizedBox(
-              height: 54,
-              child: ElevatedButton(
-                onPressed: _saving ? null : _save,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: pcdfGold,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                ),
-                child: _saving
-                    ? const CircularProgressIndicator(color: Colors.white)
-                    : const Text('FINALIZAR REGISTRO', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+            AbsorbPointer(
+              absorbing: widget.readOnly,
+              child: Column(
+                children: sections
+                    .map((sec) => _buildSection(sec, pcdfGold))
+                    .toList(),
               ),
             ),
+            const SizedBox(height: 40),
+            if (!widget.readOnly)
+              SizedBox(
+                height: 54,
+                child: ElevatedButton(
+                  onPressed: _saving ? null : _save,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: pcdfGold,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                  ),
+                  child: _saving
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : const Text('FINALIZAR REGISTRO',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+                ),
+              ),
             const SizedBox(height: 40),
           ],
         ),
@@ -435,11 +479,15 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.auto_awesome, color: Color(0xFFBEA55A), size: 20),
+              const Icon(Icons.auto_awesome,
+                  color: Color(0xFFBEA55A), size: 20),
               const SizedBox(width: 8),
               const Text(
                 'ASSISTENTE DE IA',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFFBEA55A)),
+                style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                    color: Color(0xFFBEA55A)),
               ),
             ],
           ),
@@ -483,11 +531,17 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
                           right: 4,
                           top: 0,
                           child: GestureDetector(
-                            onTap: () => setState(() => _attachmentsToRemove.add(id)),
+                            onTap: widget.readOnly
+                                ? null
+                                : () => setState(
+                                    () => _attachmentsToRemove.add(id)),
                             child: Container(
                               padding: const EdgeInsets.all(2),
-                              decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
-                              child: const Icon(Icons.delete_forever, size: 14, color: Colors.white),
+                              decoration: const BoxDecoration(
+                                  color: Colors.black54,
+                                  shape: BoxShape.circle),
+                              child: const Icon(Icons.delete_forever,
+                                  size: 14, color: Colors.white),
                             ),
                           ),
                         ),
@@ -515,11 +569,16 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
                           right: 4,
                           top: 0,
                           child: GestureDetector(
-                            onTap: () => setState(() => _selectedImages.removeAt(index)),
+                            onTap: widget.readOnly
+                                ? null
+                                : () => setState(
+                                    () => _selectedImages.removeAt(index)),
                             child: Container(
                               padding: const EdgeInsets.all(2),
-                              decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
-                              child: const Icon(Icons.close, size: 14, color: Colors.white),
+                              decoration: const BoxDecoration(
+                                  color: Colors.red, shape: BoxShape.circle),
+                              child: const Icon(Icons.close,
+                                  size: 14, color: Colors.white),
                             ),
                           ),
                         ),
@@ -534,7 +593,7 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: _pickImages,
+                  onPressed: widget.readOnly ? null : _pickImages,
                   icon: const Icon(Icons.photo_library_outlined, size: 18),
                   label: const Text('GALERIA', style: TextStyle(fontSize: 11)),
                 ),
@@ -542,7 +601,7 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: _takePhoto,
+                  onPressed: widget.readOnly ? null : _takePhoto,
                   icon: const Icon(Icons.camera_alt_outlined, size: 18),
                   label: const Text('CAMERA', style: TextStyle(fontSize: 11)),
                 ),
@@ -554,18 +613,26 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
             width: double.infinity,
             height: 44,
             child: ElevatedButton.icon(
-              onPressed: _analyzing || !_canAnalyzeWithAI ? null : _analyzeWithAI,
+              onPressed: widget.readOnly || _analyzing || !_canAnalyzeWithAI
+                  ? null
+                  : _analyzeWithAI,
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF2D3142),
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
               icon: _analyzing
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : const Icon(Icons.bolt, size: 18),
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white))
+                  : const Icon(Icons.bolt, size: 18),
               label: Text(
                 _analyzing ? 'ANALISANDO...' : 'ANALISAR COM IA',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+                style:
+                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
               ),
             ),
           ),
@@ -591,7 +658,8 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
           ),
         ),
-        if (section['descricao'] != null && section['descricao'].toString().isNotEmpty)
+        if (section['descricao'] != null &&
+            section['descricao'].toString().isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 8, left: 4),
             child: Text(
@@ -606,7 +674,8 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
     );
   }
 
-  Widget _buildQuestion(Map<String, dynamic> question, Color gold, {String? parentId}) {
+  Widget _buildQuestion(Map<String, dynamic> question, Color gold,
+      {String? parentId}) {
     final String type = question['tipo'] ?? 'shorttext';
     final String label = question['titulo'] ?? '';
     final bool required = question['obrigatoria'] == true;
@@ -614,13 +683,16 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
 
     switch (type) {
       case 'yesno':
-        final value = parentId != null ? (_followups[parentId]?[id]) : _responses[id];
+        final value =
+            parentId != null ? (_followups[parentId]?[id]) : _responses[id];
         final String? currentVal = value?.toString().toLowerCase();
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label.toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            Text(label.toUpperCase(),
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -629,7 +701,8 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
                   value: 'sim',
                   groupValue: currentVal,
                   color: gold,
-                  onChanged: (val) => _updateResponse(id, val, parentId: parentId),
+                  onChanged: (val) =>
+                      _updateResponse(id, val, parentId: parentId),
                 ),
                 const SizedBox(width: 16),
                 _buildDeselectableRadio(
@@ -648,7 +721,9 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
               Padding(
                 padding: const EdgeInsets.only(left: 16, top: 8),
                 child: Column(
-                  children: (question['followups'] as List).map((f) => _buildQuestion(f, gold, parentId: id)).toList(),
+                  children: (question['followups'] as List)
+                      .map((f) => _buildQuestion(f, gold, parentId: id))
+                      .toList(),
                 ),
               ),
             const SizedBox(height: 16),
@@ -657,26 +732,36 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
 
       case 'singlechoice':
         final options = (question['opcoes'] as List? ?? []);
-        final selectedValue = parentId != null ? (_followups[parentId]?[id]) : _responses[id];
+        final selectedValue =
+            parentId != null ? (_followups[parentId]?[id]) : _responses[id];
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label.toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            Text(label.toUpperCase(),
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             ...options.map((opt) {
               final isSelected = selectedValue?.toString() == opt.toString();
               return ListTile(
                 title: Text(opt.toString().toUpperCase(),
-                  style: TextStyle(fontSize: 12, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight:
+                            isSelected ? FontWeight.bold : FontWeight.normal)),
                 leading: Icon(
-                  isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
+                  isSelected
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_off,
                   color: isSelected ? gold : Colors.grey,
                   size: 20,
                 ),
                 contentPadding: EdgeInsets.zero,
                 dense: true,
-                onTap: () => _updateResponse(id, isSelected ? null : opt.toString(), parentId: parentId),
+                onTap: () => _updateResponse(
+                    id, isSelected ? null : opt.toString(),
+                    parentId: parentId),
               );
             }).toList(),
             const SizedBox(height: 16),
@@ -685,13 +770,17 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
 
       case 'multiplechoice':
         final options = (question['opcoes'] as List? ?? []);
-        final currentRawVal = parentId != null ? (_followups[parentId]?[id]) : _responses[id];
-        final List<dynamic> currentVal = currentRawVal is List ? currentRawVal : [];
+        final currentRawVal =
+            parentId != null ? (_followups[parentId]?[id]) : _responses[id];
+        final List<dynamic> currentVal =
+            currentRawVal is List ? currentRawVal : [];
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label.toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            Text(label.toUpperCase(),
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -699,7 +788,8 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
                 final isSelected = currentVal.contains(opt);
 
                 return ChoiceChip(
-                  label: Text(opt.toString().toUpperCase(), style: const TextStyle(fontSize: 10)),
+                  label: Text(opt.toString().toUpperCase(),
+                      style: const TextStyle(fontSize: 10)),
                   selected: isSelected,
                   onSelected: (selected) {
                     final list = List<String>.from(currentVal);
@@ -721,19 +811,25 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label.toUpperCase() + (required ? ' *' : ''), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            Text(label.toUpperCase() + (required ? ' *' : ''),
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             TextFormField(
               controller: _controllers[id],
               decoration: InputDecoration(
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
                 filled: true,
                 fillColor: Colors.grey.shade50,
               ),
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              validator: required ? (v) => v == null || v.isEmpty ? 'OBRIGATÓRIO' : null : null,
+              validator: required
+                  ? (v) => v == null || v.isEmpty ? 'OBRIGATÓRIO' : null
+                  : null,
               onChanged: (v) => _updateResponse(id, v, parentId: parentId),
               style: const TextStyle(fontSize: 13),
             ),
@@ -742,11 +838,14 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
         );
 
       case 'pattern':
-        final value = parentId != null ? (_followups[parentId]?[id]) : _responses[id];
+        final value =
+            parentId != null ? (_followups[parentId]?[id]) : _responses[id];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label.toUpperCase() + (required ? ' *' : ''), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            Text(label.toUpperCase() + (required ? ' *' : ''),
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
             const SizedBox(height: 12),
             Center(
               child: _PatternLockField(
@@ -766,7 +865,9 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
             controller: _controllers[id]!,
             label: label,
             required: required,
-            validator: required ? (v) => v == null || v.isEmpty ? 'OBRIGATÓRIO' : null : null,
+            validator: required
+                ? (v) => v == null || v.isEmpty ? 'OBRIGATÓRIO' : null
+                : null,
             onChanged: (v) => _updateResponse(id, v, parentId: parentId),
           ),
         );
@@ -775,18 +876,24 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label.toUpperCase() + (required ? ' *' : ''), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            Text(label.toUpperCase() + (required ? ' *' : ''),
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             TextFormField(
               controller: _controllers[id],
               decoration: InputDecoration(
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
                 filled: true,
                 fillColor: Colors.grey.shade50,
               ),
               maxLines: 1,
-              validator: required ? (v) => v == null || v.isEmpty ? 'OBRIGATÓRIO' : null : null,
+              validator: required
+                  ? (v) => v == null || v.isEmpty ? 'OBRIGATÓRIO' : null
+                  : null,
               onChanged: (v) => _updateResponse(id, v, parentId: parentId),
               style: const TextStyle(fontSize: 13),
             ),
@@ -819,7 +926,8 @@ class _PatternLockFieldState extends State<_PatternLockField> {
   void initState() {
     super.initState();
     if (widget.initialValue != null && widget.initialValue!.isNotEmpty) {
-      _selectedIndices = widget.initialValue!.split('-').map(int.parse).toList();
+      _selectedIndices =
+          widget.initialValue!.split('-').map(int.parse).toList();
     }
   }
 
@@ -852,7 +960,8 @@ class _PatternLockFieldState extends State<_PatternLockField> {
         return Column(
           children: [
             GestureDetector(
-              onPanUpdate: (d) => _onPanUpdate(d, BoxConstraints.tight(const Size(size, size))),
+              onPanUpdate: (d) =>
+                  _onPanUpdate(d, BoxConstraints.tight(const Size(size, size))),
               child: Container(
                 width: size,
                 height: size,
@@ -876,7 +985,8 @@ class _PatternLockFieldState extends State<_PatternLockField> {
                 widget.onChanged(null);
               },
               icon: const Icon(Icons.refresh, size: 16),
-              label: const Text('LIMPAR DESENHO', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+              label: const Text('LIMPAR DESENHO',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
               style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
             ),
           ],
@@ -918,11 +1028,8 @@ class _PatternPainter extends CustomPainter {
       final int orderIndex = indices.indexOf(i);
       final bool isSelected = orderIndex != -1;
 
-      canvas.drawCircle(
-        center,
-        isSelected ? 12 : 6,
-        isSelected ? paintSelected : paintCircle
-      );
+      canvas.drawCircle(center, isSelected ? 12 : 6,
+          isSelected ? paintSelected : paintCircle);
 
       // Se selecionado, desenha o número da ordem
       if (isSelected) {
@@ -939,9 +1046,9 @@ class _PatternPainter extends CustomPainter {
         );
         textPainter.layout();
         textPainter.paint(
-          canvas,
-          Offset(center.dx - textPainter.width / 2, center.dy - textPainter.height / 2)
-        );
+            canvas,
+            Offset(center.dx - textPainter.width / 2,
+                center.dy - textPainter.height / 2));
       }
     }
 
@@ -985,7 +1092,8 @@ class _ResizableLongTextField extends StatefulWidget {
   });
 
   @override
-  State<_ResizableLongTextField> createState() => _ResizableLongTextFieldState();
+  State<_ResizableLongTextField> createState() =>
+      _ResizableLongTextFieldState();
 }
 
 class _ResizableLongTextFieldState extends State<_ResizableLongTextField> {
@@ -997,7 +1105,7 @@ class _ResizableLongTextFieldState extends State<_ResizableLongTextField> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(widget.label.toUpperCase() + (widget.required ? ' *' : ''),
-             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         Container(
           constraints: const BoxConstraints(minHeight: 120, maxHeight: 600),
@@ -1011,7 +1119,8 @@ class _ResizableLongTextFieldState extends State<_ResizableLongTextField> {
                 minLines: null,
                 textAlignVertical: TextAlignVertical.top,
                 decoration: InputDecoration(
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8)),
                   contentPadding: const EdgeInsets.fromLTRB(12, 16, 12, 36),
                   filled: true,
                   fillColor: Colors.grey.shade50,
@@ -1028,16 +1137,19 @@ class _ResizableLongTextFieldState extends State<_ResizableLongTextField> {
                 child: GestureDetector(
                   onVerticalDragUpdate: (details) {
                     setState(() {
-                      _height = (_height + details.delta.dy).clamp(120.0, 600.0);
+                      _height =
+                          (_height + details.delta.dy).clamp(120.0, 600.0);
                     });
                   },
                   child: Container(
                     height: 32,
                     decoration: BoxDecoration(
                       color: Colors.grey.shade200.withOpacity(0.8),
-                      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
+                      borderRadius: const BorderRadius.vertical(
+                          bottom: Radius.circular(8)),
                     ),
-                    child: const Icon(Icons.drag_handle, size: 20, color: Colors.grey),
+                    child: const Icon(Icons.drag_handle,
+                        size: 20, color: Colors.grey),
                   ),
                 ),
               ),
@@ -1099,12 +1211,15 @@ class _SuspectSelectionSheetState extends State<_SuspectSelectionSheet> {
           Container(
             width: 40,
             height: 4,
-            decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+            decoration: BoxDecoration(
+                color: Colors.grey.shade300,
+                borderRadius: BorderRadius.circular(2)),
           ),
           const SizedBox(height: 24),
           const Text(
             'SELECIONAR ALVO VINCULADO',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: 1.1),
+            style: TextStyle(
+                fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: 1.1),
           ),
           const SizedBox(height: 20),
           TextField(
@@ -1115,7 +1230,9 @@ class _SuspectSelectionSheetState extends State<_SuspectSelectionSheet> {
               prefixIcon: const Icon(Icons.search),
               filled: true,
               fillColor: Colors.grey.shade100,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+              border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none),
               contentPadding: const EdgeInsets.symmetric(vertical: 0),
             ),
           ),
@@ -1128,9 +1245,15 @@ class _SuspectSelectionSheetState extends State<_SuspectSelectionSheet> {
                     widget.onSelected(null);
                     Navigator.pop(context);
                   },
-                  leading: const CircleAvatar(backgroundColor: Colors.grey, child: Icon(Icons.person_outline, color: Colors.white)),
-                  title: const Text('NÃO IDENTIFICADO', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                  trailing: widget.selectedId == null ? const Icon(Icons.check_circle, color: pcdfGold) : null,
+                  leading: const CircleAvatar(
+                      backgroundColor: Colors.grey,
+                      child: Icon(Icons.person_outline, color: Colors.white)),
+                  title: const Text('NÃO IDENTIFICADO',
+                      style:
+                          TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  trailing: widget.selectedId == null
+                      ? const Icon(Icons.check_circle, color: pcdfGold)
+                      : null,
                 ),
                 const Divider(),
                 ..._filteredSuspects.map((s) {
@@ -1144,12 +1267,17 @@ class _SuspectSelectionSheetState extends State<_SuspectSelectionSheet> {
                       backgroundColor: pcdfGold.withOpacity(0.1),
                       child: const Icon(Icons.person, color: pcdfGold),
                     ),
-                    title: Text(s['name'].toString().toUpperCase(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    title: Text(s['name'].toString().toUpperCase(),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 13)),
                     subtitle: Text(
-                      '${s['nickname'] ?? 'SEM APELIDO'} • ${s['cpf'] ?? 'SEM DOCUMENTO'}'.toUpperCase(),
+                      '${s['nickname'] ?? 'SEM APELIDO'} • ${s['cpf'] ?? 'SEM DOCUMENTO'}'
+                          .toUpperCase(),
                       style: const TextStyle(fontSize: 10, color: Colors.grey),
                     ),
-                    trailing: isSelected ? const Icon(Icons.check_circle, color: pcdfGold) : null,
+                    trailing: isSelected
+                        ? const Icon(Icons.check_circle, color: pcdfGold)
+                        : null,
                   );
                 }),
               ],

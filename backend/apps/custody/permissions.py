@@ -17,7 +17,7 @@ def _is_delegate_or_admin(user) -> bool:
 
 
 class CanManageSeizureRecord(BasePermission):
-    message = "Sem permissao para gerenciar este auto de apreensao."
+    message = "Sem permissão para gerenciar este auto de apreensão."
 
     def has_permission(self, request, view):
         user = request.user
@@ -30,7 +30,7 @@ class CanManageSeizureRecord(BasePermission):
         if view.action == "create":
             operation_id = request.data.get("operation")
             if not operation_id:
-                self.message = "Operacao e obrigatoria para criar auto de apreensao."
+                self.message = "Operação é obrigatória para criar auto de apreensão."
                 return False
             return OperationMember.objects.filter(
                 operation_id=operation_id,
@@ -48,7 +48,7 @@ class CanManageSeizureRecord(BasePermission):
             return True
 
         if view.action == "destroy":
-            self.message = "Apenas delegado/admin pode remover auto de apreensao."
+            self.message = "Apenas delegado/admin pode remover auto de apreensão."
             return False
 
         return OperationMember.objects.filter(
@@ -58,7 +58,7 @@ class CanManageSeizureRecord(BasePermission):
 
 
 class CanApproveSeizureRecord(BasePermission):
-    message = "Sem permissao para aprovar este auto nesta operacao."
+    message = "Sem permissão para aprovar este auto nesta operação."
 
     def has_permission(self, request, view):
         user = request.user
