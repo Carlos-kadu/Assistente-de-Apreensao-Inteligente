@@ -10,6 +10,7 @@ from apps.catalog.serializers import DynamicFormTemplateSerializer, ObjectCatego
 class ObjectCategoryViewSet(viewsets.ModelViewSet):
     queryset = ObjectCategory.objects.all()
     serializer_class = ObjectCategorySerializer
+    pagination_class = None
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -26,6 +27,7 @@ class ObjectCategoryViewSet(viewsets.ModelViewSet):
 class DynamicFormTemplateViewSet(viewsets.ModelViewSet):
     queryset = DynamicFormTemplate.objects.select_related("category").all()
     serializer_class = DynamicFormTemplateSerializer
+    pagination_class = None
 
     def get_queryset(self):
         queryset = super().get_queryset()

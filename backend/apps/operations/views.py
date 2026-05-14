@@ -95,7 +95,7 @@ def cnpj_lookup_view(request, cnpj):
 
 
 class OperationViewSet(viewsets.ModelViewSet):
-    queryset = Operation.objects.prefetch_related("members__user", "teams", "operation_suspects").all()
+    queryset = Operation.objects.prefetch_related("members__user", "teams", "operation_suspects").order_by("-date", "-id")
     serializer_class = OperationSerializer
     permission_classes = [IsDelegateOrAdmin]
 
@@ -112,7 +112,7 @@ class OperationViewSet(viewsets.ModelViewSet):
         if is_closed is not None:
             queryset = queryset.filter(is_closed=is_closed.lower() == "true")
 
-        return queryset
+        return queryset.order_by("-date", "-id")
 
     @action(detail=True, methods=["post"])
     def close(self, request, pk=None):
@@ -133,7 +133,7 @@ class OperationViewSet(viewsets.ModelViewSet):
 
 
 class TeamViewSet(viewsets.ModelViewSet):
-    queryset = Team.objects.all()
+    queryset = Team.objects.all().order_by("name", "id")
     serializer_class = TeamSerializer
     permission_classes = [IsDelegateOrAdmin]
 
@@ -145,7 +145,7 @@ class TeamViewSet(viewsets.ModelViewSet):
 
 
 class SuspectViewSet(viewsets.ModelViewSet):
-    queryset = Suspect.objects.all()
+    queryset = Suspect.objects.all().order_by("name", "id")
     serializer_class = SuspectSerializer
     permission_classes = [IsDelegateOrAdmin]
 
@@ -154,7 +154,7 @@ class SuspectViewSet(viewsets.ModelViewSet):
         operation_id = self.request.query_params.get("operation")
         if operation_id:
             queryset = queryset.filter(operation_id=operation_id)
-        return queryset
+        return queryset.order_by("name", "id")
 
     def perform_create(self, serializer):
         operation = serializer.validated_data["operation"]
@@ -165,8 +165,15 @@ class SuspectViewSet(viewsets.ModelViewSet):
 
 
 class OperationMemberViewSet(viewsets.ModelViewSet):
-    queryset = OperationMember.objects.select_related("operation", "user", "team").all()
+    queryset = OperationMember.objects.select_related("operation", "user", "team").order_by("operation_id", "user_id", "id")
     serializer_class = OperationMemberSerializer
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        operation_id = self.request.query_params.get("operation")
+        if operation_id:
+            queryset = queryset.filter(operation_id=operation_id)
+        return queryset.order_by("operation_id", "user_id", "id")
 
     def perform_create(self, serializer):
         operation = serializer.validated_data["operation"]
@@ -226,7 +233,7 @@ class OperationMemberViewSet(viewsets.ModelViewSet):
 
 
 class OperationApprovalPermissionViewSet(viewsets.ModelViewSet):
-    queryset = OperationApprovalPermission.objects.select_related("operation", "user", "granted_by").all()
+    queryset = OperationApprovalPermission.objects.select_related("operation", "user", "granted_by").order_by("operation_id", "user_id", "id")
     serializer_class = OperationApprovalPermissionSerializer
     permission_classes = [IsDelegateOrAdmin]
 
@@ -235,7 +242,7 @@ class OperationApprovalPermissionViewSet(viewsets.ModelViewSet):
         operation_id = self.request.query_params.get("operation")
         if operation_id:
             queryset = queryset.filter(operation_id=operation_id)
-        return queryset
+        return queryset.order_by("operation_id", "user_id", "id")
 
     def perform_create(self, serializer):
         serializer.save(granted_by=self.request.user if self.request.user.is_authenticated else None)

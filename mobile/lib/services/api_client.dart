@@ -29,6 +29,22 @@ class CnpjLookupException implements Exception {
   String toString() => message;
 }
 
+class PaginatedList<T> {
+  const PaginatedList({
+    required this.count,
+    required this.results,
+    this.next,
+    this.previous,
+  });
+
+  final int count;
+  final String? next;
+  final String? previous;
+  final List<T> results;
+
+  bool get hasNext => next != null && next!.isNotEmpty;
+}
+
 class ApiClient {
   ApiClient({
     required this.baseUrl,
@@ -123,7 +139,8 @@ class ApiClient {
     return false;
   }
 
-  Future<http.Response> _sendWithAuth(Future<http.Response> Function() fn) async {
+  Future<http.Response> _sendWithAuth(
+      Future<http.Response> Function() fn) async {
     var response = await fn();
     if (response.statusCode == 401) {
       final refreshed = await _attemptTokenRefresh();
@@ -136,7 +153,8 @@ class ApiClient {
     return response;
   }
 
-  Future<AuthTokens> login({required String username, required String password}) async {
+  Future<AuthTokens> login(
+      {required String username, required String password}) async {
     final response = await http.post(
       Uri.parse('$baseUrl/api/auth/token/'),
       headers: {'Content-Type': 'application/json'},
@@ -152,16 +170,88 @@ class ApiClient {
     );
   }
 
-  Future<List<Map<String, dynamic>>> _getList(String path) async {
+  Future<dynamic> _getJson(String pathOrUrl) async {
+    final uri = pathOrUrl.startsWith('http')
+        ? Uri.parse(pathOrUrl)
+        : Uri.parse('$baseUrl$pathOrUrl');
     final response = await _sendWithAuth(() => http.get(
-          Uri.parse('$baseUrl$path'),
+          uri,
           headers: _authHeadersOnly(),
         ));
     if (response.statusCode >= 400) {
       throw Exception('Erro ao buscar dados: ${response.body}');
     }
-    final data = jsonDecode(response.body) as List<dynamic>;
-    return data.cast<Map<String, dynamic>>();
+    return jsonDecode(response.body);
+  }
+
+  Future<List<Map<String, dynamic>>> _getList(String path) async {
+    final data = await _getJson(path);
+    if (data is List<dynamic>) {
+      return data.cast<Map<String, dynamic>>();
+    }
+    if (data is Map<String, dynamic> && data['results'] is List<dynamic>) {
+      final results =
+          (data['results'] as List<dynamic>).cast<Map<String, dynamic>>();
+      final next = data['next']?.toString();
+      if (next != null && next.isNotEmpty) {
+        final nextResults = await _getList(next);
+        return [...results, ...nextResults];
+      }
+      return results;
+    }
+    throw Exception('Formato de lista inesperado.');
+  }
+
+  Future<PaginatedList<Map<String, dynamic>>> _getPaginatedList(
+      String path) async {
+    final data = await _getJson(path);
+    if (data is List<dynamic>) {
+      return PaginatedList<Map<String, dynamic>>(
+        count: data.length,
+        results: data.cast<Map<String, dynamic>>(),
+      );
+    }
+    if (data is Map<String, dynamic> && data['results'] is List<dynamic>) {
+      final results =
+          (data['results'] as List<dynamic>).cast<Map<String, dynamic>>();
+      return PaginatedList<Map<String, dynamic>>(
+        count: (data['count'] as num?)?.toInt() ?? results.length,
+        next: data['next']?.toString(),
+        previous: data['previous']?.toString(),
+        results: results,
+      );
+    }
+    throw Exception('Formato de lista paginada inesperado.');
+  }
+
+  String _buildQuery(Map<String, Object?> params) {
+    final filtered = <String, String>{};
+    for (final entry in params.entries) {
+      final value = entry.value;
+      if (value != null && value.toString().isNotEmpty) {
+        filtered[entry.key] = value.toString();
+      }
+    }
+    if (filtered.isEmpty) return '';
+    return '?${Uri(queryParameters: filtered).query}';
+  }
+
+  Future<List<Map<String, dynamic>>> _getAllPages(String path) async {
+    final data = await _getJson(path);
+    if (data is List<dynamic>) {
+      return data.cast<Map<String, dynamic>>();
+    }
+    if (data is! Map<String, dynamic> || data['results'] is! List<dynamic>) {
+      throw Exception('Formato de lista inesperado.');
+    }
+
+    final results =
+        (data['results'] as List<dynamic>).cast<Map<String, dynamic>>();
+    final next = data['next']?.toString();
+    if (next == null || next.isEmpty) {
+      return results;
+    }
+    return [...results, ...await _getAllPages(next)];
   }
 
   Future<void> updateUser({
@@ -206,13 +296,24 @@ class ApiClient {
     }
   }
 
-  Future<List<Map<String, dynamic>>> listUsers({String? search, String? role, bool? isAdmin, bool? isActive, int? excludeOperationPermission}) async {
+  Future<List<Map<String, dynamic>>> listUsers(
+      {String? search,
+      String? role,
+      bool? isAdmin,
+      bool? isActive,
+      int? excludeOperationPermission}) async {
     final params = <String>[];
-    if (search != null && search.isNotEmpty) params.add('search=$search');
-    if (role != null && role != 'Todos') params.add('role=${role.toLowerCase()}');
+    if (search != null && search.isNotEmpty) {
+      params.add('search=$search');
+    }
+    if (role != null && role != 'Todos') {
+      params.add('role=${role.toLowerCase()}');
+    }
     if (isAdmin != null) params.add('is_admin=$isAdmin');
     if (isActive != null) params.add('is_active=$isActive');
-    if (excludeOperationPermission != null) params.add('exclude_operation_permission=$excludeOperationPermission');
+    if (excludeOperationPermission != null) {
+      params.add('exclude_operation_permission=$excludeOperationPermission');
+    }
     final query = params.isEmpty ? '' : '?${params.join('&')}';
     return _getList('/api/users/users/$query');
   }
@@ -350,20 +451,69 @@ class ApiClient {
     }
   }
 
+  Future<List<Map<String, dynamic>>> listOperationMembers({
+    int? operationId,
+  }) {
+    final query = _buildQuery({'operation': operationId});
+    return _getList('/api/operations/members/$query');
+  }
+
+  Future<PaginatedList<Map<String, dynamic>>> listOperationMembersPage({
+    int? operationId,
+    int page = 1,
+    int pageSize = 20,
+  }) {
+    final query = _buildQuery({
+      'operation': operationId,
+      'page': page,
+      'page_size': pageSize,
+    });
+    return _getPaginatedList('/api/operations/members/$query');
+  }
+
   Future<List<Map<String, dynamic>>> listSuspects({int? operationId}) async {
-    final params = <String>[];
-    if (operationId != null) params.add('operation=$operationId');
-    final query = params.isEmpty ? '' : '?${params.join('&')}';
+    final query = _buildQuery({'operation': operationId});
     return _getList('/api/operations/suspects/$query');
   }
 
-  Future<List<Map<String, dynamic>>> listOperations({String? name, String? city, bool? isClosed}) async {
-    final params = <String>[];
-    if (name != null && name.isNotEmpty) params.add('name=$name');
-    if (city != null && city.isNotEmpty) params.add('city=$city');
-    if (isClosed != null) params.add('is_closed=$isClosed');
-    final query = params.isEmpty ? '' : '?${params.join('&')}';
+  Future<PaginatedList<Map<String, dynamic>>> listSuspectsPage({
+    int? operationId,
+    int page = 1,
+    int pageSize = 20,
+  }) {
+    final query = _buildQuery({
+      'operation': operationId,
+      'page': page,
+      'page_size': pageSize,
+    });
+    return _getPaginatedList('/api/operations/suspects/$query');
+  }
+
+  Future<List<Map<String, dynamic>>> listOperations(
+      {String? name, String? city, bool? isClosed}) async {
+    final query = _buildQuery({
+      'name': name,
+      'city': city,
+      'is_closed': isClosed,
+    });
     return _getList('/api/operations/operations/$query');
+  }
+
+  Future<PaginatedList<Map<String, dynamic>>> listOperationsPage({
+    String? name,
+    String? city,
+    bool? isClosed,
+    int page = 1,
+    int pageSize = 20,
+  }) {
+    final query = _buildQuery({
+      'name': name,
+      'city': city,
+      'is_closed': isClosed,
+      'page': page,
+      'page_size': pageSize,
+    });
+    return _getPaginatedList('/api/operations/operations/$query');
   }
 
   Future<Map<String, dynamic>> getOperation(int id) async {
@@ -666,7 +816,8 @@ class ApiClient {
     }
   }
 
-  Future<List<Map<String, dynamic>>> listCategories({String? name, bool? isActive}) async {
+  Future<List<Map<String, dynamic>>> listCategories(
+      {String? name, bool? isActive}) async {
     final params = <String>[];
     if (name != null && name.isNotEmpty) params.add('search=$name');
     if (isActive != null) params.add('is_active=$isActive');
@@ -792,15 +943,37 @@ class ApiClient {
   }
 
   // Custody / Seizure Records
-  Future<List<Map<String, dynamic>>> listSeizureRecords({int? operationId, int? suspectId, String? status, String? search}) async {
-    final params = <String>[];
-    if (operationId != null) params.add('operation=$operationId');
-    if (suspectId != null) params.add('suspect=$suspectId');
-    if (status != null) params.add('status=$status');
-    if (search != null && search.isNotEmpty) params.add('search=$search');
+  Future<List<Map<String, dynamic>>> listSeizureRecords(
+      {int? operationId,
+      int? suspectId,
+      String? status,
+      String? search}) async {
+    final query = _buildQuery({
+      'operation': operationId,
+      'suspect': suspectId,
+      'status': status,
+      'search': search,
+    });
+    return _getAllPages('/api/custody/records/$query');
+  }
 
-    final query = params.isEmpty ? '' : '?${params.join('&')}';
-    return _getList('/api/custody/records/$query');
+  Future<PaginatedList<Map<String, dynamic>>> listSeizureRecordsPage({
+    int? operationId,
+    int? suspectId,
+    String? status,
+    String? search,
+    int page = 1,
+    int pageSize = 20,
+  }) {
+    final query = _buildQuery({
+      'operation': operationId,
+      'suspect': suspectId,
+      'status': status,
+      'search': search,
+      'page': page,
+      'page_size': pageSize,
+    });
+    return _getPaginatedList('/api/custody/records/$query');
   }
 
   Future<Map<String, dynamic>> getSeizureRecord(int id) async {
@@ -854,12 +1027,28 @@ class ApiClient {
     }
   }
 
-  Future<List<Map<String, dynamic>>> listSeizureItems({int? categoryId, String? identifier}) async {
-    final params = <String>[];
-    if (categoryId != null) params.add('category=$categoryId');
-    if (identifier != null && identifier.isNotEmpty) params.add('identifier=$identifier');
-    final query = params.isEmpty ? '' : '?${params.join('&')}';
-    return _getList('/api/custody/items/$query');
+  Future<List<Map<String, dynamic>>> listSeizureItems(
+      {int? categoryId, String? identifier}) async {
+    final query = _buildQuery({
+      'category': categoryId,
+      'identifier': identifier,
+    });
+    return _getAllPages('/api/custody/items/$query');
+  }
+
+  Future<PaginatedList<Map<String, dynamic>>> listSeizureItemsPage({
+    int? categoryId,
+    String? identifier,
+    int page = 1,
+    int pageSize = 20,
+  }) {
+    final query = _buildQuery({
+      'category': categoryId,
+      'identifier': identifier,
+      'page': page,
+      'page_size': pageSize,
+    });
+    return _getPaginatedList('/api/custody/items/$query');
   }
 
   Future<Map<String, dynamic>> createSeizureItem({
@@ -910,8 +1099,12 @@ class ApiClient {
       request.headers['Authorization'] = 'Bearer $_accessToken';
     }
 
-    if (identifier != null) request.fields['identifier'] = identifier;
-    if (respostasJson != null) request.fields['respostas_json'] = jsonEncode(respostasJson);
+    if (identifier != null) {
+      request.fields['identifier'] = identifier;
+    }
+    if (respostasJson != null) {
+      request.fields['respostas_json'] = jsonEncode(respostasJson);
+    }
 
     if (removeAttachmentIds != null && removeAttachmentIds.isNotEmpty) {
       request.fields['remove_attachments'] = removeAttachmentIds.join(',');
@@ -957,8 +1150,10 @@ class ApiClient {
     }
   }
 
-  Future<List<Map<String, dynamic>>> listOperationApprovalPermissions({required int operationId}) {
-    return _getList('/api/operations/approval-permissions/?operation=$operationId');
+  Future<List<Map<String, dynamic>>> listOperationApprovalPermissions(
+      {required int operationId}) {
+    return _getList(
+        '/api/operations/approval-permissions/?operation=$operationId');
   }
 
   Future<void> grantOperationApprovalPermission({
@@ -974,7 +1169,8 @@ class ApiClient {
           }),
         ));
     if (response.statusCode >= 400) {
-      throw Exception('Erro ao conceder permissão de aprovação: ${response.body}');
+      throw Exception(
+          'Erro ao conceder permissão de aprovação: ${response.body}');
     }
   }
 
@@ -983,7 +1179,8 @@ class ApiClient {
     required List<int> userIds,
   }) async {
     final response = await _sendWithAuth(() => http.post(
-          Uri.parse('$baseUrl/api/operations/approval-permissions/bulk-create/'),
+          Uri.parse(
+              '$baseUrl/api/operations/approval-permissions/bulk-create/'),
           headers: _jsonHeaders(),
           body: jsonEncode({
             'operation': operationId,
@@ -997,11 +1194,13 @@ class ApiClient {
 
   Future<void> revokeOperationApprovalPermission(int permissionId) async {
     final response = await _sendWithAuth(() => http.delete(
-          Uri.parse('$baseUrl/api/operations/approval-permissions/$permissionId/'),
+          Uri.parse(
+              '$baseUrl/api/operations/approval-permissions/$permissionId/'),
           headers: _authHeadersOnly(),
         ));
     if (response.statusCode >= 400) {
-      throw Exception('Erro ao revogar permissão de aprovação: ${response.body}');
+      throw Exception(
+          'Erro ao revogar permissão de aprovação: ${response.body}');
     }
   }
 
@@ -1015,7 +1214,9 @@ class ApiClient {
     }
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
-  Future<List<Map<String, dynamic>>> listChecklists({String? name, bool? isActive, int? categoryId}) async {
+
+  Future<List<Map<String, dynamic>>> listChecklists(
+      {String? name, bool? isActive, int? categoryId}) async {
     final params = <String>[];
     if (name != null && name.isNotEmpty) params.add('name=$name');
     if (isActive != null) params.add('is_active=$isActive');

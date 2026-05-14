@@ -3,7 +3,8 @@ import '../services/api_client.dart';
 import 'team_registration_screen.dart';
 
 class OperationTeamsScreen extends StatefulWidget {
-  const OperationTeamsScreen({super.key, required this.operationId, required this.apiClient});
+  const OperationTeamsScreen(
+      {super.key, required this.operationId, required this.apiClient});
   final int operationId;
   final ApiClient apiClient;
 
@@ -15,6 +16,9 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
   List<dynamic> _teams = [];
   List<dynamic> _operationMembers = [];
   bool _loading = true;
+  bool _loadingMoreMembers = false;
+  bool _hasNextMembersPage = false;
+  int _membersPage = 1;
 
   @override
   void initState() {
@@ -26,9 +30,14 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
     setState(() => _loading = true);
     try {
       final op = await widget.apiClient.getOperation(widget.operationId);
+      final membersPage = await widget.apiClient.listOperationMembersPage(
+        operationId: widget.operationId,
+      );
       setState(() {
         _teams = op['teams'] ?? [];
-        _operationMembers = op['members'] ?? [];
+        _operationMembers = membersPage.results;
+        _membersPage = 1;
+        _hasNextMembersPage = membersPage.hasNext;
         _loading = false;
       });
     } catch (e) {
@@ -36,20 +45,54 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
     }
   }
 
+  Future<void> _loadMoreMembers() async {
+    if (_loadingMoreMembers || !_hasNextMembersPage) return;
+
+    setState(() => _loadingMoreMembers = true);
+    try {
+      final nextPage = _membersPage + 1;
+      final membersPage = await widget.apiClient.listOperationMembersPage(
+        operationId: widget.operationId,
+        page: nextPage,
+      );
+      if (!mounted) return;
+      setState(() {
+        _operationMembers = [..._operationMembers, ...membersPage.results];
+        _membersPage = nextPage;
+        _hasNextMembersPage = membersPage.hasNext;
+        _loadingMoreMembers = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loadingMoreMembers = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content:
+                Text('ERRO AO CARREGAR MAIS INTEGRANTES: $e'.toUpperCase())),
+      );
+    }
+  }
+
   Future<void> _deleteTeam(int teamId) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('REMOVER EQUIPE', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+        title: const Text('REMOVER EQUIPE',
+            style: TextStyle(
+                fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
         content: const Text('Tem certeza que deseja remover esta equipe?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('CANCELAR', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
+            child: const Text('CANCELAR',
+                style:
+                    TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('REMOVER', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+            child: const Text('REMOVER',
+                style:
+                    TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -60,7 +103,10 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
         await widget.apiClient.deleteTeam(teamId);
         _fetchData();
       } catch (e) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro ao remover: $e'.toUpperCase())));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Erro ao remover: $e'.toUpperCase())));
+        }
       }
     }
   }
@@ -83,16 +129,23 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('REMOVER INTEGRANTES', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
-        content: Text('Deseja remover ${membershipIds.length} integrante(s) desta equipe?'),
+        title: const Text('REMOVER INTEGRANTES',
+            style: TextStyle(
+                fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+        content: Text(
+            'Deseja remover ${membershipIds.length} integrante(s) desta equipe?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('CANCELAR', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
+            child: const Text('CANCELAR',
+                style:
+                    TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('REMOVER', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+            child: const Text('REMOVER',
+                style:
+                    TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -104,17 +157,36 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
         await widget.apiClient.deleteTeamMembersBulk(membershipIds);
         _fetchData();
       } catch (e) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro ao remover integrantes: $e'.toUpperCase())));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text('Erro ao remover integrantes: $e'.toUpperCase())));
+        }
       } finally {
         _hideLoadingOverlay();
       }
     }
   }
 
-  Future<void> _manageTeamMembers(int teamId, String teamName, {required bool isAdding}) async {
+  Future<void> _manageTeamMembers(int teamId, String teamName,
+      {required bool isAdding}) async {
+    try {
+      final allMembers = await widget.apiClient.listOperationMembers(
+        operationId: widget.operationId,
+      );
+      if (mounted) {
+        setState(() {
+          _operationMembers = allMembers;
+          _hasNextMembersPage = false;
+        });
+      }
+    } catch (_) {}
+
     if (!isAdding) {
-      final members = _operationMembers.where((m) => m['team'] == teamId).toList();
-      if (members.isEmpty) return;
+      final members =
+          _operationMembers.where((m) => m['team'] == teamId).toList();
+      if (members.isEmpty) {
+        return;
+      }
 
       await showModalBottomSheet(
         context: context,
@@ -132,7 +204,10 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
                 await widget.apiClient.deleteTeamMembersBulk(selectedIds);
                 _fetchData();
               } catch (e) {
-                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro ao processar: $e'.toUpperCase())));
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text('Erro ao processar: $e'.toUpperCase())));
+                }
               } finally {
                 _hideLoadingOverlay();
               }
@@ -149,13 +224,18 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
     _showLoadingOverlay();
     try {
       final allUsers = await widget.apiClient.listUsers();
-      final opMemberUserIds = _operationMembers.map((m) => m['user'] as int).toSet();
-      final availableUsers = allUsers.where((u) => !opMemberUserIds.contains(u['id'])).toList();
+      final opMemberUserIds =
+          _operationMembers.map((m) => m['user'] as int).toSet();
+      final availableUsers =
+          allUsers.where((u) => !opMemberUserIds.contains(u['id'])).toList();
 
       _hideLoadingOverlay();
 
       if (availableUsers.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Não há agentes disponíveis no sistema para esta operação.'.toUpperCase())));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'Não há agentes disponíveis no sistema para esta operação.'
+                    .toUpperCase())));
         return;
       }
 
@@ -167,10 +247,18 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
         builder: (ctx) {
           return _MemberSelectionSheet(
             title: 'ADICIONAR À EQUIPE $teamName',
-            members: availableUsers.map((u) => {
-              'id': u['id'],
-              'user_display': '${u['first_name'] ?? ''} ${u['last_name'] ?? ''}'.trim().isEmpty ? u['username'] : '${u['first_name'] ?? ''} ${u['last_name'] ?? ''}'.trim(),
-            }).toList(),
+            members: availableUsers
+                .map((u) => {
+                      'id': u['id'],
+                      'user_display':
+                          '${u['first_name'] ?? ''} ${u['last_name'] ?? ''}'
+                                  .trim()
+                                  .isEmpty
+                              ? u['username']
+                              : '${u['first_name'] ?? ''} ${u['last_name'] ?? ''}'
+                                  .trim(),
+                    })
+                .toList(),
             onConfirm: (selectedUserIds) async {
               Navigator.pop(ctx);
               _showLoadingOverlay();
@@ -182,7 +270,10 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
                 );
                 _fetchData();
               } catch (e) {
-                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro ao processar: $e'.toUpperCase())));
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text('Erro ao processar: $e'.toUpperCase())));
+                }
               } finally {
                 _hideLoadingOverlay();
               }
@@ -194,7 +285,10 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
       );
     } catch (e) {
       _hideLoadingOverlay();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro ao carregar usuários: $e'.toUpperCase())));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('Erro ao carregar usuários: $e'.toUpperCase())));
+      }
     }
   }
 
@@ -235,16 +329,21 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
                   itemCount: _teams.length,
-                  separatorBuilder: (context, index) => const Divider(height: 1),
+                  separatorBuilder: (context, index) =>
+                      const Divider(height: 1),
                   itemBuilder: (context, index) {
                     final team = _teams[index];
                     final teamId = team['id'] as int;
-                    final members = _operationMembers.where((m) => m['team'] == teamId).toList();
+                    final members = _operationMembers
+                        .where((m) => m['team'] == teamId)
+                        .toList();
 
                     return Theme(
-                      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                      data: Theme.of(context)
+                          .copyWith(dividerColor: Colors.transparent),
                       child: ExpansionTile(
-                        tilePadding: const EdgeInsets.symmetric(vertical: 4, horizontal: 0),
+                        tilePadding: const EdgeInsets.symmetric(
+                            vertical: 4, horizontal: 0),
                         leading: Container(
                           width: 40,
                           height: 40,
@@ -252,15 +351,22 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
                             color: pcdfGold.withOpacity(0.1),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(Icons.groups_outlined, color: pcdfGold),
+                          child: const Icon(Icons.groups_outlined,
+                              color: pcdfGold),
                         ),
                         title: Text(
                           team['name'].toString().toUpperCase(),
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, letterSpacing: 1.1),
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                              letterSpacing: 1.1),
                         ),
                         subtitle: Text(
                           '${members.length} INTEGRANTES ALOCADOS',
-                          style: const TextStyle(fontSize: 10, color: Colors.grey, letterSpacing: 1.0),
+                          style: const TextStyle(
+                              fontSize: 10,
+                              color: Colors.grey,
+                              letterSpacing: 1.0),
                         ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -270,7 +376,8 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
                               onPressed: () => _editTeam(team),
                             ),
                             IconButton(
-                              icon: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
+                              icon: const Icon(Icons.delete_outline,
+                                  color: Colors.red, size: 20),
                               onPressed: () => _deleteTeam(teamId),
                             ),
                             const Icon(Icons.expand_more, color: Colors.grey),
@@ -288,33 +395,57 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                if (team['description'] != null && team['description'].isNotEmpty) ...[
+                                if (team['description'] != null &&
+                                    team['description'].isNotEmpty) ...[
                                   Text(
                                     team['description'],
-                                    style: const TextStyle(fontSize: 13, color: Colors.black87),
+                                    style: const TextStyle(
+                                        fontSize: 13, color: Colors.black87),
                                   ),
                                   const SizedBox(height: 16),
                                 ],
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     const Text(
                                       'INTEGRANTES',
-                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black54, letterSpacing: 1.1),
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.black54,
+                                          letterSpacing: 1.1),
                                     ),
                                     Row(
                                       children: [
                                         if (members.isNotEmpty)
                                           TextButton.icon(
-                                            onPressed: () => _manageTeamMembers(teamId, team['name'], isAdding: false),
-                                            icon: const Icon(Icons.remove_circle_outline, size: 16, color: Colors.red),
-                                            label: const Text('REMOVER', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.1, color: Colors.red)),
+                                            onPressed: () => _manageTeamMembers(
+                                                teamId, team['name'],
+                                                isAdding: false),
+                                            icon: const Icon(
+                                                Icons.remove_circle_outline,
+                                                size: 16,
+                                                color: Colors.red),
+                                            label: const Text('REMOVER',
+                                                style: TextStyle(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.bold,
+                                                    letterSpacing: 1.1,
+                                                    color: Colors.red)),
                                           ),
                                         TextButton.icon(
-                                          onPressed: () => _manageTeamMembers(teamId, team['name'], isAdding: true),
+                                          onPressed: () => _manageTeamMembers(
+                                              teamId, team['name'],
+                                              isAdding: true),
                                           icon: const Icon(Icons.add, size: 16),
-                                          label: const Text('ADICIONAR', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
-                                          style: TextButton.styleFrom(foregroundColor: pcdfGold),
+                                          label: const Text('ADICIONAR',
+                                              style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                  letterSpacing: 1.1)),
+                                          style: TextButton.styleFrom(
+                                              foregroundColor: pcdfGold),
                                         ),
                                       ],
                                     ),
@@ -324,37 +455,54 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
                                 if (members.isEmpty)
                                   const Padding(
                                     padding: EdgeInsets.symmetric(vertical: 8),
-                                    child: Text('NENHUM AGENTE ALOCADO', style: TextStyle(color: Colors.grey, fontSize: 11, letterSpacing: 1.0)),
+                                    child: Text('NENHUM AGENTE ALOCADO',
+                                        style: TextStyle(
+                                            color: Colors.grey,
+                                            fontSize: 11,
+                                            letterSpacing: 1.0)),
                                   )
                                 else
                                   ...members.map((m) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 8),
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          width: 32,
-                                          height: 32,
-                                          decoration: BoxDecoration(
-                                            color: Colors.black.withOpacity(0.05),
-                                            borderRadius: BorderRadius.circular(12),
-                                          ),
-                                          child: const Icon(Icons.person_outline, size: 18),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                (m['user_display'] ?? 'Usuário').toString().toUpperCase(),
-                                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                        padding:
+                                            const EdgeInsets.only(bottom: 8),
+                                        child: Row(
+                                          children: [
+                                            Container(
+                                              width: 32,
+                                              height: 32,
+                                              decoration: BoxDecoration(
+                                                color: Colors.black
+                                                    .withOpacity(0.05),
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
                                               ),
-                                            ],
-                                          ),
+                                              child: const Icon(
+                                                  Icons.person_outline,
+                                                  size: 18),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    (m['user_display'] ??
+                                                            'Usuário')
+                                                        .toString()
+                                                        .toUpperCase(),
+                                                    style: const TextStyle(
+                                                        fontSize: 12,
+                                                        fontWeight:
+                                                            FontWeight.bold),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ],
-                                    ),
-                                  )),
+                                      )),
+                                _buildLoadMoreMembersControl(pcdfGold),
                               ],
                             ),
                           ),
@@ -376,8 +524,37 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
           );
           if (result == true) _fetchData();
         },
-        label: const Text('NOVA EQUIPE', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+        label: const Text('NOVA EQUIPE',
+            style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
         icon: const Icon(Icons.add),
+      ),
+    );
+  }
+
+  Widget _buildLoadMoreMembersControl(Color gold) {
+    if (!_hasNextMembersPage) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: _loadingMoreMembers ? null : _loadMoreMembers,
+          icon: _loadingMoreMembers
+              ? SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: gold),
+                )
+              : const Icon(Icons.expand_more),
+          label: Text(
+            _loadingMoreMembers ? 'CARREGANDO...' : 'CARREGAR MAIS INTEGRANTES',
+            style: const TextStyle(
+                fontWeight: FontWeight.bold, letterSpacing: 1.0),
+          ),
+        ),
       ),
     );
   }
@@ -394,12 +571,17 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
               color: Colors.grey[100],
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(Icons.group_off_outlined, size: 40, color: Colors.grey[400]),
+            child: Icon(Icons.group_off_outlined,
+                size: 40, color: Colors.grey[400]),
           ),
           const SizedBox(height: 24),
           const Text(
             'NENHUMA EQUIPE CRIADA',
-            style: TextStyle(fontSize: 14, color: Colors.grey, fontWeight: FontWeight.bold, letterSpacing: 1.1),
+            style: TextStyle(
+                fontSize: 14,
+                color: Colors.grey,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1.1),
           ),
           const SizedBox(height: 32),
           ElevatedButton.icon(
@@ -416,7 +598,9 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
               if (result == true) _fetchData();
             },
             icon: const Icon(Icons.add),
-            label: const Text('CRIAR PRIMEIRA EQUIPE', style: TextStyle(letterSpacing: 1.1, fontWeight: FontWeight.bold)),
+            label: const Text('CRIAR PRIMEIRA EQUIPE',
+                style:
+                    TextStyle(letterSpacing: 1.1, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -460,7 +644,8 @@ class _MemberSelectionSheetState extends State<_MemberSelectionSheet> {
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.85,
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding:
+          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Column(
         children: [
           Padding(
@@ -471,7 +656,10 @@ class _MemberSelectionSheetState extends State<_MemberSelectionSheet> {
                 Expanded(
                   child: Text(
                     widget.title.toUpperCase(),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, letterSpacing: 1.2),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        letterSpacing: 1.2),
                   ),
                 ),
                 IconButton(
@@ -498,27 +686,31 @@ class _MemberSelectionSheetState extends State<_MemberSelectionSheet> {
                         borderSide: BorderSide.none,
                       ),
                     ),
-                    onChanged: (val) => setState(() => _searchQuery = val.toLowerCase()),
+                    onChanged: (val) =>
+                        setState(() => _searchQuery = val.toLowerCase()),
                   ),
                 ),
                 const SizedBox(width: 8),
                 TextButton(
-                  onPressed: filteredMembers.isEmpty ? null : () {
-                    setState(() {
-                      if (allFilteredSelected) {
-                        for (var m in filteredMembers) {
-                          _selectedIds.remove(m['id']);
-                        }
-                      } else {
-                        for (var m in filteredMembers) {
-                          _selectedIds.add(m['id']);
-                        }
-                      }
-                    });
-                  },
+                  onPressed: filteredMembers.isEmpty
+                      ? null
+                      : () {
+                          setState(() {
+                            if (allFilteredSelected) {
+                              for (var m in filteredMembers) {
+                                _selectedIds.remove(m['id']);
+                              }
+                            } else {
+                              for (var m in filteredMembers) {
+                                _selectedIds.add(m['id']);
+                              }
+                            }
+                          });
+                        },
                   child: Text(
                     allFilteredSelected ? 'DESMARCAR' : 'TODOS',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                        fontSize: 11, fontWeight: FontWeight.bold),
                   ),
                 ),
               ],
@@ -527,10 +719,13 @@ class _MemberSelectionSheetState extends State<_MemberSelectionSheet> {
           const Divider(height: 20),
           Expanded(
             child: filteredMembers.isEmpty
-                ? const Center(child: Text('NENHUM AGENTE ENCONTRADO', style: TextStyle(color: Colors.grey, fontSize: 12)))
+                ? const Center(
+                    child: Text('NENHUM AGENTE ENCONTRADO',
+                        style: TextStyle(color: Colors.grey, fontSize: 12)))
                 : ListView.separated(
                     itemCount: filteredMembers.length,
-                    separatorBuilder: (ctx, i) => const Divider(height: 1, indent: 70),
+                    separatorBuilder: (ctx, i) =>
+                        const Divider(height: 1, indent: 70),
                     itemBuilder: (ctx, i) {
                       final m = filteredMembers[i];
                       final id = m['id'] as int;
@@ -558,8 +753,11 @@ class _MemberSelectionSheetState extends State<_MemberSelectionSheet> {
                           child: const Icon(Icons.person_outline),
                         ),
                         title: Text(
-                          (m['user_display'] ?? 'Usuário').toString().toUpperCase(),
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                          (m['user_display'] ?? 'Usuário')
+                              .toString()
+                              .toUpperCase(),
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 13),
                         ),
                         controlAffinity: ListTileControlAffinity.trailing,
                       );
@@ -572,14 +770,18 @@ class _MemberSelectionSheetState extends State<_MemberSelectionSheet> {
               width: double.infinity,
               height: 50,
               child: ElevatedButton(
-                onPressed: _selectedIds.isEmpty ? null : () => widget.onConfirm(_selectedIds.toList()),
+                onPressed: _selectedIds.isEmpty
+                    ? null
+                    : () => widget.onConfirm(_selectedIds.toList()),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: widget.confirmColor,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
                 child: Text(
                   '${widget.confirmLabel} ${_selectedIds.length} SELECIONADO(S)',
-                  style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, letterSpacing: 1.1),
                 ),
               ),
             ),

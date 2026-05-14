@@ -18,7 +18,7 @@ class UserViewSet(
     mixins.UpdateModelMixin,
     viewsets.GenericViewSet,
 ):
-    queryset = User.objects.all().order_by("username")
+    queryset = User.objects.all().order_by("username", "id")
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -47,7 +47,7 @@ class UserViewSet(
                 operation_approval_permissions__operation_id=exclude_operation_permission
             )
 
-        return queryset
+        return queryset.order_by("username", "id")
 
     def get_permissions(self):
         if self.action == "me":
@@ -67,6 +67,6 @@ class UserViewSet(
     @action(detail=True, methods=["get"])
     def memberships(self, request, pk=None):
         user = self.get_object()
-        memberships = OperationMember.objects.filter(user=user).select_related("operation")
+        memberships = OperationMember.objects.filter(user=user).select_related("operation").order_by("operation_id", "id")
         serializer = OperationMemberSerializer(memberships, many=True)
         return Response(serializer.data)

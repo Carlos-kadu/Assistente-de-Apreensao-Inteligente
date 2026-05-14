@@ -13,7 +13,7 @@ from apps.documents.services.pdf import SeizurePdfBuilder
 
 
 class GeneratedDocumentViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = GeneratedDocument.objects.select_related("seizure_record", "generated_by").all()
+    queryset = GeneratedDocument.objects.select_related("seizure_record", "generated_by").order_by("-generated_at", "-id")
     serializer_class = GeneratedDocumentSerializer
 
 

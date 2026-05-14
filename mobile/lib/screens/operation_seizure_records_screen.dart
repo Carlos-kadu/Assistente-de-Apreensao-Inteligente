@@ -15,12 +15,18 @@ class OperationSeizureRecordsScreen extends StatefulWidget {
   final ApiClient apiClient;
 
   @override
-  State<OperationSeizureRecordsScreen> createState() => _OperationSeizureRecordsScreenState();
+  State<OperationSeizureRecordsScreen> createState() =>
+      _OperationSeizureRecordsScreenState();
 }
 
-class _OperationSeizureRecordsScreenState extends State<OperationSeizureRecordsScreen> {
+class _OperationSeizureRecordsScreenState
+    extends State<OperationSeizureRecordsScreen> {
   List<Map<String, dynamic>> _records = [];
   bool _loading = true;
+  bool _loadingMore = false;
+  bool _hasNextPage = false;
+  int _page = 1;
+  int _totalRecords = 0;
   String? _statusFilter;
   final TextEditingController _searchController = TextEditingController();
   Timer? _debounce;
@@ -50,24 +56,19 @@ class _OperationSeizureRecordsScreenState extends State<OperationSeizureRecordsS
     try {
       // API needs to support 'search' for suspect name and 'status'
       // We already added 'search' (for suspect name) and 'status' is supported in backend
-      final params = <String, String>{};
-      if (_statusFilter != null) params['status'] = _statusFilter!;
-      if (_searchController.text.isNotEmpty) params['search'] = _searchController.text;
-
-      // Updating ApiClient call to use filters if available,
-      // otherwise we can filter locally or update ApiClient.
-      // For now, let's assume ApiClient listSeizureRecords can take these.
-      // I'll update ApiClient.listSeizureRecords below.
-
-      final data = await widget.apiClient.listSeizureRecords(
+      final page = await widget.apiClient.listSeizureRecordsPage(
         operationId: widget.operationId,
         status: _statusFilter,
-        search: _searchController.text.isNotEmpty ? _searchController.text : null,
+        search:
+            _searchController.text.isNotEmpty ? _searchController.text : null,
       );
 
       if (!mounted) return;
       setState(() {
-        _records = data;
+        _records = page.results;
+        _page = 1;
+        _totalRecords = page.count;
+        _hasNextPage = page.hasNext;
         _loading = false;
       });
     } catch (e) {
@@ -75,6 +76,38 @@ class _OperationSeizureRecordsScreenState extends State<OperationSeizureRecordsS
       setState(() => _loading = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('ERRO AO CARREGAR AUTOS: $e'.toUpperCase())),
+      );
+    }
+  }
+
+  Future<void> _loadMoreRecords() async {
+    if (_loadingMore || !_hasNextPage) return;
+
+    setState(() => _loadingMore = true);
+    try {
+      final nextPage = _page + 1;
+      final page = await widget.apiClient.listSeizureRecordsPage(
+        operationId: widget.operationId,
+        status: _statusFilter,
+        search:
+            _searchController.text.isNotEmpty ? _searchController.text : null,
+        page: nextPage,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _records = [..._records, ...page.results];
+        _page = nextPage;
+        _totalRecords = page.count;
+        _hasNextPage = page.hasNext;
+        _loadingMore = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loadingMore = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text('ERRO AO CARREGAR MAIS AUTOS: $e'.toUpperCase())),
       );
     }
   }
@@ -97,9 +130,12 @@ class _OperationSeizureRecordsScreenState extends State<OperationSeizureRecordsS
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('EXCLUIR AUTO'),
-        content: const Text('Deseja realmente excluir este auto de apreensão? Esta ação não pode ser desfeita.'),
+        content: const Text(
+            'Deseja realmente excluir este auto de apreensão? Esta ação não pode ser desfeita.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('CANCELAR')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('CANCELAR')),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
@@ -137,7 +173,8 @@ class _OperationSeizureRecordsScreenState extends State<OperationSeizureRecordsS
           _buildFilters(pcdfGold),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator(color: pcdfGold))
+                ? const Center(
+                    child: CircularProgressIndicator(color: pcdfGold))
                 : RefreshIndicator(
                     onRefresh: _fetchRecords,
                     child: _records.isEmpty
@@ -145,20 +182,27 @@ class _OperationSeizureRecordsScreenState extends State<OperationSeizureRecordsS
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.assignment_late_outlined, size: 64, color: Colors.grey.shade300),
+                                Icon(Icons.assignment_late_outlined,
+                                    size: 64, color: Colors.grey.shade300),
                                 const SizedBox(height: 16),
                                 Text(
                                   'NENHUM AUTO ENCONTRADO',
-                                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey.shade500),
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.grey.shade500),
                                 ),
                               ],
                             ),
                           )
                         : ListView.separated(
                             padding: const EdgeInsets.all(16),
-                            itemCount: _records.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 12),
+                            itemCount: _records.length + 1,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 12),
                             itemBuilder: (context, index) {
+                              if (index == _records.length) {
+                                return _buildLoadMoreControl(pcdfGold);
+                              }
                               final record = _records[index];
                               return _buildRecordCard(record, pcdfGold);
                             },
@@ -182,7 +226,46 @@ class _OperationSeizureRecordsScreenState extends State<OperationSeizureRecordsS
         },
         backgroundColor: pcdfGold,
         icon: const Icon(Icons.assignment_add),
-        label: const Text('NOVO AUTO', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+        label: const Text('NOVO AUTO',
+            style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+      ),
+    );
+  }
+
+  Widget _buildLoadMoreControl(Color gold) {
+    if (!_hasNextPage) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(
+            'EXIBINDO ${_records.length} DE $_totalRecords AUTOS',
+            style: TextStyle(
+              color: Colors.grey.shade600,
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.0,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: _loadingMore ? null : _loadMoreRecords,
+        icon: _loadingMore
+            ? SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2, color: gold),
+              )
+            : const Icon(Icons.expand_more),
+        label: Text(
+          _loadingMore ? 'CARREGANDO...' : 'CARREGAR MAIS AUTOS',
+          style:
+              const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.0),
+        ),
       ),
     );
   }
@@ -200,11 +283,18 @@ class _OperationSeizureRecordsScreenState extends State<OperationSeizureRecordsS
               hintText: 'BUSCAR POR NOME DO ALVO...',
               prefixIcon: const Icon(Icons.search, size: 20),
               suffixIcon: _searchController.text.isNotEmpty
-                ? IconButton(icon: const Icon(Icons.clear, size: 20), onPressed: () { _searchController.clear(); _fetchRecords(); })
-                : null,
+                  ? IconButton(
+                      icon: const Icon(Icons.clear, size: 20),
+                      onPressed: () {
+                        _searchController.clear();
+                        _fetchRecords();
+                      })
+                  : null,
               filled: true,
               fillColor: Colors.grey.shade100,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+              border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none),
               contentPadding: EdgeInsets.zero,
             ),
           ),
@@ -233,11 +323,12 @@ class _OperationSeizureRecordsScreenState extends State<OperationSeizureRecordsS
     const pcdfGold = Color(0xFFBEA55A);
 
     return ChoiceChip(
-      label: Text(label, style: TextStyle(
-        fontSize: 10,
-        fontWeight: FontWeight.bold,
-        color: isSelected ? Colors.white : Colors.grey.shade700,
-      )),
+      label: Text(label,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.bold,
+            color: isSelected ? Colors.white : Colors.grey.shade700,
+          )),
       selected: isSelected,
       onSelected: (selected) {
         setState(() => _statusFilter = selected ? value : null);
@@ -252,12 +343,17 @@ class _OperationSeizureRecordsScreenState extends State<OperationSeizureRecordsS
   }
 
   Widget _buildRecordCard(Map<String, dynamic> record, Color gold) {
-    final suspectDisplay = (record['suspect_display'] as Map<String, dynamic>?)?['name']?.toString() ?? 'NÃO IDENTIFICADO';
+    final suspectDisplay =
+        (record['suspect_display'] as Map<String, dynamic>?)?['name']
+                ?.toString() ??
+            'NÃO IDENTIFICADO';
     final status = record['status']?.toString() ?? 'DRAFT';
     final itemsCount = (record['items_count'] as int?) ?? 0;
     final id = record['id'] as int;
     final date = DateTime.tryParse(record['created_at']?.toString() ?? '');
-    final dateStr = date != null ? '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}' : '-';
+    final dateStr = date != null
+        ? '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}'
+        : '-';
 
     Color statusColor;
     String statusLabel;
@@ -294,7 +390,10 @@ class _OperationSeizureRecordsScreenState extends State<OperationSeizureRecordsS
                   children: [
                     Text(
                       suspectDisplay.toUpperCase(),
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, letterSpacing: 0.3),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          letterSpacing: 0.3),
                     ),
                     const SizedBox(height: 8),
                     Row(
@@ -302,17 +401,24 @@ class _OperationSeizureRecordsScreenState extends State<OperationSeizureRecordsS
                         Container(
                           width: 8,
                           height: 8,
-                          decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
+                          decoration: BoxDecoration(
+                              color: statusColor, shape: BoxShape.circle),
                         ),
                         const SizedBox(width: 6),
                         Text(
                           statusLabel,
-                          style: TextStyle(color: statusColor, fontSize: 10, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                              color: statusColor,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(width: 12),
                         Text(
                           '$dateStr • $itemsCount ITENS',
-                          style: TextStyle(color: Colors.grey.shade600, fontSize: 10, fontWeight: FontWeight.w500),
+                          style: TextStyle(
+                              color: Colors.grey.shade600,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w500),
                         ),
                       ],
                     ),
@@ -324,7 +430,8 @@ class _OperationSeizureRecordsScreenState extends State<OperationSeizureRecordsS
                 children: [
                   if (status != 'CLOSED')
                     IconButton(
-                      icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
+                      icon: const Icon(Icons.delete_outline,
+                          color: Colors.redAccent, size: 20),
                       onPressed: () => _deleteRecord(id),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),

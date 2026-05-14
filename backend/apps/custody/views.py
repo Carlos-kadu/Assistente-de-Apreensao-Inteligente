@@ -18,7 +18,7 @@ from asgiref.sync import async_to_sync
 class SeizureRecordViewSet(viewsets.ModelViewSet):
     queryset = SeizureRecord.objects.select_related("operation", "suspect", "created_by", "approved_by").prefetch_related(
         "items__form_template"
-    ).all()
+    ).order_by("-created_at", "-id")
     serializer_class = SeizureRecordSerializer
 
     def get_queryset(self):
@@ -36,7 +36,7 @@ class SeizureRecordViewSet(viewsets.ModelViewSet):
             queryset = queryset.filter(status=status)
         if search:
             queryset = queryset.filter(suspect__name__icontains=search)
-        return queryset
+        return queryset.order_by("-created_at", "-id")
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user if self.request.user.is_authenticated else None)
@@ -79,7 +79,12 @@ class SeizureRecordViewSet(viewsets.ModelViewSet):
 
 
 class SeizureItemViewSet(viewsets.ModelViewSet):
-    queryset = SeizureItem.objects.select_related("seizure_record", "form_template", "seizure_record__operation", "seizure_record__suspect").all()
+    queryset = SeizureItem.objects.select_related(
+        "seizure_record",
+        "form_template",
+        "seizure_record__operation",
+        "seizure_record__suspect",
+    ).order_by("-created_at", "-id")
     serializer_class = SeizureItemSerializer
 
     def get_queryset(self):
@@ -95,7 +100,7 @@ class SeizureItemViewSet(viewsets.ModelViewSet):
         if identifier:
             queryset = queryset.filter(identifier__icontains=identifier)
 
-        return queryset.order_by("-created_at")
+        return queryset.order_by("-created_at", "-id")
 
     def perform_create(self, serializer):
         seizure_record = serializer.validated_data.get("seizure_record")

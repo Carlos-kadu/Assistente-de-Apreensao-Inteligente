@@ -21,7 +21,8 @@ class SeizureRecordEditorScreen extends StatefulWidget {
   final int? initialSuspectId;
 
   @override
-  State<SeizureRecordEditorScreen> createState() => _SeizureRecordEditorScreenState();
+  State<SeizureRecordEditorScreen> createState() =>
+      _SeizureRecordEditorScreenState();
 }
 
 class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
@@ -48,7 +49,8 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
   }
 
   Future<void> _fetchRecord() async {
-    final seizureRecordId = widget.seizureRecordId ?? (_record != null ? _record!['id'] as int : null);
+    final seizureRecordId = widget.seizureRecordId ??
+        (_record != null ? _record!['id'] as int : null);
     if (seizureRecordId == null) return;
     setState(() => _loading = true);
     try {
@@ -94,7 +96,8 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
     final operationId = widget.operationId;
     if (operationId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('NÃO FOI POSSÍVEL IDENTIFICAR A OPERAÇÃO DO AUTO')),
+        const SnackBar(
+            content: Text('NÃO FOI POSSÍVEL IDENTIFICAR A OPERAÇÃO DO AUTO')),
       );
       return null;
     }
@@ -178,7 +181,8 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (context) => _ItemSearchSheet(apiClient: widget.apiClient),
     );
 
@@ -193,9 +197,11 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
           targetRecordId: widget.seizureRecordId ?? _record!['id'],
         );
 
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('DADOS DO ITEM IMPORTADOS COM SUCESSO')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('DADOS DO ITEM IMPORTADOS COM SUCESSO')));
       } catch (e) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ERRO AO RESGATAR: $e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('ERRO AO RESGATAR: $e')));
       } finally {
         setState(() => _loading = false);
       }
@@ -207,7 +213,8 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
     if (operationId == null) return;
     setState(() => _loadingSuspects = true);
     try {
-      final data = await widget.apiClient.listSuspects(operationId: operationId);
+      final data =
+          await widget.apiClient.listSuspects(operationId: operationId);
       if (!mounted) return;
       setState(() {
         _suspects = data;
@@ -216,7 +223,8 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _loadingSuspects = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro ao carregar suspeitos: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro ao carregar suspeitos: $e')));
     }
   }
 
@@ -235,7 +243,8 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setModalState) {
@@ -244,7 +253,9 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
               final name = (s['name'] ?? '').toString().toLowerCase();
               final nick = (s['nickname'] ?? '').toString().toLowerCase();
               final cpf = (s['cpf'] ?? '').toString().toLowerCase();
-              return name.contains(_suspectQuery) || nick.contains(_suspectQuery) || cpf.contains(_suspectQuery);
+              return name.contains(_suspectQuery) ||
+                  nick.contains(_suspectQuery) ||
+                  cpf.contains(_suspectQuery);
             }).toList();
 
             return Container(
@@ -253,15 +264,23 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
               child: Column(
                 children: [
                   const SizedBox(height: 12),
-                  Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2))),
+                  Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                          color: Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(2))),
                   const SizedBox(height: 16),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('SELECIONAR ALVO VINCULADO', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                      const Text('SELECIONAR ALVO VINCULADO',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 16)),
                       TextButton.icon(
                         onPressed: () async {
-                          final operationId = (_record?['operation'] as int?) ?? widget.operationId;
+                          final operationId = (_record?['operation'] as int?) ??
+                              widget.operationId;
                           if (operationId == null) return;
 
                           final result = await Navigator.push(
@@ -274,34 +293,43 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
                             ),
                           );
 
-                          if (result != null && result is Map<String, dynamic>) {
+                          if (result != null &&
+                              result is Map<String, dynamic>) {
                             // Add new suspect to local list so header can find the name
                             setState(() {
                               _suspects.insert(0, result);
                             });
 
                             // New suspect created!
-                            if (widget.seizureRecordId == null && _record == null) {
-                              setState(() => _draftSuspectId = result['id'] as int);
+                            if (widget.seizureRecordId == null &&
+                                _record == null) {
+                              setState(
+                                  () => _draftSuspectId = result['id'] as int);
                               if (!mounted) return;
                               Navigator.pop(context);
                               return;
                             }
                             final id = widget.seizureRecordId ?? _record!['id'];
                             try {
-                              await widget.apiClient.updateSeizureRecord(id: id, suspectId: result['id'] as int);
+                              await widget.apiClient.updateSeizureRecord(
+                                  id: id, suspectId: result['id'] as int);
                               if (!mounted) return;
                               Navigator.pop(context);
                               await _fetchRecord();
                             } catch (e) {
                               if (!mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro ao vincular novo suspeito: $e')));
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                  content: Text(
+                                      'Erro ao vincular novo suspeito: $e')));
                             }
                           }
                         },
                         icon: const Icon(Icons.add, size: 18),
-                        label: const Text('NOVO ALVO', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                        style: TextButton.styleFrom(foregroundColor: const Color(0xFFBEA55A)),
+                        label: const Text('NOVO ALVO',
+                            style: TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.bold)),
+                        style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFFBEA55A)),
                       ),
                     ],
                   ),
@@ -310,10 +338,13 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 8.0),
                     child: TextField(
                       decoration: InputDecoration(
-                        hintText: 'Pesquisar suspeito por nome, apelido ou documento',
+                        hintText:
+                            'Pesquisar suspeito por nome, apelido ou documento',
                         prefixIcon: const Icon(Icons.search),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 14),
                       ),
                       onChanged: (v) {
                         setModalState(() {
@@ -329,54 +360,89 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
                             children: [
                               ListTile(
                                 onTap: () async {
-                                  if (widget.seizureRecordId == null && _record == null) {
+                                  if (widget.seizureRecordId == null &&
+                                      _record == null) {
                                     setState(() => _draftSuspectId = null);
                                     Navigator.pop(context);
                                     return;
                                   }
-                                  final id = widget.seizureRecordId ?? _record!['id'];
+                                  final id =
+                                      widget.seizureRecordId ?? _record!['id'];
                                   try {
-                                    await widget.apiClient.updateSeizureRecord(id: id, clearSuspect: true);
+                                    await widget.apiClient.updateSeizureRecord(
+                                        id: id, clearSuspect: true);
                                     if (!mounted) return;
                                     Navigator.pop(context);
                                     await _fetchRecord();
                                   } catch (e) {
                                     if (!mounted) return;
-                                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro ao desvincular suspeito: $e')));
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                            content: Text(
+                                                'Erro ao desvincular suspeito: $e')));
                                   }
                                 },
-                                leading: const CircleAvatar(backgroundColor: Colors.grey, child: Icon(Icons.person_outline, color: Colors.white)),
-                                title: const Text('NÃO IDENTIFICADO', style: TextStyle(fontWeight: FontWeight.bold)),
+                                leading: const CircleAvatar(
+                                    backgroundColor: Colors.grey,
+                                    child: Icon(Icons.person_outline,
+                                        color: Colors.white)),
+                                title: const Text('NÃO IDENTIFICADO',
+                                    style:
+                                        TextStyle(fontWeight: FontWeight.bold)),
                               ),
                               const Divider(),
                               if (filtered.isEmpty)
                                 Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 24.0),
-                                  child: Center(child: Text('Nenhum suspeito encontrado', style: TextStyle(color: Colors.grey.shade600))),
+                                  padding: const EdgeInsets.symmetric(
+                                      vertical: 24.0),
+                                  child: Center(
+                                      child: Text('Nenhum suspeito encontrado',
+                                          style: TextStyle(
+                                              color: Colors.grey.shade600))),
                                 )
                               else
                                 ...filtered.map((s) {
                                   return ListTile(
                                     onTap: () async {
-                                      if (widget.seizureRecordId == null && _record == null) {
-                                        setState(() => _draftSuspectId = s['id'] as int);
+                                      if (widget.seizureRecordId == null &&
+                                          _record == null) {
+                                        setState(() =>
+                                            _draftSuspectId = s['id'] as int);
                                         Navigator.pop(context);
                                         return;
                                       }
-                                      final id = widget.seizureRecordId ?? _record!['id'];
+                                      final id = widget.seizureRecordId ??
+                                          _record!['id'];
                                       try {
-                                        await widget.apiClient.updateSeizureRecord(id: id, suspectId: s['id'] as int);
+                                        await widget.apiClient
+                                            .updateSeizureRecord(
+                                                id: id,
+                                                suspectId: s['id'] as int);
                                         if (!mounted) return;
                                         Navigator.pop(context);
                                         await _fetchRecord();
                                       } catch (e) {
                                         if (!mounted) return;
-                                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro ao vincular suspeito: $e')));
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(SnackBar(
+                                                content: Text(
+                                                    'Erro ao vincular suspeito: $e')));
                                       }
                                     },
-                                    leading: CircleAvatar(backgroundColor: Colors.white, child: const Icon(Icons.person, color: Colors.black)),
-                                    title: Text(s['name']?.toString().toUpperCase() ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
-                                    subtitle: Text('${s['nickname'] ?? 'SEM APELIDO'} • ${s['cpf'] ?? 'SEM DOCUMENTO'}'.toUpperCase(), style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                                    leading: CircleAvatar(
+                                        backgroundColor: Colors.white,
+                                        child: const Icon(Icons.person,
+                                            color: Colors.black)),
+                                    title: Text(
+                                        s['name']?.toString().toUpperCase() ??
+                                            '',
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.bold)),
+                                    subtitle: Text(
+                                        '${s['nickname'] ?? 'SEM APELIDO'} • ${s['cpf'] ?? 'SEM DOCUMENTO'}'
+                                            .toUpperCase(),
+                                        style: const TextStyle(
+                                            fontSize: 10, color: Colors.grey)),
                                   );
                                 }).toList(),
                             ],
@@ -432,39 +498,55 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
                               children: [
                                 const Text(
                                   'ITENS DO AUTO (CHECKLISTS)',
-                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.2),
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.grey,
+                                      letterSpacing: 1.2),
                                 ),
                                 TextButton.icon(
                                   onPressed: _addItem,
                                   icon: const Icon(Icons.add, size: 16),
-                                  label: const Text('ADICIONAR ITEM', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                                  style: TextButton.styleFrom(foregroundColor: pcdfGold),
+                                  label: const Text('ADICIONAR ITEM',
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold)),
+                                  style: TextButton.styleFrom(
+                                      foregroundColor: pcdfGold),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 12),
                             if (items.isEmpty)
                               Container(
-                                padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+                                padding: const EdgeInsets.symmetric(
+                                    vertical: 40, horizontal: 20),
                                 decoration: BoxDecoration(
                                   color: Colors.grey.shade50,
                                   borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: Colors.grey.shade200, style: BorderStyle.none),
+                                  border: Border.all(
+                                      color: Colors.grey.shade200,
+                                      style: BorderStyle.none),
                                 ),
                                 child: Column(
                                   children: [
-                                    Icon(Icons.assignment_outlined, size: 48, color: Colors.grey.shade300),
+                                    Icon(Icons.assignment_outlined,
+                                        size: 48, color: Colors.grey.shade300),
                                     const SizedBox(height: 16),
                                     Text(
                                       'NENHUM ITEM ADICIONADO AINDA.',
                                       textAlign: TextAlign.center,
-                                      style: TextStyle(fontWeight: FontWeight.w600, color: Colors.grey.shade500),
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.grey.shade500),
                                     ),
                                     const SizedBox(height: 8),
                                     Text(
                                       'ADICIONE CHECKLISTS PARA COMPOR ESTE AUTO.',
                                       textAlign: TextAlign.center,
-                                      style: TextStyle(fontSize: 11, color: Colors.grey.shade400),
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.grey.shade400),
                                     ),
                                   ],
                                 ),
@@ -472,7 +554,8 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
                             else
                               ...(items.asMap().entries.map((entry) {
                                 final index = entry.key + 1;
-                                final item = entry.value as Map<String, dynamic>;
+                                final item =
+                                    entry.value as Map<String, dynamic>;
                                 return _buildItemCard(index, item, pcdfGold);
                               })),
                             const SizedBox(height: 24),
@@ -500,7 +583,8 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
   }
 
   Widget _buildItemCard(int index, Map<String, dynamic> item, Color pcdfGold) {
-    final respuestas = item['respostas_json']?['respostas'] as Map<String, dynamic>? ?? {};
+    final respuestas =
+        item['respostas_json']?['respostas'] as Map<String, dynamic>? ?? {};
     // Extract a brief summary of responses (first 2-3 fields)
     final summary = respuestas.entries
         .where((e) => e.value != null && e.value.toString().isNotEmpty)
@@ -517,7 +601,10 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: Colors.grey.shade200),
           boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 4, offset: const Offset(0, 2)),
+            BoxShadow(
+                color: Colors.black.withOpacity(0.02),
+                blurRadius: 4,
+                offset: const Offset(0, 2)),
           ],
         ),
         child: Row(
@@ -533,7 +620,8 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
               alignment: Alignment.center,
               child: Text(
                 '$index',
-                style: TextStyle(fontWeight: FontWeight.bold, color: pcdfGold, fontSize: 12),
+                style: TextStyle(
+                    fontWeight: FontWeight.bold, color: pcdfGold, fontSize: 12),
               ),
             ),
             const SizedBox(width: 16),
@@ -543,14 +631,19 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
                 children: [
                   Text(
                     '${(item['form_name'] ?? 'CHECKLIST').toString().toUpperCase()} (V${item['form_version'] ?? 1})',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 13),
                   ),
-                  if (item['identifier'] != null && item['identifier'].toString().isNotEmpty)
+                  if (item['identifier'] != null &&
+                      item['identifier'].toString().isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
                       child: Text(
                         'ID: ${item['identifier'].toString().toUpperCase()}',
-                        style: TextStyle(fontSize: 10, color: pcdfGold, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                            fontSize: 10,
+                            color: pcdfGold,
+                            fontWeight: FontWeight.bold),
                       ),
                     ),
                   if (summary.isNotEmpty)
@@ -558,7 +651,10 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
                         summary.toUpperCase(),
-                        style: const TextStyle(fontSize: 9, color: Colors.grey, overflow: TextOverflow.ellipsis),
+                        style: const TextStyle(
+                            fontSize: 9,
+                            color: Colors.grey,
+                            overflow: TextOverflow.ellipsis),
                         maxLines: 1,
                       ),
                     ),
@@ -571,14 +667,19 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
               ),
             ),
             IconButton(
-              icon: const Icon(Icons.edit_outlined, color: Colors.grey, size: 20),
+              icon:
+                  const Icon(Icons.edit_outlined, color: Colors.grey, size: 20),
               onPressed: () async {
-                final operationId = (_record?['operation'] as int?) ?? widget.operationId;
+                final operationId =
+                    (_record?['operation'] as int?) ?? widget.operationId;
                 if (operationId == null) return;
 
                 // Get full checklist structure
-                final checklists = await widget.apiClient.listChecklists(name: item['form_name']);
-                final checklist = checklists.firstWhere((c) => c['name'] == item['form_name'], orElse: () => {});
+                final checklists = await widget.apiClient
+                    .listChecklists(name: item['form_name']);
+                final checklist = checklists.firstWhere(
+                    (c) => c['name'] == item['form_name'],
+                    orElse: () => {});
 
                 if (!mounted) return;
                 await Navigator.push(
@@ -610,7 +711,10 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, -5)),
+          BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 10,
+              offset: const Offset(0, -5)),
         ],
       ),
       child: SafeArea(
@@ -622,14 +726,18 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
             style: ElevatedButton.styleFrom(
               backgroundColor: pcdfGold,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
               elevation: 0,
             ),
             child: _savingRecord
                 ? const CircularProgressIndicator(color: Colors.white)
                 : Text(
-                    _record == null ? 'SALVAR AUTO DE APREENSÃO' : 'FINALIZAR EDIÇÃO',
-                    style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1),
+                    _record == null
+                        ? 'SALVAR AUTO DE APREENSÃO'
+                        : 'FINALIZAR EDIÇÃO',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, letterSpacing: 1.1),
                   ),
           ),
         ),
@@ -641,19 +749,29 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
     final record = _record;
     final operationName = record == null
         ? 'NOVA OPERAÇÃO'
-        : (record['operation_display'] as Map<String, dynamic>?)?['name']?.toString() ?? 'OPERAÇÃO';
+        : (record['operation_display'] as Map<String, dynamic>?)?['name']
+                ?.toString() ??
+            'OPERAÇÃO';
 
     final suspectName = record == null
         ? (_suspects.isNotEmpty
-            ? (_suspects.firstWhere(
-                (s) => s['id'] == _draftSuspectId,
-                orElse: () => {'name': 'NÃO IDENTIFICADO'},
-              )['name']?.toString() ?? 'NÃO IDENTIFICADO')
+            ? (_suspects
+                    .firstWhere(
+                      (s) => s['id'] == _draftSuspectId,
+                      orElse: () => {'name': 'NÃO IDENTIFICADO'},
+                    )['name']
+                    ?.toString() ??
+                'NÃO IDENTIFICADO')
             : 'NÃO IDENTIFICADO')
-        : (record['suspect_display'] as Map<String, dynamic>?)?['name']?.toString() ?? 'NÃO IDENTIFICADO';
+        : (record['suspect_display'] as Map<String, dynamic>?)?['name']
+                ?.toString() ??
+            'NÃO IDENTIFICADO';
 
-    final status = record == null ? 'RASCUNHO' : _translateStatus(record['status']?.toString());
-    final itemsCount = record == null ? 0 : (record['items'] as List? ?? []).length;
+    final status = record == null
+        ? 'RASCUNHO'
+        : _translateStatus(record['status']?.toString());
+    final itemsCount =
+        record == null ? 0 : (record['items'] as List? ?? []).length;
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -676,7 +794,10 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
               Expanded(
                 child: Text(
                   operationName.toUpperCase(),
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
+                  style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey),
                 ),
               ),
             ],
@@ -708,9 +829,15 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('ALVO VINCULADO', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey.shade500)),
+                        Text('ALVO VINCULADO',
+                            style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.grey.shade500)),
                         const SizedBox(height: 2),
-                        Text(suspectName.toUpperCase(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                        Text(suspectName.toUpperCase(),
+                            style: const TextStyle(
+                                fontSize: 13, fontWeight: FontWeight.bold)),
                       ],
                     ),
                   ),
@@ -742,7 +869,8 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
       ),
       child: Text(
         label.toUpperCase(),
-        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.black87),
+        style: const TextStyle(
+            fontSize: 10, fontWeight: FontWeight.bold, color: Colors.black87),
       ),
     );
   }
@@ -764,6 +892,10 @@ class _ItemSearchSheetState extends State<_ItemSearchSheet> {
   List<Map<String, dynamic>> _categories = [];
   int? _selectedCategory;
   bool _searching = false;
+  bool _loadingMore = false;
+  bool _hasNextPage = false;
+  int _page = 1;
+  int _totalItems = 0;
   Timer? _debounce;
 
   @override
@@ -798,15 +930,48 @@ class _ItemSearchSheetState extends State<_ItemSearchSheet> {
   Future<void> _doSearch() async {
     setState(() => _searching = true);
     try {
-      final results = await widget.apiClient.listSeizureItems(
+      final page = await widget.apiClient.listSeizureItemsPage(
         categoryId: _selectedCategory,
         identifier: _searchController.text.trim(),
       );
-      setState(() => _items = results);
+      setState(() {
+        _items = page.results;
+        _page = 1;
+        _totalItems = page.count;
+        _hasNextPage = page.hasNext;
+      });
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro na busca: $e')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Erro na busca: $e')));
     } finally {
       setState(() => _searching = false);
+    }
+  }
+
+  Future<void> _loadMoreItems() async {
+    if (_loadingMore || !_hasNextPage) return;
+
+    setState(() => _loadingMore = true);
+    try {
+      final nextPage = _page + 1;
+      final page = await widget.apiClient.listSeizureItemsPage(
+        categoryId: _selectedCategory,
+        identifier: _searchController.text.trim(),
+        page: nextPage,
+      );
+      if (!mounted) return;
+      setState(() {
+        _items = [..._items, ...page.results];
+        _page = nextPage;
+        _totalItems = page.count;
+        _hasNextPage = page.hasNext;
+        _loadingMore = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loadingMore = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro ao carregar mais itens: $e')));
     }
   }
 
@@ -817,17 +982,19 @@ class _ItemSearchSheetState extends State<_ItemSearchSheet> {
       padding: const EdgeInsets.all(20),
       child: Column(
         children: [
-          const Text('BUSCAR ITEM CADASTRADO', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+          const Text('BUSCAR ITEM CADASTRADO',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
           const SizedBox(height: 16),
           DropdownButtonFormField<int?>(
             value: _selectedCategory,
             decoration: const InputDecoration(labelText: 'CATEGORIA DO OBJETO'),
             items: [
-              const DropdownMenuItem(value: null, child: Text('TODAS AS CATEGORIAS')),
+              const DropdownMenuItem(
+                  value: null, child: Text('TODAS AS CATEGORIAS')),
               ..._categories.map((c) => DropdownMenuItem(
-                value: c['id'] as int,
-                child: Text(c['name'].toString().toUpperCase()),
-              )),
+                    value: c['id'] as int,
+                    child: Text(c['name'].toString().toUpperCase()),
+                  )),
             ],
             onChanged: (val) => setState(() => _selectedCategory = val),
           ),
@@ -837,34 +1004,88 @@ class _ItemSearchSheetState extends State<_ItemSearchSheet> {
             onChanged: _onSearchChanged,
             decoration: InputDecoration(
               hintText: 'Pesquisar por IMEI, Placa ou Serial...',
-              suffixIcon: IconButton(icon: const Icon(Icons.search), onPressed: _doSearch),
+              suffixIcon: IconButton(
+                  icon: const Icon(Icons.search), onPressed: _doSearch),
             ),
           ),
           const SizedBox(height: 16),
           Expanded(
             child: _searching
-              ? const Center(child: CircularProgressIndicator())
-              : _items.isEmpty
-                ? const Center(child: Text('Nenhum item encontrado com estes critérios.'))
-                : ListView.builder(
-                    itemCount: _items.length,
-                    itemBuilder: (context, index) {
-                      final item = _items[index];
-                      return ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: const Color(0xFFBEA55A).withOpacity(0.1),
-                          child: const Icon(Icons.inventory_2_outlined, color: Color(0xFFBEA55A), size: 20),
-                        ),
-                        title: Text((item['form_name'] ?? 'ITEM').toUpperCase(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                        subtitle: Text('ID: ${item['identifier'] ?? 'SEM IDENTIFICADOR'}\nAPREENDIDO EM: ${item['created_at'].toString().split('T')[0]}', style: const TextStyle(fontSize: 10)),
-                        trailing: const Icon(Icons.copy_all),
-                        isThreeLine: true,
-                        onTap: () => Navigator.pop(context, item),
-                      );
-                    },
-                  ),
+                ? const Center(child: CircularProgressIndicator())
+                : _items.isEmpty
+                    ? const Center(
+                        child:
+                            Text('Nenhum item encontrado com estes critérios.'))
+                    : ListView.builder(
+                        itemCount: _items.length + 1,
+                        itemBuilder: (context, index) {
+                          if (index == _items.length) {
+                            return _buildLoadMoreControl();
+                          }
+                          final item = _items[index];
+                          return ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor:
+                                  const Color(0xFFBEA55A).withOpacity(0.1),
+                              child: const Icon(Icons.inventory_2_outlined,
+                                  color: Color(0xFFBEA55A), size: 20),
+                            ),
+                            title: Text(
+                                (item['form_name'] ?? 'ITEM').toUpperCase(),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold, fontSize: 13)),
+                            subtitle: Text(
+                                'ID: ${item['identifier'] ?? 'SEM IDENTIFICADOR'}\nAPREENDIDO EM: ${item['created_at'].toString().split('T')[0]}',
+                                style: const TextStyle(fontSize: 10)),
+                            trailing: const Icon(Icons.copy_all),
+                            isThreeLine: true,
+                            onTap: () => Navigator.pop(context, item),
+                          );
+                        },
+                      ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildLoadMoreControl() {
+    if (!_hasNextPage) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Center(
+          child: Text(
+            'EXIBINDO ${_items.length} DE $_totalItems ITENS',
+            style: TextStyle(
+              color: Colors.grey.shade600,
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.0,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: _loadingMore ? null : _loadMoreItems,
+          icon: _loadingMore
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.expand_more),
+          label: Text(
+            _loadingMore ? 'CARREGANDO...' : 'CARREGAR MAIS ITENS',
+            style: const TextStyle(
+                fontWeight: FontWeight.bold, letterSpacing: 1.0),
+          ),
+        ),
       ),
     );
   }
