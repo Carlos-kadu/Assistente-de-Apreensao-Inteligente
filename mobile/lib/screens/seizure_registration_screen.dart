@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:convert';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -921,6 +922,8 @@ class _PatternLockField extends StatefulWidget {
 
 class _PatternLockFieldState extends State<_PatternLockField> {
   List<int> _selectedIndices = [];
+  Offset? _lastDragPoint;
+  ScrollHoldController? _scrollHoldController;
 
   @override
   void initState() {
@@ -931,25 +934,119 @@ class _PatternLockFieldState extends State<_PatternLockField> {
     }
   }
 
-  void _onPanUpdate(DragUpdateDetails details, BoxConstraints constraints) {
-    final RenderBox box = context.findRenderObject() as RenderBox;
-    final Offset localPos = box.globalToLocal(details.globalPosition);
-
-    final double size = constraints.maxWidth;
+  List<Offset> _buildCenters(double size) {
     final double cellSize = size / 3;
+    return List<Offset>.generate(9, (int i) {
+      return Offset(
+        (i % 3) * cellSize + cellSize / 2,
+        (i ~/ 3) * cellSize + cellSize / 2,
+      );
+    });
+  }
 
-    final int col = (localPos.dx / cellSize).floor();
-    final int row = (localPos.dy / cellSize).floor();
+  double _distancePointToSegment(Offset p, Offset a, Offset b) {
+    final Offset ab = b - a;
+    final double ab2 = ab.dx * ab.dx + ab.dy * ab.dy;
+    if (ab2 == 0) return (p - a).distance;
+    final double t =
+        (((p.dx - a.dx) * ab.dx + (p.dy - a.dy) * ab.dy) / ab2).clamp(0.0, 1.0);
+    final Offset projection = Offset(a.dx + ab.dx * t, a.dy + ab.dy * t);
+    return (p - projection).distance;
+  }
 
-    if (col >= 0 && col < 3 && row >= 0 && row < 3) {
-      final int index = row * 3 + col;
-      if (!_selectedIndices.contains(index)) {
-        setState(() {
-          _selectedIndices.add(index);
+  double _progressOnSegment(Offset p, Offset a, Offset b) {
+    final Offset ab = b - a;
+    final double ab2 = ab.dx * ab.dx + ab.dy * ab.dy;
+    if (ab2 == 0) return 0.0;
+    return (((p.dx - a.dx) * ab.dx + (p.dy - a.dy) * ab.dy) / ab2)
+        .clamp(0.0, 1.0);
+  }
+
+  void _notifyPatternChanged() {
+    widget.onChanged(_selectedIndices.isEmpty ? null : _selectedIndices.join('-'));
+  }
+
+  void _lockParentScroll() {
+    _scrollHoldController ??=
+        Scrollable.maybeOf(context)?.position.hold(() {});
+  }
+
+  void _unlockParentScroll() {
+    _scrollHoldController?.cancel();
+    _scrollHoldController = null;
+  }
+
+  void _addIndex(int index) {
+    if (_selectedIndices.contains(index)) return;
+    setState(() => _selectedIndices.add(index));
+    _notifyPatternChanged();
+  }
+
+  void _processDragSegment(Offset from, Offset to, double size) {
+    final centers = _buildCenters(size);
+    final double hitRadius = (size / 3) * 0.36;
+
+    final candidates = <Map<String, dynamic>>[];
+    for (int i = 0; i < centers.length; i++) {
+      if (_selectedIndices.contains(i)) continue;
+      final double distance = _distancePointToSegment(centers[i], from, to);
+      if (distance <= hitRadius) {
+        candidates.add({
+          'index': i,
+          'progress': _progressOnSegment(centers[i], from, to),
+          'distance': distance,
         });
-        widget.onChanged(_selectedIndices.join('-'));
       }
     }
+
+    candidates.sort((a, b) {
+      final int byProgress =
+          (a['progress'] as double).compareTo(b['progress'] as double);
+      if (byProgress != 0) return byProgress;
+      return (a['distance'] as double).compareTo(b['distance'] as double);
+    });
+
+    for (final candidate in candidates) {
+      _addIndex(candidate['index'] as int);
+    }
+  }
+
+  Offset _globalToLocal(Offset globalPosition) {
+    final RenderBox box = context.findRenderObject()! as RenderBox;
+    return box.globalToLocal(globalPosition);
+  }
+
+  void _startFromGlobal(Offset globalPosition, double size) {
+    _lockParentScroll();
+    final Offset local = _globalToLocal(globalPosition);
+    _lastDragPoint = local;
+    _processDragSegment(local, local, size);
+  }
+
+  void _updateFromGlobal(Offset globalPosition, double size) {
+    final Offset current = _globalToLocal(globalPosition);
+    final Offset previous = _lastDragPoint ?? current;
+    _processDragSegment(previous, current, size);
+    _lastDragPoint = current;
+  }
+
+  void _onPanStart(DragStartDetails details, double size) {
+    _startFromGlobal(details.globalPosition, size);
+  }
+
+  void _onPanUpdate(DragUpdateDetails details, double size) {
+    _updateFromGlobal(details.globalPosition, size);
+  }
+
+  void _onPanEnd() {
+    _lastDragPoint = null;
+    _unlockParentScroll();
+  }
+
+  @override
+  void dispose() {
+    _unlockParentScroll();
+    super.dispose();
   }
 
   @override
@@ -960,8 +1057,16 @@ class _PatternLockFieldState extends State<_PatternLockField> {
         return Column(
           children: [
             GestureDetector(
-              onPanUpdate: (d) =>
-                  _onPanUpdate(d, BoxConstraints.tight(const Size(size, size))),
+              behavior: HitTestBehavior.opaque,
+              dragStartBehavior: DragStartBehavior.down,
+              onPanDown: (d) => _startFromGlobal(d.globalPosition, size),
+              onPanStart: (d) => _onPanStart(d, size),
+              onPanUpdate: (d) => _onPanUpdate(d, size),
+              onPanEnd: (_) => _onPanEnd(),
+              onPanCancel: _onPanEnd,
+              onTapDown: (d) => _startFromGlobal(d.globalPosition, size),
+              onTapUp: (_) => _onPanEnd(),
+              onTapCancel: _onPanEnd,
               child: Container(
                 width: size,
                 height: size,
@@ -982,7 +1087,8 @@ class _PatternLockFieldState extends State<_PatternLockField> {
             TextButton.icon(
               onPressed: () {
                 setState(() => _selectedIndices = []);
-                widget.onChanged(null);
+                _lastDragPoint = null;
+                _notifyPatternChanged();
               },
               icon: const Icon(Icons.refresh, size: 16),
               label: const Text('LIMPAR DESENHO',
