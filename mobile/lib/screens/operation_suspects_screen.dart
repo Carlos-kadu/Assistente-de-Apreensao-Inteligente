@@ -455,7 +455,7 @@ class _OperationSuspectsScreenState extends State<OperationSuspectsScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(
-                'NENHUM SUSPEITO NESTA PÃGINA COM OS FILTROS ATUAIS',
+                'NENHUM SUSPEITO NESTA PÁGINA COM OS FILTROS ATUAIS',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Colors.grey.shade600,

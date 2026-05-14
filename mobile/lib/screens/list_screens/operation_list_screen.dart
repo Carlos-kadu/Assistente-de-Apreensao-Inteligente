@@ -109,7 +109,7 @@ class _OperationListScreenState extends State<OperationListScreen> {
       setState(() => _loadingMore = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('ERRO AO CARREGAR MAIS OPERAÃ‡Ã•ES: $e'.toUpperCase()),
+          content: Text('ERRO AO CARREGAR MAIS OPERAÇÕES: $e'.toUpperCase()),
         ),
       );
     }
@@ -453,7 +453,7 @@ class _OperationListScreenState extends State<OperationListScreen> {
         padding: const EdgeInsets.symmetric(vertical: 16),
         child: Center(
           child: Text(
-            'EXIBINDO ${_operations.length} DE $_totalOperations OPERAÃ‡Ã•ES',
+            'EXIBINDO ${_operations.length} DE $_totalOperations OPERAÇÕES',
             style: TextStyle(
               color: Colors.grey.shade600,
               fontSize: 10,
@@ -479,7 +479,7 @@ class _OperationListScreenState extends State<OperationListScreen> {
                 )
               : const Icon(Icons.expand_more),
           label: Text(
-            _loadingMore ? 'CARREGANDO...' : 'CARREGAR MAIS OPERAÃ‡Ã•ES',
+            _loadingMore ? 'CARREGANDO...' : 'CARREGAR MAIS OPERAÇÕES',
             style: const TextStyle(
                 fontWeight: FontWeight.bold, letterSpacing: 1.0),
           ),
