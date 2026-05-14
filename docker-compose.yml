@@ -14,8 +14,11 @@ services:
       - DJANGO_SECRET_KEY=${DJANGO_SECRET_KEY}
       - DATABASE_URL=${DATABASE_URL}
       - CORS_ALLOW_ALL=${CORS_ALLOW_ALL}
+      - AI_PROVIDER=${AI_PROVIDER}
       - GOOGLE_API_KEY=${GOOGLE_API_KEY}
       - GOOGLE_AI_MODEL=${GOOGLE_AI_MODEL}
+      - OLLAMA_HOST=${OLLAMA_HOST}
+      - OLLAMA_MODEL=${OLLAMA_MODEL}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -32,5 +35,51 @@ services:
     ports:
       - "5432:5432"
 
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama_cpu"]
+    environment:
+      - OLLAMA_KEEP_ALIVE=24h
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "11434:11434"
+    command: ["serve"]
+
+  ollama_pull:
+    image: ollama/ollama:latest
+    profiles: ["ollama_cpu"]
+    depends_on:
+      - ollama
+    volumes:
+      - ollama_data:/root/.ollama
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - "sleep 6 && ollama pull ${OLLAMA_MODEL}"
+
+  ollama_gpu:
+    image: ollama/ollama:latest
+    profiles: ["ollama_gpu"]
+    gpus: all
+    environment:
+      - OLLAMA_KEEP_ALIVE=24h
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "11435:11434"
+    command: ["serve"]
+
+  ollama_gpu_pull:
+    image: ollama/ollama:latest
+    profiles: ["ollama_gpu"]
+    depends_on:
+      - ollama_gpu
+    volumes:
+      - ollama_data:/root/.ollama
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - "sleep 6 && ollama pull ${OLLAMA_MODEL}"
+
 volumes:
   postgres_data:
+  ollama_data:
