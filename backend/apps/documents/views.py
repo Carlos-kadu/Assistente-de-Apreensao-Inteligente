@@ -1,5 +1,4 @@
 import os
-
 from django.http import FileResponse
 from django.core.files.base import ContentFile
 from django.db import transaction
@@ -15,7 +14,7 @@ from apps.documents.models import GeneratedDocument
 from apps.documents.serializers import GeneratedDocumentSerializer
 from apps.documents.services.pdf import SeizurePdfBuilder
 
-PDF_TEMPLATE_NAME = "pcdf-auto-apreensao-v4"
+PDF_TEMPLATE_NAME = "pcdf-auto-apreensao-v1"
 
 
 class GeneratedDocumentViewSet(viewsets.ReadOnlyModelViewSet):
@@ -55,6 +54,8 @@ def generate_seizure_pdf_view(request, pk):
         "yes",
         "sim",
     }
+    # Always regenerate to reflect template changes immediately.
+    force_regenerate = True
 
     with transaction.atomic():
         generated = GeneratedDocument.objects.filter(seizure_record=seizure_record).first()

@@ -58,12 +58,36 @@ class SeizurePdfBuilder:
             "operation_address": self._build_operation_address(seizure_record),
             "suspect_address": self._build_suspect_address(seizure_record),
             "officers": seizure_record.officers_json or [],
+            "witnesses_for_pdf": self._build_witnesses_for_pdf(seizure_record),
             "items": [self._serialize_item(item) for item in items],
             "relator_signature": self._format_user_signature(seizure_record.created_by),
             "approver_signature": self._format_user_signature(seizure_record.approved_by),
             "header_img_left": self._load_header_image("img38.jpg"),
             "header_img_right": self._load_header_image("img39.jpg"),
         }
+
+    def _build_witnesses_for_pdf(self, seizure_record: SeizureRecord) -> list[dict]:
+        witnesses = []
+        for witness in (seizure_record.witnesses_json or []):
+            if isinstance(witness, dict):
+                witnesses.append(witness)
+
+        absent_witness = seizure_record.absent_resident_witness_json or {}
+        if (
+            seizure_record.resident_absent is True
+            and isinstance(absent_witness, dict)
+            and self._has_any_witness_value(absent_witness)
+        ):
+            witnesses.append(absent_witness)
+        return witnesses
+
+    def _has_any_witness_value(self, witness: dict) -> bool:
+        for value in witness.values():
+            if value is None:
+                continue
+            if str(value).strip():
+                return True
+        return False
 
     def _serialize_item(self, item):
         respostas = item.respostas_json.get("respostas", {})
@@ -76,7 +100,7 @@ class SeizurePdfBuilder:
                 qid = question.get("id")
                 label = question.get("titulo") or qid
                 value = respostas.get(qid)
-                value_text = str(value or "-")
+                value_text = self._normalize_template_value(value)
                 q_type = (question.get("tipo") or "").lower()
                 rows.append({"label": label, "value": value_text})
                 flat_fields.append({"label": label, "value": value_text, "type": q_type})
@@ -85,7 +109,7 @@ class SeizurePdfBuilder:
                         followup_q = self._find_question(question.get("followups", []), f_qid) or {}
                         f_label = followup_q.get("titulo") or f_qid
                         f_type = (followup_q.get("tipo") or "").lower()
-                        f_value_text = str(f_value or "-")
+                        f_value_text = self._normalize_template_value(f_value)
                         rows.append({"label": f"> {f_label}", "value": f_value_text})
                         flat_fields.append({"label": f"> {f_label}", "value": f_value_text, "type": f_type})
             sections.append({"title": section.get("titulo", ""), "rows": rows})
@@ -96,17 +120,20 @@ class SeizurePdfBuilder:
             "sections": sections,
             "dynamic_three_rows": self._build_dynamic_rows(flat_fields, max_cols=3),
             "dynamic_two_rows": self._build_dynamic_rows(flat_fields, max_cols=2),
-            "password_hint": self._extract_password_hint(flat_fields),
         }
 
-    def _extract_password_hint(self, fields):
-        for field in fields:
-            label = (field.get("label") or "").lower()
-            if any(token in label for token in ("senha", "pin", "padr", "pattern")):
-                value = (field.get("value") or "").strip()
-                if value and value != "-":
-                    return value
-        return "-"
+    def _normalize_template_value(self, value):
+        if value in (None, ""):
+            return "-"
+        if isinstance(value, bool):
+            return "Sim" if value else "Não"
+        text = str(value).strip()
+        normalized = text.lower()
+        if normalized == "nao":
+            return "Não"
+        if normalized == "sim":
+            return "Sim"
+        return text
 
     def _is_large_field(self, field):
         field_type = (field.get("type") or "").lower()
@@ -208,8 +235,8 @@ class SeizurePdfBuilder:
                 ["Data da Operacao", seizure_record.operation.date.strftime("%d/%m/%Y") if seizure_record.operation.date else "-"],
                 ["Data da Diligencia", seizure_record.diligence_date.strftime("%d/%m/%Y") if seizure_record.diligence_date else "-"],
                 ["Cidade da Diligencia", seizure_record.diligence_city or "-"],
-                ["Endereco da Operacao", self._build_operation_address(seizure_record)],
-                ["Endereco da Diligencia", seizure_record.diligence_address_text or "-"],
+                ["Endereço da Operação", self._build_operation_address(seizure_record)],
+                ["Endereço da Diligência", seizure_record.diligence_address_text or "-"],
                 ["Relator", self._format_user_name(seizure_record.created_by)],
                 ["Matricula do Relator", self._format_registration(seizure_record.created_by)],
                 ["Aprovador", self._format_user_name(seizure_record.approved_by)],
@@ -218,10 +245,10 @@ class SeizurePdfBuilder:
             Spacer(1, 4 * mm),
             Paragraph("ALVO / VINCULADO", section_style),
             self._two_column_table([
-                ["Nome/Razao Social", (seizure_record.suspect.name if seizure_record.suspect else "NAO IDENTIFICADO").upper()],
+                ["Nome/Razão Social", (seizure_record.suspect.name if seizure_record.suspect else "NÃO IDENTIFICADO").upper()],
                 ["CPF/CNPJ", seizure_record.suspect.cpf if seizure_record.suspect else "-"],
                 ["Tipo", seizure_record.suspect.get_type_display() if seizure_record.suspect else "-"],
-                ["Endereco do Alvo", self._build_suspect_address(seizure_record)],
+                ["Endereço do Alvo", self._build_suspect_address(seizure_record)],
                 ["Pessoa/Empresa Vinculada", seizure_record.linked_person_text or "-"],
             ]),
             Spacer(1, 4 * mm),
@@ -347,7 +374,7 @@ class SeizurePdfBuilder:
         left_cell = RLImage(left_img_path, width=23 * mm, height=23 * mm) if left_img_path else ""
         right_cell = RLImage(right_img_path, width=23 * mm, height=23 * mm) if right_img_path else ""
         center_cell = Paragraph(
-            "POLICIA CIVIL DO DISTRITO FEDERAL<br/>"
+            "POLÍCIA CIVIL DO DISTRITO FEDERAL<br/>"
             "DIVISAO DE INVESTIGACAO DE FRAUDES - DIFRAUDES<br/>"
             "COORDENACAO DE REPRESSAO A FRAUDES - CORF",
             center_style,
@@ -390,7 +417,7 @@ class SeizurePdfBuilder:
     def _fmt_bool_answer(self, value):
         if value is None:
             return "-"
-        return "SIM" if value else "NAO"
+        return "SIM" if value else "NÃO"
 
     def _build_legal_checklist_table(self, seizure_record: SeizureRecord):
         rows = [
