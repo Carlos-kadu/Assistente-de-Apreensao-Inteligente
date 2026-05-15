@@ -556,7 +556,7 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
   }
 
   Future<void> _saveRecordMetadata(int id) async {
-    if (!_canEditRecord) return;
+    if (_record == null || !_canEditRecord) return;
     await widget.apiClient.updateSeizureRecord(
       id: id,
       extraData: _collectPdfMetadataPayload(),
@@ -595,7 +595,9 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
     final int? id = (widget.seizureRecordId ?? _record?['id']) as int?;
     if (id == null) return;
     try {
-      await _saveRecordMetadata(id);
+      if (_record != null && _canEditRecord) {
+        await _saveRecordMetadata(id);
+      }
       final generated = await widget.apiClient.generateSeizurePdf(id);
       if (!mounted) return;
       final fileUrl = generated['file']?.toString() ?? '';
@@ -660,7 +662,7 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
 
   bool get _canEditRecord {
     final record = _record;
-    if (record == null) return true;
+    if (record == null) return widget.seizureRecordId == null;
     return record['status']?.toString() == 'DRAFT' &&
         record['is_locked'] != true;
   }
