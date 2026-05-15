@@ -17,14 +17,14 @@ services:
       - AI_PROVIDER=${AI_PROVIDER}
       - GOOGLE_API_KEY=${GOOGLE_API_KEY}
       - GOOGLE_AI_MODEL=${GOOGLE_AI_MODEL}
-      - OLLAMA_HOST=${OLLAMA_HOST}
-      - OLLAMA_MODEL=${OLLAMA_MODEL}
-      - OLLAMA_TIMEOUT_SECONDS=${OLLAMA_TIMEOUT_SECONDS}
-      - OLLAMA_REASONING_EFFORT=${OLLAMA_REASONING_EFFORT}
-      - OLLAMA_KEEP_ALIVE=${OLLAMA_KEEP_ALIVE}
-      - AI_IMAGE_MAX_WIDTH=${AI_IMAGE_MAX_WIDTH}
-      - AI_IMAGE_MAX_HEIGHT=${AI_IMAGE_MAX_HEIGHT}
-      - AI_IMAGE_QUALITY=${AI_IMAGE_QUALITY}
+      - OLLAMA_HOST=${OLLAMA_HOST:-http://ollama:11434}
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-qwen3-vl:8b}
+      - OLLAMA_TIMEOUT_SECONDS=${OLLAMA_TIMEOUT_SECONDS:-180}
+      - OLLAMA_REASONING_EFFORT=${OLLAMA_REASONING_EFFORT:-}
+      - OLLAMA_KEEP_ALIVE=${OLLAMA_KEEP_ALIVE:-24h}
+      - AI_IMAGE_MAX_WIDTH=${AI_IMAGE_MAX_WIDTH:-800}
+      - AI_IMAGE_MAX_HEIGHT=${AI_IMAGE_MAX_HEIGHT:-800}
+      - AI_IMAGE_QUALITY=${AI_IMAGE_QUALITY:-75}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -57,11 +57,13 @@ services:
     profiles: ["ollama_cpu"]
     depends_on:
       - ollama
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
     volumes:
       - ollama_data:/root/.ollama
     entrypoint: ["/bin/sh", "-c"]
     command:
-      - "sleep 6 && ollama pull ${OLLAMA_MODEL}"
+      - "for i in $(seq 1 30); do ollama pull ${OLLAMA_MODEL:-qwen3-vl:8b} && exit 0; echo 'Aguardando Ollama...'; sleep 2; done; exit 1"
 
   ollama_gpu:
     image: ollama/ollama:latest
@@ -80,11 +82,13 @@ services:
     profiles: ["ollama_gpu"]
     depends_on:
       - ollama_gpu
+    environment:
+      - OLLAMA_HOST=http://ollama_gpu:11434
     volumes:
       - ollama_data:/root/.ollama
     entrypoint: ["/bin/sh", "-c"]
     command:
-      - "sleep 6 && ollama pull ${OLLAMA_MODEL}"
+      - "for i in $(seq 1 30); do ollama pull ${OLLAMA_MODEL:-qwen3-vl:8b} && exit 0; echo 'Aguardando Ollama GPU...'; sleep 2; done; exit 1"
 
 volumes:
   postgres_data:

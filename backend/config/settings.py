@@ -6,6 +6,32 @@ import dj_database_url
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+
+def _env_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    raw = raw.strip()
+    if raw == "":
+        return default
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return default
+
+
+def _env_float(name: str, default: float) -> float:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    raw = raw.strip()
+    if raw == "":
+        return default
+    try:
+        return float(raw)
+    except (TypeError, ValueError):
+        return default
+
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "django-insecure-dev-key-change-me")
 DEBUG = os.getenv("DJANGO_DEBUG", "1") == "1"
 ALLOWED_HOSTS = os.getenv("DJANGO_ALLOWED_HOSTS", "*").split(",")
@@ -117,13 +143,13 @@ GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "")
 GOOGLE_AI_MODEL = os.getenv("GOOGLE_AI_MODEL", "gemini-1.5-flash")
 OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://ollama:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3-vl:8b")
-OLLAMA_TIMEOUT_SECONDS = float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "180"))
+OLLAMA_TIMEOUT_SECONDS = _env_float("OLLAMA_TIMEOUT_SECONDS", 180.0)
 OLLAMA_REASONING_EFFORT = os.getenv("OLLAMA_REASONING_EFFORT", "")
 OLLAMA_KEEP_ALIVE = os.getenv("OLLAMA_KEEP_ALIVE", "24h")
 
-AI_IMAGE_MAX_WIDTH = int(os.getenv("AI_IMAGE_MAX_WIDTH", "800"))
-AI_IMAGE_MAX_HEIGHT = int(os.getenv("AI_IMAGE_MAX_HEIGHT", "800"))
-AI_IMAGE_QUALITY = int(os.getenv("AI_IMAGE_QUALITY", "75"))
+AI_IMAGE_MAX_WIDTH = _env_int("AI_IMAGE_MAX_WIDTH", 800)
+AI_IMAGE_MAX_HEIGHT = _env_int("AI_IMAGE_MAX_HEIGHT", 800)
+AI_IMAGE_QUALITY = _env_int("AI_IMAGE_QUALITY", 75)
 
 LOGGING = {
     "version": 1,
