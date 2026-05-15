@@ -163,6 +163,17 @@ class SuspectViewSet(viewsets.ModelViewSet):
 
         serializer.save()
 
+    @action(detail=False, methods=["post"], url_path="bulk-update-team")
+    def bulk_update_team(self, request):
+        team_id = request.data.get("team")
+        suspect_ids = request.data.get("suspects", [])
+
+        if not suspect_ids:
+            return Response({"error": "Campo 'suspects' e obrigatorio."}, status=status.HTTP_400_BAD_REQUEST)
+
+        Suspect.objects.filter(id__in=suspect_ids).update(team_id=team_id)
+        return Response(status=status.HTTP_200_OK)
+
 
 class OperationMemberViewSet(viewsets.ModelViewSet):
     queryset = OperationMember.objects.select_related("operation", "user", "team").order_by("operation_id", "user_id", "id")

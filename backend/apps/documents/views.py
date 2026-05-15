@@ -48,24 +48,8 @@ def generate_seizure_pdf_view(request, pk):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    force_regenerate = str(request.data.get("force_regenerate", "")).strip().lower() in {
-        "1",
-        "true",
-        "yes",
-        "sim",
-    }
-    # Always regenerate to reflect template changes immediately.
-    force_regenerate = True
-
     with transaction.atomic():
         generated = GeneratedDocument.objects.filter(seizure_record=seizure_record).first()
-        same_template = generated is not None and generated.template_name == PDF_TEMPLATE_NAME
-        if generated is not None and generated.file and same_template and not force_regenerate:
-            payload = GeneratedDocumentSerializer(generated).data
-            download_path = reverse("download-seizure-pdf", kwargs={"pk": seizure_record.pk})
-            payload["download_url"] = request.build_absolute_uri(download_path)
-            payload["cached"] = True
-            return Response(payload, status=status.HTTP_200_OK)
 
         pdf_bytes = SeizurePdfBuilder().build(seizure_record)
         base_name = slugify(f"auto-apreensao-{seizure_record.pk}") or f"seizure-{seizure_record.pk}"

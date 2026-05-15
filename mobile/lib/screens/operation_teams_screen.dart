@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/api_client.dart';
 import 'team_registration_screen.dart';
+import 'suspect_registration_screen.dart';
 
 class OperationTeamsScreen extends StatefulWidget {
   const OperationTeamsScreen(
@@ -15,6 +16,7 @@ class OperationTeamsScreen extends StatefulWidget {
 class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
   List<dynamic> _teams = [];
   List<dynamic> _operationMembers = [];
+  List<dynamic> _suspects = [];
   bool _loading = true;
   bool _canManageMembers = false;
   bool _loadingMoreMembers = false;
@@ -38,10 +40,14 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
       final membersPage = await widget.apiClient.listOperationMembersPage(
         operationId: widget.operationId,
       );
+      final suspects = await widget.apiClient.listSuspects(
+        operationId: widget.operationId,
+      );
       setState(() {
         _canManageMembers = isAdmin;
         _teams = op['teams'] ?? [];
         _operationMembers = membersPage.results;
+        _suspects = suspects;
         _membersPage = 1;
         _hasNextMembersPage = membersPage.hasNext;
         _loading = false;
@@ -308,6 +314,110 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
     }
   }
 
+  Future<void> _manageTeamSuspects(int teamId, String teamName,
+      {required bool isAdding}) async {
+    if (!_canManageMembers) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('APENAS ADMINISTRADORES PODEM GERENCIAR ALVOS.'),
+        ));
+      }
+      return;
+    }
+
+    if (!isAdding) {
+      final teamSuspects = _suspects.where((s) => s['team'] == teamId).toList();
+      if (teamSuspects.isEmpty) return;
+
+      await showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+        builder: (ctx) {
+          return _MemberSelectionSheet(
+            title: 'REMOVER ALVOS DA EQUIPE $teamName',
+            members: teamSuspects
+                .map((s) => {
+                      'id': s['id'],
+                      'user_display': s['name'],
+                    })
+                .toList(),
+            onConfirm: (selectedIds) async {
+              Navigator.pop(ctx);
+              _showLoadingOverlay();
+              try {
+                await widget.apiClient.updateSuspectsTeamBulk(
+                  suspectIds: selectedIds,
+                  teamId: null,
+                );
+                _fetchData();
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text('Erro ao processar: $e'.toUpperCase())));
+                }
+              } finally {
+                _hideLoadingOverlay();
+              }
+            },
+            confirmLabel: 'REMOVER',
+            confirmColor: Colors.red,
+          );
+        },
+      );
+      return;
+    }
+
+    // Adicionar: Alvos da operação que não estão em nenhuma equipe
+    final availableSuspects = _suspects.where((s) => s['team'] == null).toList();
+
+    if (availableSuspects.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content:
+              Text('Não há alvos sem equipe nesta operação.'.toUpperCase())));
+      return;
+    }
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+      builder: (ctx) {
+        return _MemberSelectionSheet(
+          title: 'ADICIONAR ALVOS À EQUIPE $teamName',
+          members: availableSuspects
+              .map((s) => {
+                    'id': s['id'],
+                    'user_display': s['name'],
+                  })
+              .toList(),
+          onConfirm: (selectedIds) async {
+            Navigator.pop(ctx);
+            _showLoadingOverlay();
+            try {
+              await widget.apiClient.updateSuspectsTeamBulk(
+                suspectIds: selectedIds,
+                teamId: teamId,
+              );
+              _fetchData();
+            } catch (e) {
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text('Erro ao processar: $e'.toUpperCase())));
+              }
+            } finally {
+              _hideLoadingOverlay();
+            }
+          },
+          confirmLabel: 'ADICIONAR',
+          confirmColor: const Color(0xFFBEA55A),
+        );
+      },
+    );
+  }
+
   void _showLoadingOverlay() {
     showDialog(
       context: context,
@@ -340,18 +450,26 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: pcdfGold))
-          : _teams.isEmpty
+          : (_teams.isEmpty && !_suspects.any((s) => s['team'] == null))
               ? _buildEmptyState()
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
-                  itemCount: _teams.length,
+                  itemCount: _teams.length + (_suspects.any((s) => s['team'] == null) ? 1 : 0),
                   separatorBuilder: (context, index) =>
                       const Divider(height: 1),
                   itemBuilder: (context, index) {
-                    final team = _teams[index];
+                    if (index == 0 && _suspects.any((s) => s['team'] == null)) {
+                      return _buildUnassignedSuspectsSection(pcdfGold);
+                    }
+
+                    final teamIndex = _suspects.any((s) => s['team'] == null) ? index - 1 : index;
+                    final team = _teams[teamIndex];
                     final teamId = team['id'] as int;
                     final members = _operationMembers
                         .where((m) => m['team'] == teamId)
+                        .toList();
+                    final teamSuspects = _suspects
+                        .where((s) => s['team'] == teamId)
                         .toList();
 
                     return Theme(
@@ -424,15 +542,18 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    const Text(
-                                      'INTEGRANTES',
-                                      style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                          color: Colors.black54,
-                                          letterSpacing: 1.1),
+                                    const Expanded(
+                                      child: Text(
+                                        'INTEGRANTES',
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.black54,
+                                            letterSpacing: 1.1),
+                                      ),
                                     ),
                                     Row(
+                                      mainAxisSize: MainAxisSize.min,
                                       children: [
                                         if (_canManageMembers &&
                                             members.isNotEmpty)
@@ -522,6 +643,125 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
                                         ),
                                       )),
                                 _buildLoadMoreMembersControl(pcdfGold),
+                                const SizedBox(height: 24),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Expanded(
+                                      child: Text(
+                                        'ALVOS (SUSPEITOS)',
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.black54,
+                                            letterSpacing: 1.1),
+                                      ),
+                                    ),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (_canManageMembers &&
+                                            teamSuspects.isNotEmpty)
+                                          TextButton.icon(
+                                            onPressed: () =>
+                                                _manageTeamSuspects(
+                                                    teamId, team['name'],
+                                                    isAdding: false),
+                                            icon: const Icon(
+                                                Icons.remove_circle_outline,
+                                                size: 16,
+                                                color: Colors.red),
+                                            label: const Text('REMOVER',
+                                                style: TextStyle(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.bold,
+                                                    letterSpacing: 1.1,
+                                                    color: Colors.red)),
+                                          ),
+                                        if (_canManageMembers)
+                                          TextButton.icon(
+                                            onPressed: () =>
+                                                _manageTeamSuspects(
+                                                    teamId, team['name'],
+                                                    isAdding: true),
+                                            icon:
+                                                const Icon(Icons.add, size: 16),
+                                            label: const Text('ADICIONAR',
+                                                style: TextStyle(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.bold,
+                                                    letterSpacing: 1.1)),
+                                            style: TextButton.styleFrom(
+                                                foregroundColor: pcdfGold),
+                                          ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                                const Divider(height: 24),
+                                if (teamSuspects.isEmpty)
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 8),
+                                    child: Text('NENHUM ALVO ALOCADO',
+                                        style: TextStyle(
+                                            color: Colors.grey,
+                                            fontSize: 11,
+                                            letterSpacing: 1.0)),
+                                  )
+                                else
+                                  ...teamSuspects.map((s) => Padding(
+                                        padding:
+                                            const EdgeInsets.only(bottom: 8),
+                                        child: Row(
+                                          children: [
+                                            Container(
+                                              width: 32,
+                                              height: 32,
+                                              decoration: BoxDecoration(
+                                                color: Colors.red
+                                                    .withOpacity(0.05),
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                              ),
+                                              child: const Icon(
+                                                  Icons.person_search_outlined,
+                                                  size: 18,
+                                                  color: Colors.red),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    s['name']
+                                                        .toString()
+                                                        .toUpperCase(),
+                                                    style: const TextStyle(
+                                                        fontSize: 12,
+                                                        fontWeight:
+                                                            FontWeight.bold),
+                                                  ),
+                                                  if (s['nickname'] != null &&
+                                                      s['nickname']
+                                                          .toString()
+                                                          .isNotEmpty)
+                                                    Text(
+                                                      s['nickname']
+                                                          .toString()
+                                                          .toUpperCase(),
+                                                      style: const TextStyle(
+                                                          fontSize: 10,
+                                                          color: Colors.grey),
+                                                    ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      )),
                               ],
                             ),
                           ),
@@ -546,6 +786,108 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
         label: const Text('NOVA EQUIPE',
             style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
         icon: const Icon(Icons.add),
+      ),
+    );
+  }
+
+  Widget _buildUnassignedSuspectsSection(Color gold) {
+    final unassigned = _suspects.where((s) => s['team'] == null).toList();
+
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.red.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.red.withOpacity(0.1)),
+      ),
+      child: ExpansionTile(
+        shape: const Border(),
+        collapsedShape: const Border(),
+        leading: const Icon(Icons.person_search_outlined, color: Colors.red),
+        title: Text(
+          'ALVOS SEM EQUIPE (${unassigned.length})',
+          style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 13,
+              color: Colors.red,
+              letterSpacing: 1.1),
+        ),
+        subtitle: const Text(
+          'ESTES ALVOS PRECISAM SER ALOCADOS A UMA EQUIPE',
+          style: TextStyle(fontSize: 10, color: Colors.redAccent),
+        ),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ...unassigned.map((s) => Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: Colors.red.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Icon(Icons.person_outline,
+                                size: 18, color: Colors.red),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  s['name'].toString().toUpperCase(),
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold),
+                                ),
+                                if (s['nickname'] != null &&
+                                    s['nickname'].toString().isNotEmpty)
+                                  Text(
+                                    s['nickname'].toString().toUpperCase(),
+                                    style: const TextStyle(
+                                        fontSize: 10, color: Colors.grey),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    )),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      final result = await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => SuspectRegistrationScreen(
+                            operationId: widget.operationId,
+                            apiClient: widget.apiClient,
+                          ),
+                        ),
+                      );
+                      if (result != null) _fetchData();
+                    },
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('CADASTRAR NOVO ALVO'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.red,
+                      side: const BorderSide(color: Colors.red),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

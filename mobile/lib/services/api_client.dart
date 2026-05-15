@@ -441,6 +441,23 @@ class ApiClient {
     }
   }
 
+  Future<void> updateSuspectsTeamBulk({
+    required List<int> suspectIds,
+    int? teamId,
+  }) async {
+    final response = await _sendWithAuth(() => http.post(
+          Uri.parse('$baseUrl/api/operations/suspects/bulk-update-team/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({
+            'suspects': suspectIds,
+            'team': teamId,
+          }),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao atualizar alvos: ${response.body}');
+    }
+  }
+
   Future<void> deleteTeamMember(int id) async {
     final response = await _sendWithAuth(() => http.delete(
           Uri.parse('$baseUrl/api/operations/members/$id/'),
