@@ -315,7 +315,21 @@ class OperationApprovalPermissionViewSet(viewsets.ModelViewSet):
         return queryset.order_by("operation_id", "user_id", "id")
 
     def perform_create(self, serializer):
+        operation = serializer.validated_data["operation"]
+        if operation.is_closed:
+            raise ValidationError("Nao e permitido alterar permissoes de aprovacao em uma operacao encerrada.")
         serializer.save(granted_by=self.request.user if self.request.user.is_authenticated else None)
+
+    def perform_update(self, serializer):
+        operation = serializer.instance.operation
+        if operation.is_closed:
+            raise ValidationError("Nao e permitido alterar permissoes de aprovacao em uma operacao encerrada.")
+        serializer.save(granted_by=self.request.user if self.request.user.is_authenticated else None)
+
+    def perform_destroy(self, instance):
+        if instance.operation.is_closed:
+            raise ValidationError("Nao e permitido alterar permissoes de aprovacao em uma operacao encerrada.")
+        instance.delete()
 
     @action(detail=False, methods=["post"], url_path="bulk-create")
     def bulk_create(self, request):
@@ -331,6 +345,11 @@ class OperationApprovalPermissionViewSet(viewsets.ModelViewSet):
         operation = Operation.objects.filter(id=operation_id).first()
         if not operation:
             return Response({"error": "Operacao nao encontrada."}, status=status.HTTP_404_NOT_FOUND)
+        if operation.is_closed:
+            return Response(
+                {"error": "Nao e permitido alterar permissoes de aprovacao em uma operacao encerrada."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         granted_by = request.user if request.user.is_authenticated else None
 
