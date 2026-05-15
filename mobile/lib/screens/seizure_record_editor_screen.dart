@@ -71,9 +71,30 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
       TextEditingController();
   final TextEditingController _residentAbsentNotesController =
       TextEditingController();
+  final TextEditingController _residentNameController = TextEditingController();
+  final TextEditingController _residentCpfController = TextEditingController();
+  final TextEditingController _residentRgController = TextEditingController();
+  final TextEditingController _residentParent1Controller =
+      TextEditingController();
+  final TextEditingController _residentParent2Controller =
+      TextEditingController();
+  final TextEditingController _residentPhoneController = TextEditingController();
+  final List<Map<String, TextEditingController>> _witnessControllers = [];
+  final TextEditingController _absentWitnessNameController =
+      TextEditingController();
+  final TextEditingController _absentWitnessCpfController =
+      TextEditingController();
+  final TextEditingController _absentWitnessRgController = TextEditingController();
+  final TextEditingController _absentWitnessParent1Controller =
+      TextEditingController();
+  final TextEditingController _absentWitnessParent2Controller =
+      TextEditingController();
+  final TextEditingController _absentWitnessPhoneController =
+      TextEditingController();
   bool? _forcedEntryRequired;
   bool? _forceAgainstPropertyRequired;
   bool? _residentAbsent;
+  bool? _residentPresent;
   List<Map<String, String>> _officers = [];
 
   @override
@@ -318,6 +339,25 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
     return trimmed;
   }
 
+  Map<String, TextEditingController> _newWitnessControllers() {
+    return {
+      'name': TextEditingController(),
+      'cpf': TextEditingController(),
+      'rg': TextEditingController(),
+      'parent_1': TextEditingController(),
+      'parent_2': TextEditingController(),
+      'address': TextEditingController(),
+      'city': TextEditingController(),
+      'phone': TextEditingController(),
+    };
+  }
+
+  void _disposeWitnessControllers(Map<String, TextEditingController> witness) {
+    for (final controller in witness.values) {
+      controller.dispose();
+    }
+  }
+
   void _hydratePdfFields(Map<String, dynamic> record) {
     _documentNumberController.text = record['document_number']?.toString() ?? '';
     _processNumberController.text = record['process_number']?.toString() ?? '';
@@ -344,10 +384,43 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
         record['force_against_property_notes']?.toString() ?? '';
     _residentAbsentNotesController.text =
         record['resident_absent_notes']?.toString() ?? '';
+    _residentNameController.text = record['resident_name']?.toString() ?? '';
+    _residentCpfController.text = record['resident_cpf']?.toString() ?? '';
+    _residentRgController.text = record['resident_rg']?.toString() ?? '';
+    _residentParent1Controller.text =
+        record['resident_parent_1']?.toString() ?? '';
+    _residentParent2Controller.text =
+        record['resident_parent_2']?.toString() ?? '';
+    _residentPhoneController.text = record['resident_phone']?.toString() ?? '';
     _forcedEntryRequired = record['forced_entry_required'] as bool?;
     _forceAgainstPropertyRequired =
         record['force_against_property_required'] as bool?;
     _residentAbsent = record['resident_absent'] as bool?;
+    _residentPresent = record['resident_present'] as bool?;
+    for (final witness in _witnessControllers) {
+      _disposeWitnessControllers(witness);
+    }
+    _witnessControllers.clear();
+    final witnessesRaw = (record['witnesses_json'] as List? ?? const <dynamic>[]);
+    for (final witnessRaw in witnessesRaw.whereType<Map>()) {
+      final controllers = _newWitnessControllers();
+      for (final key in controllers.keys) {
+        controllers[key]!.text = (witnessRaw[key] ?? '').toString();
+      }
+      _witnessControllers.add(controllers);
+    }
+    final absentWitness =
+        (record['absent_resident_witness_json'] as Map?) ?? const {};
+    _absentWitnessNameController.text =
+        (absentWitness['name'] ?? '').toString();
+    _absentWitnessCpfController.text = (absentWitness['cpf'] ?? '').toString();
+    _absentWitnessRgController.text = (absentWitness['rg'] ?? '').toString();
+    _absentWitnessParent1Controller.text =
+        (absentWitness['parent_1'] ?? '').toString();
+    _absentWitnessParent2Controller.text =
+        (absentWitness['parent_2'] ?? '').toString();
+    _absentWitnessPhoneController.text =
+        (absentWitness['phone'] ?? '').toString();
     final officersRaw = (record['officers_json'] as List? ?? const <dynamic>[]);
     _officers = officersRaw
         .whereType<Map>()
@@ -404,6 +477,73 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
     if (_residentAbsent != null) {
       payload['resident_absent'] = _residentAbsent;
     }
+    if (_residentPresent != null) {
+      payload['resident_present'] = _residentPresent;
+    }
+    putIfNotNull('resident_name', clean(_residentNameController.text));
+    putIfNotNull('resident_cpf', clean(_residentCpfController.text));
+    putIfNotNull('resident_rg', clean(_residentRgController.text));
+    putIfNotNull('resident_parent_1', clean(_residentParent1Controller.text));
+    putIfNotNull('resident_parent_2', clean(_residentParent2Controller.text));
+    putIfNotNull('resident_phone', clean(_residentPhoneController.text));
+
+    final witnesses = <Map<String, String>>[];
+    Map<String, String>? witnessFromControllers(
+      TextEditingController name,
+      TextEditingController cpf,
+      TextEditingController rg,
+      TextEditingController p1,
+      TextEditingController p2,
+      TextEditingController addr,
+      TextEditingController city,
+      TextEditingController phone,
+    ) {
+      final parsed = <String, String>{};
+      void put(String key, String value) {
+        final c = value.trim();
+        if (c.isNotEmpty) parsed[key] = c;
+      }
+      put('name', name.text);
+      put('cpf', cpf.text);
+      put('rg', rg.text);
+      put('parent_1', p1.text);
+      put('parent_2', p2.text);
+      put('address', addr.text);
+      put('city', city.text);
+      put('phone', phone.text);
+      return parsed.isEmpty ? null : parsed;
+    }
+
+    for (final witness in _witnessControllers) {
+      final parsed = witnessFromControllers(
+        witness['name']!,
+        witness['cpf']!,
+        witness['rg']!,
+        witness['parent_1']!,
+        witness['parent_2']!,
+        witness['address']!,
+        witness['city']!,
+        witness['phone']!,
+      );
+      if (parsed != null) {
+        witnesses.add(parsed);
+      }
+    }
+    payload['witnesses_json'] = witnesses;
+
+    final absentWitness = <String, String>{};
+    void putAbsent(String key, String value) {
+      final c = value.trim();
+      if (c.isNotEmpty) absentWitness[key] = c;
+    }
+    putAbsent('name', _absentWitnessNameController.text);
+    putAbsent('cpf', _absentWitnessCpfController.text);
+    putAbsent('rg', _absentWitnessRgController.text);
+    putAbsent('parent_1', _absentWitnessParent1Controller.text);
+    putAbsent('parent_2', _absentWitnessParent2Controller.text);
+    putAbsent('phone', _absentWitnessPhoneController.text);
+    payload['absent_resident_witness_json'] = absentWitness;
+
     payload['officers_json'] = _officers
         .map((e) => {
               'name': (e['name'] ?? '').trim(),
@@ -1985,6 +2125,144 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
           controller: _residentAbsentNotesController,
           maxLines: 3,
         ),
+        const SizedBox(height: 32),
+        const Text(
+          'MORADOR E TESTEMUNHAS',
+          style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: Colors.black87,
+              letterSpacing: 1.2),
+        ),
+        const SizedBox(height: 16),
+        _nullableBoolField(
+          label: 'Morador presente no local?',
+          value: _residentPresent,
+          gold: pcdfGold,
+          onChanged: (v) => setState(() => _residentPresent = v),
+        ),
+        if (_residentPresent == true) ...[
+          const SizedBox(height: 12),
+          _metadataField(
+              label: 'Nome do Morador', controller: _residentNameController),
+          const SizedBox(height: 12),
+          _metadataField(
+              label: 'CPF do Morador', controller: _residentCpfController),
+          const SizedBox(height: 12),
+          _metadataField(
+              label: 'RG do Morador', controller: _residentRgController),
+          const SizedBox(height: 12),
+          _metadataField(
+              label: 'Filiação 1 do Morador',
+              controller: _residentParent1Controller),
+          const SizedBox(height: 12),
+          _metadataField(
+              label: 'Filiação 2 do Morador',
+              controller: _residentParent2Controller),
+          const SizedBox(height: 12),
+          _metadataField(
+              label: 'Telefone do Morador', controller: _residentPhoneController),
+          const SizedBox(height: 24),
+        ],
+        if (_residentPresent == false) ...[
+          const SizedBox(height: 24),
+          const Text(
+            'TESTEMUNHA (PREFERENCIALMENTE VIZINHO)',
+            style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: Colors.black87,
+                letterSpacing: 1.1),
+          ),
+          const SizedBox(height: 12),
+          _metadataField(label: 'Nome', controller: _absentWitnessNameController),
+          const SizedBox(height: 12),
+          _metadataField(label: 'CPF', controller: _absentWitnessCpfController),
+          const SizedBox(height: 12),
+          _metadataField(label: 'RG', controller: _absentWitnessRgController),
+          const SizedBox(height: 12),
+          _metadataField(
+              label: 'Filiação 1', controller: _absentWitnessParent1Controller),
+          const SizedBox(height: 12),
+          _metadataField(
+              label: 'Filiação 2', controller: _absentWitnessParent2Controller),
+          const SizedBox(height: 12),
+          _metadataField(label: 'Telefone', controller: _absentWitnessPhoneController),
+          const SizedBox(height: 24),
+        ],
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'TESTEMUNHAS',
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                  letterSpacing: 1.1),
+            ),
+            if (_canEditRecord)
+              TextButton.icon(
+                onPressed: () => setState(
+                  () => _witnessControllers.add(_newWitnessControllers()),
+                ),
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text(
+                  'ADICIONAR TESTEMUNHA',
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (_witnessControllers.isEmpty)
+          Text(
+            'Nenhuma testemunha adicionada.',
+            style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+          )
+        else
+          ..._witnessControllers.asMap().entries.expand((entry) {
+            final index = entry.key + 1;
+            final witness = entry.value;
+            return [
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Testemunha $index',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
+                  if (_canEditRecord)
+                    IconButton(
+                      onPressed: () => setState(() {
+                        final removed = _witnessControllers.removeAt(entry.key);
+                        _disposeWitnessControllers(removed);
+                      }),
+                      icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                    ),
+                ],
+              ),
+              _metadataField(label: 'Nome', controller: witness['name']!),
+              const SizedBox(height: 12),
+              _metadataField(label: 'CPF', controller: witness['cpf']!),
+              const SizedBox(height: 12),
+              _metadataField(label: 'RG', controller: witness['rg']!),
+              const SizedBox(height: 12),
+              _metadataField(label: 'Filiação 1', controller: witness['parent_1']!),
+              const SizedBox(height: 12),
+              _metadataField(label: 'Filiação 2', controller: witness['parent_2']!),
+              const SizedBox(height: 12),
+              _metadataField(label: 'Endereço', controller: witness['address']!),
+              const SizedBox(height: 12),
+              _metadataField(label: 'Cidade', controller: witness['city']!),
+              const SizedBox(height: 12),
+              _metadataField(label: 'Telefone', controller: witness['phone']!),
+            ];
+          }),
         const SizedBox(height: 24),
         _metadataField(
             label: 'Observações Complementares do Auto',
@@ -2317,6 +2595,21 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
     _forcedEntryNotesController.dispose();
     _forceAgainstPropertyNotesController.dispose();
     _residentAbsentNotesController.dispose();
+    _residentNameController.dispose();
+    _residentCpfController.dispose();
+    _residentRgController.dispose();
+    _residentParent1Controller.dispose();
+    _residentParent2Controller.dispose();
+    _residentPhoneController.dispose();
+    for (final witness in _witnessControllers) {
+      _disposeWitnessControllers(witness);
+    }
+    _absentWitnessNameController.dispose();
+    _absentWitnessCpfController.dispose();
+    _absentWitnessRgController.dispose();
+    _absentWitnessParent1Controller.dispose();
+    _absentWitnessParent2Controller.dispose();
+    _absentWitnessPhoneController.dispose();
     super.dispose();
   }
 }
