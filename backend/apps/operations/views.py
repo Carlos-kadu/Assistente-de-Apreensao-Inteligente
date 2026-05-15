@@ -143,6 +143,17 @@ class TeamViewSet(viewsets.ModelViewSet):
             raise ValidationError("Nao e permitido criar equipes em uma operacao encerrada.")
         serializer.save()
 
+    def perform_update(self, serializer):
+        operation = serializer.instance.operation
+        if operation.is_closed:
+            raise ValidationError("Nao e permitido alterar equipes de uma operacao encerrada.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.operation.is_closed:
+            raise ValidationError("Nao e permitido remover equipes de uma operacao encerrada.")
+        instance.delete()
+
 
 class SuspectViewSet(viewsets.ModelViewSet):
     queryset = Suspect.objects.all().order_by("name", "id")
@@ -170,6 +181,36 @@ class SuspectViewSet(viewsets.ModelViewSet):
 
         if not suspect_ids:
             return Response({"error": "Campo 'suspects' e obrigatorio."}, status=status.HTTP_400_BAD_REQUEST)
+
+        suspects = list(
+            Suspect.objects.select_related("operation").filter(id__in=suspect_ids)
+        )
+        if not suspects:
+            return Response({"error": "Nenhum alvo encontrado."}, status=status.HTTP_404_NOT_FOUND)
+
+        operation_ids = {suspect.operation_id for suspect in suspects}
+        if len(operation_ids) != 1:
+            return Response(
+                {"error": "Todos os alvos devem pertencer a mesma operacao."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        operation = suspects[0].operation
+        if operation.is_closed:
+            return Response(
+                {"error": "Nao e permitido alterar equipes em uma operacao encerrada."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if team_id is not None:
+            team = Team.objects.filter(id=team_id).first()
+            if not team:
+                return Response({"error": "Equipe nao encontrada."}, status=status.HTTP_404_NOT_FOUND)
+            if team.operation_id != operation.id:
+                return Response(
+                    {"error": "Equipe informada nao pertence a operacao dos alvos."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
         Suspect.objects.filter(id__in=suspect_ids).update(team_id=team_id)
         return Response(status=status.HTTP_200_OK)
@@ -204,6 +245,12 @@ class OperationMemberViewSet(viewsets.ModelViewSet):
         ids = request.data.get("ids", [])
         if not ids:
             return Response({"error": "Campo 'ids' e obrigatorio."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if OperationMember.objects.filter(id__in=ids, operation__is_closed=True).exists():
+            return Response(
+                {"error": "Nao e permitido alterar membros de uma operacao encerrada."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         OperationMember.objects.filter(id__in=ids).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
