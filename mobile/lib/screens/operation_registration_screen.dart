@@ -50,7 +50,6 @@ class _OperationRegistrationScreenState extends State<OperationRegistrationScree
     final op = widget.operationToEdit;
     _nameController = TextEditingController(text: op?['name']?.toString());
 
-    // Converte data do banco (YYYY-MM-DD) para PT-BR (DD/MM/YYYY)
     String initialDate = '';
     if (op?['date'] != null) {
       try {
@@ -187,7 +186,6 @@ class _OperationRegistrationScreenState extends State<OperationRegistrationScree
     try {
       final name = _nameController.text.trim();
 
-      // Converte data PT-BR (DD/MM/YYYY) de volta para ISO (YYYY-MM-DD) para o backend
       String apiDate;
       try {
         final parsed = _dateFormat.parse(_dateController.text);

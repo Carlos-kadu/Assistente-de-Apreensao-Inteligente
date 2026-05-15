@@ -58,7 +58,6 @@ class ApiClient {
   String? _accessToken;
   Map<String, dynamic>? _currentUser;
 
-  // Completer para sincronizar tentativas de refresh simultâneas
   Completer<bool>? _refreshCompleter;
 
   void setAccessToken(String? token) {
@@ -131,7 +130,6 @@ class ApiClient {
         return true;
       }
     } catch (_) {
-      // Fallback
     }
 
     _refreshCompleter!.complete(false);
@@ -559,7 +557,6 @@ class ApiClient {
           message = detail;
         }
       } catch (_) {
-        // Keep fallback message.
       }
       throw CepLookupException(message, statusCode: response.statusCode);
     }
@@ -582,7 +579,6 @@ class ApiClient {
           message = detail;
         }
       } catch (_) {
-        // Keep fallback message.
       }
       throw CnpjLookupException(message, statusCode: response.statusCode);
     }
@@ -814,7 +810,7 @@ class ApiClient {
 
   Future<void> updateTeamMember({
     required int id,
-    dynamic teamId = -1, // -1 means no change, null means remove from team
+    dynamic teamId = -1,
     String? role,
     bool? isPrimary,
   }) async {
@@ -961,7 +957,6 @@ class ApiClient {
     }
   }
 
-  // Custody / Seizure Records
   Future<List<Map<String, dynamic>>> listSeizureRecords(
       {int? operationId,
       int? suspectId,
@@ -1323,7 +1318,6 @@ class ApiClient {
     required List<String> imagePaths,
     List<int>? attachmentIds,
   }) async {
-    // Helper local para lidar com multipart request + auth
     Future<http.Response> sendMultipart() async {
       final uri = Uri.parse('$baseUrl/api/custody/items/analyze/');
       final request = http.MultipartRequest('POST', uri);
@@ -1348,7 +1342,6 @@ class ApiClient {
 
     var response = await sendMultipart();
 
-    // Se falhar por 401, tenta refresh e repete
     if (response.statusCode == 401) {
       final refreshed = await _attemptTokenRefresh();
       if (refreshed) {

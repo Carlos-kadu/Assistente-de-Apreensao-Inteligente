@@ -34,7 +34,7 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
   TextEditingController? _streetController;
   TextEditingController? _numberController;
   TextEditingController? _complementController;
-  String _suspectType = 'PERSON'; // PERSON or COMPANY
+  String _suspectType = 'PERSON';
   int? _selectedTeamId;
   List<dynamic> _teams = [];
   bool _loading = true;

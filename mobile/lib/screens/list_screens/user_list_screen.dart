@@ -20,10 +20,9 @@ class _UserListScreenState extends State<UserListScreen> {
   bool _isCurrentUserAdmin = false;
   final TextEditingController _searchController = TextEditingController();
 
-  // Filtros
   String _selectedRoleFilter = 'Todos';
-  bool? _isAdminFilter; // null = Todos, true = Sim, false = Não
-  bool? _isActiveFilter; // null = Todos, true = Ativos, false = Inativos
+  bool? _isAdminFilter;
+  bool? _isActiveFilter;
 
   @override
   void initState() {

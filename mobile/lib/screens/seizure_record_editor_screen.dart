@@ -291,7 +291,6 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
   }
 
   Future<void> _showItemSearch() async {
-    // Basic item search UI
     final Map<String, dynamic>? selectedItem = await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -302,11 +301,9 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
     );
 
     if (selectedItem != null && mounted) {
-      // Logic to copy item
       try {
         setState(() => _loading = true);
 
-        // We create a new item based on the existing one
         await widget.apiClient.rescueSeizureItem(
           originalItemId: selectedItem['id'],
           targetRecordId: widget.seizureRecordId ?? _record!['id'],
@@ -962,12 +959,10 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
 
                           if (result != null &&
                               result is Map<String, dynamic>) {
-                            // Add new suspect to local list so header can find the name
                             setState(() {
                               _suspects.insert(0, result);
                             });
 
-                            // New suspect created!
                             if (widget.seizureRecordId == null &&
                                 _record == null) {
                               setState(
@@ -1278,7 +1273,6 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
   Widget _buildItemCard(int index, Map<String, dynamic> item, Color pcdfGold) {
     final respuestas =
         item['respostas_json']?['respostas'] as Map<String, dynamic>? ?? {};
-    // Extract a brief summary of responses (first 2-3 fields)
     final summary = respuestas.entries
         .where((e) => e.value != null && e.value.toString().isNotEmpty)
         .take(3)
@@ -1377,7 +1371,6 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
                           (_record?['operation'] as int?) ?? widget.operationId;
                       if (operationId == null) return;
 
-                      // Get full checklist structure
                       final checklists = await widget.apiClient
                           .listChecklists(name: item['form_name']);
                       final checklist = checklists.firstWhere(
@@ -2611,7 +2604,7 @@ class _ItemSearchSheetState extends State<_ItemSearchSheet> {
     super.initState();
     _selectedCategory = widget.initialCategoryId;
     _loadCategories();
-    _doSearch(); // Fetch all initially
+    _doSearch();
   }
 
   @override

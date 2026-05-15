@@ -7,5 +7,4 @@ class DocumentsConfig(AppConfig):
     name = "apps.documents"
 
     def ready(self):
-        # Register model signals (e.g. physical file cleanup on delete).
         import_module("apps.documents.signals")

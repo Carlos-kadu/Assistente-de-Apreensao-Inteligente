@@ -54,8 +54,6 @@ class _OperationSeizureRecordsScreenState
   Future<void> _fetchRecords() async {
     setState(() => _loading = true);
     try {
-      // API needs to support 'search' for suspect name and 'status'
-      // We already added 'search' (for suspect name) and 'status' is supported in backend
       final page = await widget.apiClient.listSeizureRecordsPage(
         operationId: widget.operationId,
         status: _statusFilter,

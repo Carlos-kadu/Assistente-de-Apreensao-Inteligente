@@ -59,22 +59,22 @@ class _ApreensaoInteligenteAppState extends State<ApreensaoInteligenteApp> {
   }
 
   Future<void> _logout() async {
-    if (!_isAuthenticated) return; // Já está deslogado ou saindo
+    if (!_isAuthenticated) return;
 
-    // 1. Limpa o token no ApiClient IMEDIATAMENTE para parar requisições em paralelo
+
     _apiClient.setAccessToken(null);
 
-    // 2. Limpa o armazenamento persistente
+
     await _authSessionService.clearSession();
 
     if (!mounted) return;
 
-    // 3. Atualiza o estado para que o build() mude para o LoginScreen
+
     setState(() {
       _isAuthenticated = false;
     });
 
-    // 4. Mata todas as rotas e volta para a raiz limpa
+
     _navigatorKey.currentState?.pushNamedAndRemoveUntil('/', (route) => false);
   }
 
@@ -207,7 +207,7 @@ class _ApreensaoInteligenteAppState extends State<ApreensaoInteligenteApp> {
           space: 1,
         ),
       ),
-      // Definimos rotas para que o pushNamedAndRemoveUntil('/') funcione
+
       routes: {
         '/': (context) => _isLoadingSession
             ? const Scaffold(

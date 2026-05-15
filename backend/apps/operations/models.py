@@ -9,7 +9,6 @@ class Operation(models.Model):
     date = models.DateField(verbose_name=_("Data"))
     description = models.TextField(blank=True, null=True, verbose_name=_("Descrição"))
 
-    # Endereço Detalhado
     cep = models.CharField(max_length=9, blank=True, null=True, verbose_name=_("CEP"))
     state = models.CharField(max_length=2, blank=True, null=True, verbose_name=_("UF"))
     city = models.CharField(max_length=100, blank=True, null=True, verbose_name=_("Cidade"))

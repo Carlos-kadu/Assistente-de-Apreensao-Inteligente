@@ -36,7 +36,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
   @override
   Widget build(BuildContext context) {
     const pcdfGold = Color(0xFFBEA55A);
-    const defaultLocation = LatLng(-15.7938, -47.8827); // Brasília
+    const defaultLocation = LatLng(-15.7938, -47.8827);
 
     return Scaffold(
       appBar: AppBar(

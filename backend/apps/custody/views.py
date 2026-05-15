@@ -344,10 +344,8 @@ class SeizureItemViewSet(viewsets.ModelViewSet):
         for img in images:
             SeizureItemAttachment.objects.create(item=item, file=img)
 
-        # Remove attachments if requested
         remove_ids = self.request.data.get("remove_attachments")
         if remove_ids:
-            # Suporta tanto lista real quanto string separada por virgula
             if isinstance(remove_ids, str):
                 remove_ids = remove_ids.split(",")
             elif not isinstance(remove_ids, list):
@@ -381,7 +379,6 @@ class SeizureItemViewSet(viewsets.ModelViewSet):
         if target_record.is_locked():
             raise ValidationError("O auto de destino está em revisão ou encerrado.")
 
-        # Duplica o item
         new_item = SeizureItem.objects.create(
             seizure_record=target_record,
             form_template=original_item.form_template,
@@ -389,7 +386,6 @@ class SeizureItemViewSet(viewsets.ModelViewSet):
             respostas_json=original_item.respostas_json
         )
 
-        # Duplica os anexos (arquivos físicos)
         from apps.custody.models import SeizureItemAttachment
         for att in original_item.attachments.all():
             SeizureItemAttachment.objects.create(
@@ -449,7 +445,6 @@ class SeizureItemViewSet(viewsets.ModelViewSet):
 
         images = request.FILES.getlist("images")
 
-        # Suporte a reanalisar usando anexos ja existentes
         attachment_ids = request.data.get("attachment_ids")
         if attachment_ids:
             if isinstance(attachment_ids, str):
@@ -467,7 +462,6 @@ class SeizureItemViewSet(viewsets.ModelViewSet):
             )
 
         ai_service = get_ai_service()
-        # Chama o serviço assíncrono de forma compatível com o DRF síncrono
         result = async_to_sync(ai_service.analyze_seizure_item)(checklist_structure, images)
 
         if isinstance(result, dict) and "error" in result:

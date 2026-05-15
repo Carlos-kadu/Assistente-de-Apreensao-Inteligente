@@ -5,7 +5,6 @@ class AppMapMarker extends StatelessWidget {
 
   final Color color;
 
-  // Marker box used by flutter_map for anchor math.
   static const double width = 30;
   static const double height = 30;
   static const double popupSpacing = 4;

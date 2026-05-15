@@ -175,7 +175,6 @@ class _OperationSuspectsScreenState extends State<OperationSuspectsScreen> {
       body: Column(
         children: [
           const Divider(height: 1),
-          // Search Field
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: TextField(
@@ -190,7 +189,6 @@ class _OperationSuspectsScreenState extends State<OperationSuspectsScreen> {
               ),
             ),
           ),
-          // Filter ExpansionTile
           Theme(
             data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
             child: ExpansionTile(

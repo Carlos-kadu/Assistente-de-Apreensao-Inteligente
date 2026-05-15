@@ -203,7 +203,6 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
 
     setState(() => _analyzing = true);
     try {
-      // Cria um objeto de contexto com as informações básicas do checklist
       final Map<String, dynamic> aiStructure = {
         'name': widget.checklist['name'],
         'category_name': widget.checklist['category_name'],
@@ -321,7 +320,7 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
         );
         Navigator.pop(context);
         if (widget.itemToEdit == null)
-          Navigator.pop(context); // Pop selector too if new
+          Navigator.pop(context);
       }
     } catch (e) {
       setState(() => _saving = false);
@@ -873,7 +872,7 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
           ),
         );
 
-      default: // shorttext
+      default:
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1053,7 +1052,7 @@ class _PatternLockFieldState extends State<_PatternLockField> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        const double size = 240.0; // Tamanho fixo para a grade
+        const double size = 240.0;
         return Column(
           children: [
             GestureDetector(
@@ -1125,7 +1124,6 @@ class _PatternPainter extends CustomPainter {
 
     final double cellSize = size.width / 3;
 
-    // Desenha os 9 pontos
     for (int i = 0; i < 9; i++) {
       final double x = (i % 3) * cellSize + cellSize / 2;
       final double y = (i ~/ 3) * cellSize + cellSize / 2;
@@ -1137,7 +1135,6 @@ class _PatternPainter extends CustomPainter {
       canvas.drawCircle(center, isSelected ? 12 : 6,
           isSelected ? paintSelected : paintCircle);
 
-      // Se selecionado, desenha o número da ordem
       if (isSelected) {
         final textPainter = TextPainter(
           text: TextSpan(
@@ -1158,7 +1155,6 @@ class _PatternPainter extends CustomPainter {
       }
     }
 
-    // Desenha as linhas de conexão
     if (indices.length > 1) {
       for (int i = 0; i < indices.length - 1; i++) {
         final int startIdx = indices[i];

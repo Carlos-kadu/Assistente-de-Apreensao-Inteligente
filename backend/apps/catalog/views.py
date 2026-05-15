@@ -59,13 +59,10 @@ class DynamicFormTemplateViewSet(viewsets.ModelViewSet):
         new_structure = serializer.validated_data.get("estrutura_json")
         new_name = serializer.validated_data.get("name", instance.name)
 
-        # Se mudou a estrutura e já tem registros usando este formulário, cria nova versão
         if new_structure and instance.estrutura_json != new_structure and instance.is_used:
-            # Busca a maior versão existente para checklists com este nome
             from django.db.models import Max
             max_versao = DynamicFormTemplate.objects.filter(name=new_name).aggregate(Max('versao'))['versao__max'] or 0
 
-            # Cria nova versão
             DynamicFormTemplate.objects.create(
                 category=instance.category,
                 name=new_name,

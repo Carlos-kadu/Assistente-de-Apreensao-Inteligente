@@ -26,8 +26,7 @@ class _OperationListScreenState extends State<OperationListScreen> {
   int _totalOperations = 0;
   final TextEditingController _searchController = TextEditingController();
 
-  // Filtros
-  bool? _isClosedFilter; // null = Todas, true = Encerradas, false = Ativas
+  bool? _isClosedFilter;
 
   static const pcdfGold = Color(0xFFBEA55A);
 

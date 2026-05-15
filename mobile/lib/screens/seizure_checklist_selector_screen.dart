@@ -50,7 +50,7 @@ class _SeizureChecklistSelectorScreenState extends State<SeizureChecklistSelecto
         apiClient.listChecklists(
           name: _searchController.text,
           categoryId: _selectedCategory,
-          isActive: true, // Only active for selection
+          isActive: true,
         ),
         apiClient.listCategories(),
       ]);

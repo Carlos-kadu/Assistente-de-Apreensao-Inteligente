@@ -243,7 +243,6 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
       return;
     }
 
-    // Caso de Adicionar: Buscar usuários que não estão na operação
     _showLoadingOverlay();
     try {
       final allUsers = await widget.apiClient.listUsers();
@@ -370,7 +369,6 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
       return;
     }
 
-    // Adicionar: Alvos da operação que não estão em nenhuma equipe
     final availableSuspects = _suspects.where((s) => s['team'] == null).toList();
 
     if (availableSuspects.isEmpty) {

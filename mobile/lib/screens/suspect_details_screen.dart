@@ -38,7 +38,6 @@ class _SuspectDetailsScreenState extends State<SuspectDetailsScreen>
   Future<void> _refreshSuspect() async {
     setState(() => _loading = true);
     try {
-      // Assuming there's a getSuspect or similar, if not we refresh via operation
       final op = await widget.apiClient.getOperation(_suspect['operation']);
       final updated = (op['operation_suspects'] as List).firstWhere(
         (s) => s['id'] == _suspect['id'],
