@@ -1,16 +1,18 @@
-from rest_framework import viewsets, status
+from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError
 
 from apps.catalog.models import DynamicFormTemplate, ObjectCategory
 from apps.catalog.serializers import DynamicFormTemplateSerializer, ObjectCategorySerializer
+from apps.users.permissions import IsAdminOrSuperuser
 
 
 class ObjectCategoryViewSet(viewsets.ModelViewSet):
     queryset = ObjectCategory.objects.all()
     serializer_class = ObjectCategorySerializer
     pagination_class = None
+    permission_classes = [IsAdminOrSuperuser]
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -23,11 +25,19 @@ class ObjectCategoryViewSet(viewsets.ModelViewSet):
             queryset = queryset.filter(is_active=is_active.lower() == "true")
         return queryset
 
+    def perform_destroy(self, instance):
+        if instance.form_templates.exists():
+            raise ValidationError(
+                "Não é permitido excluir uma categoria que possui checklists vinculados. Remova os checklists primeiro."
+            )
+        instance.delete()
+
 
 class DynamicFormTemplateViewSet(viewsets.ModelViewSet):
     queryset = DynamicFormTemplate.objects.select_related("category").all()
     serializer_class = DynamicFormTemplateSerializer
     pagination_class = None
+    permission_classes = [IsAdminOrSuperuser]
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -61,7 +71,6 @@ class DynamicFormTemplateViewSet(viewsets.ModelViewSet):
                 description=serializer.validated_data.get("description", instance.description),
                 estrutura_json=new_structure,
                 versao=max_versao + 1,
-                is_default=serializer.validated_data.get("is_default", instance.is_default),
                 is_active=True,
             )
         else:
@@ -83,7 +92,6 @@ class DynamicFormTemplateViewSet(viewsets.ModelViewSet):
             description=template.description,
             estrutura_json=template.estrutura_json,
             versao=1,
-            is_default=False,
             is_active=template.is_active,
         )
         serializer = self.get_serializer(new_template)

@@ -23,7 +23,6 @@ class _CategoryRegistrationScreenState extends State<CategoryRegistrationScreen>
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _descriptionController = TextEditingController();
-  bool _isDefault = false;
   bool _isActive = true;
   bool _saving = false;
 
@@ -33,7 +32,6 @@ class _CategoryRegistrationScreenState extends State<CategoryRegistrationScreen>
     if (widget.categoryToEdit != null) {
       _nameController.text = widget.categoryToEdit!['name']?.toString() ?? '';
       _descriptionController.text = widget.categoryToEdit!['description']?.toString() ?? '';
-      _isDefault = widget.categoryToEdit!['is_default'] == true;
       _isActive = widget.categoryToEdit!['is_active'] ?? true;
     }
   }
@@ -57,14 +55,12 @@ class _CategoryRegistrationScreenState extends State<CategoryRegistrationScreen>
           id: widget.categoryToEdit!['id'] as int,
           name: _nameController.text.trim(),
           description: _descriptionController.text.trim(),
-          isDefault: _isDefault,
           isActive: _isActive,
         );
       } else {
         await widget.apiClient.createCategory(
           name: _nameController.text.trim(),
           description: _descriptionController.text.trim(),
-          isDefault: _isDefault,
           isActive: _isActive,
         );
       }
@@ -142,16 +138,6 @@ class _CategoryRegistrationScreenState extends State<CategoryRegistrationScreen>
               ),
               subtitle: const Text('CATEGORIAS INATIVAS NÃO APARECEM NO REGISTRO DE APREENSÕES', style: TextStyle(fontSize: 10)),
               onChanged: (value) => setState(() => _isActive = value),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              activeColor: pcdfGold,
-              value: _isDefault,
-              title: const Text(
-                'CATEGORIA PADRÃO',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.black87),
-              ),
-              onChanged: (value) => setState(() => _isDefault = value),
             ),
             const SizedBox(height: 32),
             SizedBox(

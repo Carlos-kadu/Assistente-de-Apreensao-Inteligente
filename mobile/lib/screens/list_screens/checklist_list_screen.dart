@@ -17,6 +17,7 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
   List<Map<String, dynamic>> _checklists = [];
   List<Map<String, dynamic>> _categories = [];
   bool _loading = true;
+  bool _canManage = false;
   final TextEditingController _searchController = TextEditingController();
   bool? _isActiveFilter;
   int? _selectedCategory;
@@ -37,10 +38,16 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
           categoryId: _selectedCategory,
         ),
         widget.apiClient.listCategories(),
+        widget.apiClient.getCurrentUser(),
       ]);
       setState(() {
-        _checklists = results[0];
-        _categories = results[1];
+        _checklists = results[0] as List<Map<String, dynamic>>;
+        _categories = results[1] as List<Map<String, dynamic>>;
+        final me = results[2] as Map<String, dynamic>;
+        _canManage = me['is_admin'] == true ||
+            me['is_staff'] == true ||
+            me['is_superuser'] == true ||
+            me['role'] == 'delegado';
         _loading = false;
       });
     } catch (e) {
@@ -147,7 +154,6 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
         name: checklist['name'] ?? '',
         description: checklist['description'] ?? '',
         estruturaJson: checklist['estrutura_json'] ?? {},
-        isDefault: checklist['is_default'] ?? false,
         isActive: value,
       );
       _fetchChecklists();
@@ -270,11 +276,11 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
                         final checklist = _checklists[index];
                         final name = checklist['name'] ?? 'Checklist';
                         final description = checklist['description'] ?? '';
-                        final isDefault = checklist['is_default'] == true;
                         final isActive = checklist['is_active'] ?? true;
 
                         return ListTile(
                           onTap: () async {
+                            if (!_canManage) return;
                             final updated = await Navigator.of(context).push(
                               MaterialPageRoute(
                                 builder: (context) => ChecklistRegistrationScreen(
@@ -296,7 +302,7 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Icon(
-                                isDefault ? Icons.star_rounded : Icons.checklist_rounded,
+                                Icons.checklist_rounded,
                                 color: pcdfGold,
                                 size: 24,
                               ),
@@ -343,44 +349,58 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Switch(
-                                value: isActive,
-                                activeColor: pcdfGold,
-                                onChanged: (val) => _toggleStatus(checklist, val),
-                              ),
-                              PopupMenuButton<String>(
-                                icon: const Icon(Icons.more_vert, color: Colors.grey),
-                                onSelected: (val) {
-                                  if (val == 'duplicate') {
-                                    _duplicateChecklist(checklist['id']);
-                                  } else if (val == 'delete') {
-                                    _deleteChecklist(checklist['id']);
-                                  }
-                                },
-                                itemBuilder: (ctx) => [
-                                  const PopupMenuItem(
-                                    value: 'duplicate',
-                                    child: Row(
-                                      children: [
-                                        Icon(Icons.copy_rounded, size: 18),
-                                        SizedBox(width: 12),
-                                        Text('DUPLICAR', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                                      ],
-                                    ),
-                                  ),
-                                  if (checklist['is_used'] == false)
+                              if (_canManage) ...[
+                                Switch(
+                                  value: isActive,
+                                  activeColor: pcdfGold,
+                                  onChanged: (val) =>
+                                      _toggleStatus(checklist, val),
+                                ),
+                                PopupMenuButton<String>(
+                                  icon: const Icon(Icons.more_vert,
+                                      color: Colors.grey),
+                                  onSelected: (val) {
+                                    if (val == 'duplicate') {
+                                      _duplicateChecklist(checklist['id']);
+                                    } else if (val == 'delete') {
+                                      _deleteChecklist(checklist['id']);
+                                    }
+                                  },
+                                  itemBuilder: (ctx) => [
                                     const PopupMenuItem(
-                                      value: 'delete',
+                                      value: 'duplicate',
                                       child: Row(
                                         children: [
-                                          Icon(Icons.delete_outline_rounded, size: 18, color: Colors.red),
+                                          Icon(Icons.copy_rounded, size: 18),
                                           SizedBox(width: 12),
-                                          Text('EXCLUIR', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.red)),
+                                          Text('DUPLICAR',
+                                              style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.bold)),
                                         ],
                                       ),
                                     ),
-                                ],
-                              ),
+                                    if (checklist['is_used'] == false)
+                                      const PopupMenuItem(
+                                        value: 'delete',
+                                        child: Row(
+                                          children: [
+                                            Icon(Icons.delete_outline_rounded,
+                                                size: 18, color: Colors.red),
+                                            SizedBox(width: 12),
+                                            Text('EXCLUIR',
+                                                style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: Colors.red)),
+                                          ],
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ] else if (!isActive)
+                                const Icon(Icons.block,
+                                    color: Colors.grey, size: 20),
                             ],
                           ),
                         );
@@ -390,23 +410,27 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          await Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) => ChecklistRegistrationScreen(
-                apiClient: widget.apiClient,
-                onLogout: widget.onLogout,
-              ),
-            ),
-          );
-          _fetchChecklists();
-        },
-        label: const Text('NOVO CHECKLIST', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
-        icon: const Icon(Icons.add),
-        backgroundColor: pcdfGold,
-        elevation: 0,
-      ),
+      floatingActionButton: _canManage
+          ? FloatingActionButton.extended(
+              onPressed: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => ChecklistRegistrationScreen(
+                      apiClient: widget.apiClient,
+                      onLogout: widget.onLogout,
+                    ),
+                  ),
+                );
+                _fetchChecklists();
+              },
+              label: const Text('NOVO CHECKLIST',
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+              icon: const Icon(Icons.add),
+              backgroundColor: pcdfGold,
+              elevation: 0,
+            )
+          : null,
     );
   }
 }

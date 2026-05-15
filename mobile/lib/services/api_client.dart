@@ -845,7 +845,6 @@ class ApiClient {
   Future<void> createCategory({
     required String name,
     required String description,
-    required bool isDefault,
     bool isActive = true,
   }) async {
     final response = await _sendWithAuth(() => http.post(
@@ -854,7 +853,6 @@ class ApiClient {
           body: jsonEncode({
             'name': name,
             'description': description,
-            'is_default': isDefault,
             'is_active': isActive,
           }),
         ));
@@ -868,7 +866,6 @@ class ApiClient {
     required String name,
     required String description,
     required Map<String, dynamic> estruturaJson,
-    required bool isDefault,
   }) async {
     final response = await _sendWithAuth(() => http.post(
           Uri.parse('$baseUrl/api/catalog/forms/'),
@@ -878,7 +875,6 @@ class ApiClient {
             'name': name,
             'description': description,
             'estrutura_json': estruturaJson,
-            'is_default': isDefault,
             'is_active': true,
           }),
         ));
@@ -891,13 +887,11 @@ class ApiClient {
     required int id,
     required String name,
     required String description,
-    required bool isDefault,
     bool? isActive,
   }) async {
     final body = <String, dynamic>{
       'name': name,
       'description': description,
-      'is_default': isDefault,
     };
     if (isActive != null) body['is_active'] = isActive;
 
@@ -911,13 +905,22 @@ class ApiClient {
     }
   }
 
+  Future<void> deleteCategory(int id) async {
+    final response = await _sendWithAuth(() => http.delete(
+          Uri.parse('$baseUrl/api/catalog/categories/$id/'),
+          headers: _jsonHeaders(),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao excluir categoria: ${response.body}');
+    }
+  }
+
   Future<void> updateChecklist({
     required int id,
     required int? categoryId,
     required String name,
     required String description,
     required Map<String, dynamic> estruturaJson,
-    required bool isDefault,
     bool? isActive,
   }) async {
     final body = <String, dynamic>{
@@ -925,7 +928,6 @@ class ApiClient {
       'name': name,
       'description': description,
       'estrutura_json': estruturaJson,
-      'is_default': isDefault,
     };
     if (isActive != null) body['is_active'] = isActive;
 

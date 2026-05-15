@@ -27,7 +27,6 @@ class _ChecklistRegistrationScreenState extends State<ChecklistRegistrationScree
   bool _saving = false;
   List<Map<String, dynamic>> _categories = [];
   int? _selectedCategory;
-  bool _isDefault = false;
   bool _isActive = true;
 
   final List<SectionModel> _sections = [];
@@ -38,7 +37,6 @@ class _ChecklistRegistrationScreenState extends State<ChecklistRegistrationScree
     if (widget.checklistToEdit != null) {
       _nameController.text = widget.checklistToEdit!['name']?.toString() ?? '';
       _descriptionController.text = widget.checklistToEdit!['description']?.toString() ?? '';
-      _isDefault = widget.checklistToEdit!['is_default'] == true;
       _isActive = widget.checklistToEdit!['is_active'] ?? true;
       _selectedCategory = widget.checklistToEdit!['category'] as int?;
 
@@ -117,7 +115,6 @@ class _ChecklistRegistrationScreenState extends State<ChecklistRegistrationScree
           name: _nameController.text.trim(),
           description: _descriptionController.text.trim(),
           estruturaJson: estruturaJson,
-          isDefault: _isDefault,
           isActive: _isActive,
         );
       } else {
@@ -126,7 +123,6 @@ class _ChecklistRegistrationScreenState extends State<ChecklistRegistrationScree
           name: _nameController.text.trim(),
           description: _descriptionController.text.trim(),
           estruturaJson: estruturaJson,
-          isDefault: _isDefault,
         );
       }
       if (!mounted) return;
@@ -341,13 +337,6 @@ class _ChecklistRegistrationScreenState extends State<ChecklistRegistrationScree
           value: _isActive,
           title: const Text('CHECKLIST ATIVO', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
           onChanged: (value) => setState(() => _isActive = value),
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          activeColor: pcdfGold,
-          value: _isDefault,
-          title: const Text('CHECKLIST PADRÃO', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-          onChanged: (value) => setState(() => _isDefault = value),
         ),
       ],
     );

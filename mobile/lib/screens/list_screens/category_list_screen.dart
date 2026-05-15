@@ -16,6 +16,7 @@ class CategoryListScreen extends StatefulWidget {
 class _CategoryListScreenState extends State<CategoryListScreen> {
   List<Map<String, dynamic>> _categories = [];
   bool _loading = true;
+  bool _canManage = false;
   final TextEditingController _searchController = TextEditingController();
   bool? _isActiveFilter;
 
@@ -34,11 +35,16 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
   Future<void> _fetchCategories() async {
     setState(() => _loading = true);
     try {
+      final me = await widget.apiClient.getCurrentUser();
       final categories = await widget.apiClient.listCategories(
         name: _searchController.text,
         isActive: _isActiveFilter,
       );
       setState(() {
+        _canManage = me['is_admin'] == true ||
+            me['is_staff'] == true ||
+            me['is_superuser'] == true ||
+            me['role'] == 'delegado';
         _categories = categories;
         _loading = false;
       });
@@ -50,6 +56,44 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
             content: Text('ERRO AO CARREGAR CATEGORIAS: $e'.toUpperCase()),
           ),
         );
+      }
+    }
+  }
+
+  Future<void> _deleteCategory(int id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('EXCLUIR CATEGORIA',
+            style: TextStyle(
+                fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+        content: const Text('Tem certeza que deseja excluir esta categoria?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('CANCELAR',
+                style:
+                    TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('EXCLUIR',
+                style:
+                    TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      try {
+        await widget.apiClient.deleteCategory(id);
+        _fetchCategories();
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('ERRO AO EXCLUIR: $e'.toUpperCase())));
+        }
       }
     }
   }
@@ -138,11 +182,11 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
                         final category = _categories[index];
                         final name = category['name'] ?? 'Categoria';
                         final description = category['description'] ?? '';
-                        final isDefault = category['is_default'] == true;
                         final isActive = category['is_active'] ?? true;
 
                         return ListTile(
                           onTap: () async {
+                            if (!_canManage) return;
                             final updated = await Navigator.of(context).push(
                               MaterialPageRoute(
                                 builder: (context) => CategoryRegistrationScreen(
@@ -164,7 +208,7 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Icon(
-                                isDefault ? Icons.star_rounded : Icons.category_rounded,
+                                Icons.category_rounded,
                                 color: pcdfGold,
                                 size: 24,
                               ),
@@ -198,33 +242,42 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              if (isDefault)
-                                const Padding(
-                                  padding: EdgeInsets.only(right: 8),
-                                  child: Icon(Icons.check_circle, color: Colors.green, size: 20),
-                                ),
-                              Switch(
-                                value: isActive,
-                                activeColor: pcdfGold,
-                                onChanged: (value) async {
-                                  try {
-                                    await widget.apiClient.updateCategory(
-                                      id: category['id'] as int,
-                                      name: name,
-                                      description: description,
-                                      isDefault: isDefault,
-                                      isActive: value,
-                                    );
-                                    _fetchCategories();
-                                  } catch (e) {
-                                    if (mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text('ERRO AO ALTERAR STATUS: $e'.toUpperCase())),
+                              if (_canManage) ...[
+                                if ((category['checklists_count'] ?? 0) == 0)
+                                  IconButton(
+                                    icon: const Icon(Icons.delete_outline,
+                                        color: Colors.red, size: 20),
+                                    onPressed: () =>
+                                        _deleteCategory(category['id'] as int),
+                                  ),
+                                Switch(
+                                  value: isActive,
+                                  activeColor: pcdfGold,
+                                  onChanged: (value) async {
+                                    try {
+                                      await widget.apiClient.updateCategory(
+                                        id: category['id'] as int,
+                                        name: name,
+                                        description: description,
+                                        isActive: value,
                                       );
+                                      _fetchCategories();
+                                    } catch (e) {
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(
+                                              content: Text(
+                                                  'ERRO AO ALTERAR STATUS: $e'
+                                                      .toUpperCase())),
+                                        );
+                                      }
                                     }
-                                  }
-                                },
-                              ),
+                                  },
+                                ),
+                              ] else if (!isActive)
+                                const Icon(Icons.block,
+                                    color: Colors.grey, size: 20),
                             ],
                           ),
                         );
@@ -234,23 +287,27 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          await Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) => CategoryRegistrationScreen(
-                apiClient: widget.apiClient,
-                onLogout: widget.onLogout,
-              ),
-            ),
-          );
-          _fetchCategories();
-        },
-        label: const Text('NOVA CATEGORIA', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
-        icon: const Icon(Icons.add),
-        backgroundColor: pcdfGold,
-        elevation: 0,
-      ),
+      floatingActionButton: _canManage
+          ? FloatingActionButton.extended(
+              onPressed: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => CategoryRegistrationScreen(
+                      apiClient: widget.apiClient,
+                      onLogout: widget.onLogout,
+                    ),
+                  ),
+                );
+                _fetchCategories();
+              },
+              label: const Text('NOVA CATEGORIA',
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+              icon: const Icon(Icons.add),
+              backgroundColor: pcdfGold,
+              elevation: 0,
+            )
+          : null,
     );
   }
 }

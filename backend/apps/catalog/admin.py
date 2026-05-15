@@ -5,8 +5,8 @@ from apps.catalog.models import DynamicFormTemplate, ObjectCategory
 
 @admin.register(ObjectCategory)
 class ObjectCategoryAdmin(admin.ModelAdmin):
-    list_display = ["name", "is_default", "is_active", "created_at"]
-    list_filter = ["is_default", "is_active"]
+    list_display = ["name", "is_active", "created_at"]
+    list_filter = ["is_active"]
     search_fields = ["name"]
     verbose_name = _("Categoria de Objeto")
     verbose_name_plural = _("Categorias de Objetos")
@@ -14,8 +14,8 @@ class ObjectCategoryAdmin(admin.ModelAdmin):
 
 @admin.register(DynamicFormTemplate)
 class DynamicFormTemplateAdmin(admin.ModelAdmin):
-    list_display = ["name", "versao", "category", "is_default", "is_active", "created_at"]
-    list_filter = ["is_default", "is_active", "category", "versao"]
+    list_display = ["name", "versao", "category", "is_active", "created_at"]
+    list_filter = ["is_active", "category", "versao"]
     search_fields = ["name", "category__name", "description"]
     verbose_name = _("Modelo de Formulário Dinâmico")
     verbose_name_plural = _("Modelos de Formulários Dinâmicos")

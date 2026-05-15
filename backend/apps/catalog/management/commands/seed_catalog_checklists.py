@@ -511,7 +511,6 @@ class Command(BaseCommand):
                 defaults={
                     "description": item["form_description"],
                     "estrutura_json": item["estrutura_json"],
-                    "is_default": True,
                     "is_active": True,
                 },
             )
