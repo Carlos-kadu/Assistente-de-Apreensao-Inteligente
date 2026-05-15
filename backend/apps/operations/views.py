@@ -174,6 +174,17 @@ class SuspectViewSet(viewsets.ModelViewSet):
 
         serializer.save()
 
+    def perform_update(self, serializer):
+        operation = serializer.instance.operation
+        if operation.is_closed:
+            raise ValidationError("Nao e permitido editar suspeitos em uma operacao encerrada.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.operation.is_closed:
+            raise ValidationError("Nao e permitido remover suspeitos de uma operacao encerrada.")
+        instance.delete()
+
     @action(detail=False, methods=["post"], url_path="bulk-update-team")
     def bulk_update_team(self, request):
         team_id = request.data.get("team")
