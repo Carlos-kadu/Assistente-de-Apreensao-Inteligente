@@ -69,24 +69,78 @@ class SeizurePdfBuilder:
         respostas = item.respostas_json.get("respostas", {})
         followups = item.respostas_json.get("followups", {})
         sections = []
+        flat_fields = []
         for section in item.form_template.estrutura_json.get("sections", []):
             rows = []
             for question in section.get("perguntas", []):
                 qid = question.get("id")
                 label = question.get("titulo") or qid
                 value = respostas.get(qid)
-                rows.append({"label": label, "value": str(value or "-")})
+                value_text = str(value or "-")
+                q_type = (question.get("tipo") or "").lower()
+                rows.append({"label": label, "value": value_text})
+                flat_fields.append({"label": label, "value": value_text, "type": q_type})
                 if qid in followups:
                     for f_qid, f_value in followups[qid].items():
-                        f_label = self._find_question_label(question.get("followups", []), f_qid)
-                        rows.append({"label": f"> {f_label}", "value": str(f_value or "-")})
+                        followup_q = self._find_question(question.get("followups", []), f_qid) or {}
+                        f_label = followup_q.get("titulo") or f_qid
+                        f_type = (followup_q.get("tipo") or "").lower()
+                        f_value_text = str(f_value or "-")
+                        rows.append({"label": f"> {f_label}", "value": f_value_text})
+                        flat_fields.append({"label": f"> {f_label}", "value": f_value_text, "type": f_type})
             sections.append({"title": section.get("titulo", ""), "rows": rows})
 
         return {
             "title": item.form_template.name,
             "identifier": item.identifier,
             "sections": sections,
+            "dynamic_three_rows": self._build_dynamic_rows(flat_fields, max_cols=3),
+            "dynamic_two_rows": self._build_dynamic_rows(flat_fields, max_cols=2),
+            "password_hint": self._extract_password_hint(flat_fields),
         }
+
+    def _extract_password_hint(self, fields):
+        for field in fields:
+            label = (field.get("label") or "").lower()
+            if any(token in label for token in ("senha", "pin", "padr", "pattern")):
+                value = (field.get("value") or "").strip()
+                if value and value != "-":
+                    return value
+        return "-"
+
+    def _is_large_field(self, field):
+        field_type = (field.get("type") or "").lower()
+        label = (field.get("label") or "")
+        value = (field.get("value") or "")
+        if field_type in {"longtext", "pattern"}:
+            return True
+        return len(label) > 45 or len(value) > 60
+
+    def _build_dynamic_rows(self, fields, max_cols):
+        rows = []
+        current_cells = []
+        for field in fields:
+            cell = {
+                "label": field.get("label") or "-",
+                "value": field.get("value") or "-",
+                "span": 1,
+            }
+            if self._is_large_field(field):
+                if current_cells:
+                    rows.append({"cells": current_cells, "empty_cells": [None] * (max_cols - len(current_cells))})
+                    current_cells = []
+                cell["span"] = max_cols
+                rows.append({"cells": [cell], "empty_cells": []})
+                continue
+
+            current_cells.append(cell)
+            if len(current_cells) == max_cols:
+                rows.append({"cells": current_cells, "empty_cells": []})
+                current_cells = []
+
+        if current_cells:
+            rows.append({"cells": current_cells, "empty_cells": [None] * (max_cols - len(current_cells))})
+        return rows
 
     def _load_header_image(self, filename: str) -> str | None:
         image_path = (
@@ -319,6 +373,12 @@ class SeizurePdfBuilder:
             if q.get("id") == qid:
                 return q.get("titulo")
         return qid
+
+    def _find_question(self, questions, qid):
+        for q in questions:
+            if q.get("id") == qid:
+                return q
+        return None
 
     def _build_court_judge_line(self, seizure_record: SeizureRecord):
         court = seizure_record.issuing_court or ""

@@ -66,57 +66,45 @@
   <div class="separator">"Brasília - Patrimônio Cultural da Humanidade"</div>
   <div class="gov-repeat">GOVERNO DO DISTRITO FEDERAL<br>POLÍCIA CIVIL DO DISTRITO FEDERAL</div>
 
+  {% if items %}
+    {% for item in items %}
   <table>
     <tr>
       <th style="width: 7%;">ITEM</th>
-      <th style="width: 73%;">DESCRIÇÃO DO MATERIAL DE INFORMÁTICA APREENDIDO E A EXATA POSIÇÃO DA LOCALIZAÇÃO</th>
-      <th style="width: 20%;">SENHA</th>
+      <th colspan="3">DESCRIÇÃO DO MATERIAL APREENDIDO E A EXATA POSIÇÃO EM QUE SE DEU A LOCALIZAÇÃO</th>
+      <th style="width: 15%;">SENHA</th>
     </tr>
-    {% if items %}
-      {% for item in items %}
-      <tr>
-        <td>{{ forloop.counter }}.</td>
-        <td>
-          <strong>{{ item.title|upper }}</strong>{% if item.identifier %} (ID: {{ item.identifier }}){% endif %}<br>
-          {% for section in item.sections %}
-            {% for row in section.rows %}
-              - {{ row.label }}: {{ row.value }}<br>
-            {% endfor %}
-          {% endfor %}
-        </td>
-        <td>-</td>
-      </tr>
+    <tr>
+      <td>{{ forloop.counter }}.</td>
+      <td colspan="3"><strong>{{ item.title|upper }}</strong>{% if item.identifier %} (ID: {{ item.identifier }}){% endif %}</td>
+      <td>{{ item.password_hint }}</td>
+    </tr>
+    {% for row in item.dynamic_three_rows %}
+    <tr>
+      <td></td>
+      {% for cell in row.cells %}
+      <td colspan="{{ cell.span }}">
+        <strong>{{ cell.label }}</strong><br>
+        {{ cell.value }}
+      </td>
       {% endfor %}
-    {% else %}
-      <tr><td>1.</td><td>-</td><td>-</td></tr>
-    {% endif %}
+      {% for _ in row.empty_cells %}
+      <td></td>
+      {% endfor %}
+      <td></td>
+    </tr>
+    {% endfor %}
   </table>
+  {% endfor %}
+  {% else %}
+    <table><tr><td>Sem itens cadastrados.</td></tr></table>
+  {% endif %}
   <p class="small">
     1 - Os materiais deverão ser etiquetados com a numeração correspondente ao item deste Auto.<br>
     2 - Em caso de senha padrão (desenho), representar por setas indicando direção e início do padrão.<br>
     - Após a conferência da senha informada, visando impedir perda de informações por comandos remotos,
     o aparelho eletrônico deverá ser desligado, salvo justificativa técnica para mantê-lo em funcionamento.
   </p>
-
-  <div class="separator page-break">"Brasília - Patrimônio Cultural da Humanidade"</div>
-  <div class="gov-repeat">GOVERNO DO DISTRITO FEDERAL<br>POLÍCIA CIVIL DO DISTRITO FEDERAL</div>
-
-  <table>
-    <tr>
-      <th style="width: 7%;">ITEM</th>
-      <th>DESCRIÇÃO DO MATERIAL APREENDIDO E A EXATA POSIÇÃO EM QUE SE DEU A LOCALIZAÇÃO</th>
-    </tr>
-    {% if items %}
-      {% for item in items %}
-      <tr>
-        <td>{{ forloop.counter }}.</td>
-        <td>{{ item.title }}{% if item.identifier %} - {{ item.identifier }}{% endif %}</td>
-      </tr>
-      {% endfor %}
-    {% else %}
-      <tr><td>1.</td><td>-</td></tr>
-    {% endif %}
-  </table>
 
   <p class="small">3 - Os materiais deverão ser etiquetados com a numeração correspondente ao item deste Auto.</p>
 

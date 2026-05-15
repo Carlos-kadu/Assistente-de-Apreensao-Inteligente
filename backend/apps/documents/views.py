@@ -15,7 +15,7 @@ from apps.documents.models import GeneratedDocument
 from apps.documents.serializers import GeneratedDocumentSerializer
 from apps.documents.services.pdf import SeizurePdfBuilder
 
-PDF_TEMPLATE_NAME = "pcdf-auto-apreensao-v3"
+PDF_TEMPLATE_NAME = "pcdf-auto-apreensao-v4"
 
 
 class GeneratedDocumentViewSet(viewsets.ReadOnlyModelViewSet):
