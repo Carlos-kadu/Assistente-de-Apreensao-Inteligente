@@ -50,10 +50,6 @@ class SeizurePdfBuilder:
         return pdf_bytes
 
     def _build_template_context(self, seizure_record: SeizureRecord) -> dict:
-        members_qs = seizure_record.operation.members.select_related("user", "team")
-        if seizure_record.suspect and seizure_record.suspect.team_id:
-            members_qs = members_qs.filter(team_id=seizure_record.suspect.team_id)
-        members = members_qs.order_by("team__name", "user__username")
         items = list(
             seizure_record.items.select_related("form_template").prefetch_related("attachments")
         )
@@ -61,15 +57,6 @@ class SeizurePdfBuilder:
             "record": seizure_record,
             "operation_address": self._build_operation_address(seizure_record),
             "suspect_address": self._build_suspect_address(seizure_record),
-            "members": [
-                {
-                    "name": self._format_user_name(member.user),
-                    "registration": self._format_registration(member.user),
-                    "role": member.user.get_role_display(),
-                    "team": member.team.name,
-                }
-                for member in members
-            ],
             "officers": seizure_record.officers_json or [],
             "items": [self._serialize_item(item) for item in items],
             "relator_signature": self._format_user_signature(seizure_record.created_by),
@@ -151,16 +138,24 @@ class SeizurePdfBuilder:
         body_style.leading = 12
 
         story = [
-            Paragraph("PCDF - AUTO DE APREENSAO", title_style),
-            Spacer(1, 6 * mm),
-            Paragraph("POLICIA CIVIL DO DISTRITO FEDERAL - DIFRAUDES / CORF", body_style),
+            self._build_reportlab_header(),
+            Spacer(1, 4 * mm),
+            Paragraph("AUTO DE APREENSAO", title_style),
             Spacer(1, 2 * mm),
             Paragraph("DADOS DA OPERACAO", section_style),
             self._two_column_table([
+                ["Numero do Auto", seizure_record.document_number or "-"],
+                ["Numero do Processo", seizure_record.process_number or "-"],
+                ["Protocolo", seizure_record.protocol_number or "-"],
+                ["Mandado", seizure_record.warrant_number or "-"],
+                ["Vara / Juiz", self._build_court_judge_line(seizure_record)],
                 ["Operacao", seizure_record.operation.name],
                 ["Data do Auto", seizure_record.created_at.strftime("%d/%m/%Y %H:%M")],
                 ["Data da Operacao", seizure_record.operation.date.strftime("%d/%m/%Y") if seizure_record.operation.date else "-"],
+                ["Data da Diligencia", seizure_record.diligence_date.strftime("%d/%m/%Y") if seizure_record.diligence_date else "-"],
+                ["Cidade da Diligencia", seizure_record.diligence_city or "-"],
                 ["Endereco da Operacao", self._build_operation_address(seizure_record)],
+                ["Endereco da Diligencia", seizure_record.diligence_address_text or "-"],
                 ["Relator", self._format_user_name(seizure_record.created_by)],
                 ["Matricula do Relator", self._format_registration(seizure_record.created_by)],
                 ["Aprovador", self._format_user_name(seizure_record.approved_by)],
@@ -173,11 +168,26 @@ class SeizurePdfBuilder:
                 ["CPF/CNPJ", seizure_record.suspect.cpf if seizure_record.suspect else "-"],
                 ["Tipo", seizure_record.suspect.get_type_display() if seizure_record.suspect else "-"],
                 ["Endereco do Alvo", self._build_suspect_address(seizure_record)],
+                ["Pessoa/Empresa Vinculada", seizure_record.linked_person_text or "-"],
             ]),
-            Spacer(1, 6 * mm),
-            Paragraph("EQUIPE DA OPERACAO", section_style),
+            Spacer(1, 4 * mm),
+            Paragraph("AUTORIDADE E CIRCUNSTANCIAS", section_style),
+            self._two_column_table([
+                ["Autoridade Policial", seizure_record.authority_name_text or "-"],
+                ["Matricula da Autoridade", seizure_record.authority_registration_text or "-"],
+                ["Equipe Impressa", seizure_record.team_name_text or "-"],
+                ["Arrombamento Necessario", self._fmt_bool_answer(seizure_record.forced_entry_required)],
+                ["Emprego de Forca Contra Coisas", self._fmt_bool_answer(seizure_record.force_against_property_required)],
+                ["Morador Ausente", self._fmt_bool_answer(seizure_record.resident_absent)],
+                ["Observacoes Complementares", seizure_record.complementary_notes or "-"],
+            ]),
+            Spacer(1, 4 * mm),
+            Paragraph("CHECKLIST JURIDICO-OPERACIONAL (CPP)", section_style),
         ]
-        story.append(self._build_members_table(seizure_record))
+        story.append(self._build_legal_checklist_table(seizure_record))
+        story.append(Spacer(1, 6 * mm))
+        story.append(Paragraph("POLICIAIS PARTICIPANTES", section_style))
+        story.append(self._build_officers_table(seizure_record))
         story.append(Spacer(1, 6 * mm))
         story.append(Paragraph("CONTEUDO DO AUTO", section_style))
 
@@ -254,11 +264,146 @@ class SeizurePdfBuilder:
         buffer.close()
         return pdf_bytes
 
+    def _header_image_path(self, filename: str) -> str | None:
+        image_path = (
+            Path(settings.BASE_DIR)
+            / "apps"
+            / "documents"
+            / "static"
+            / "documents"
+            / filename
+        )
+        if not image_path.exists():
+            return None
+        return str(image_path)
+
+    def _build_reportlab_header(self):
+        styles = getSampleStyleSheet()
+        center_style = ParagraphStyle(
+            "PcdfHeaderCenter",
+            parent=styles["BodyText"],
+            fontName="Helvetica-Bold",
+            fontSize=9,
+            leading=11,
+            alignment=1,
+        )
+        left_img_path = self._header_image_path("img38.jpg")
+        right_img_path = self._header_image_path("img39.jpg")
+
+        left_cell = RLImage(left_img_path, width=23 * mm, height=23 * mm) if left_img_path else ""
+        right_cell = RLImage(right_img_path, width=23 * mm, height=23 * mm) if right_img_path else ""
+        center_cell = Paragraph(
+            "POLICIA CIVIL DO DISTRITO FEDERAL<br/>"
+            "DIVISAO DE INVESTIGACAO DE FRAUDES - DIFRAUDES<br/>"
+            "COORDENACAO DE REPRESSAO A FRAUDES - CORF",
+            center_style,
+        )
+
+        table = Table([[left_cell, center_cell, right_cell]], colWidths=[30 * mm, 118 * mm, 30 * mm])
+        table.setStyle(
+            TableStyle(
+                [
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("ALIGN", (0, 0), (0, 0), "LEFT"),
+                    ("ALIGN", (1, 0), (1, 0), "CENTER"),
+                    ("ALIGN", (2, 0), (2, 0), "RIGHT"),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+                    ("LINEBELOW", (0, 0), (-1, 0), 0.7, colors.HexColor("#444444")),
+                ]
+            )
+        )
+        return table
+
     def _find_question_label(self, questions, qid):
         for q in questions:
             if q.get("id") == qid:
                 return q.get("titulo")
         return qid
+
+    def _build_court_judge_line(self, seizure_record: SeizureRecord):
+        court = seizure_record.issuing_court or ""
+        judge = seizure_record.judge_name or ""
+        if court and judge:
+            return f"{court} - {judge}"
+        return court or judge or "-"
+
+    def _fmt_bool_answer(self, value):
+        if value is None:
+            return "-"
+        return "SIM" if value else "NAO"
+
+    def _build_legal_checklist_table(self, seizure_record: SeizureRecord):
+        rows = [
+            [
+                "Houve necessidade de arrombamento de porta/ingresso forçado por desobediência de morador/ocupante, "
+                "nos termos do art. 245 do Código de Processo Penal.",
+                self._fmt_bool_answer(seizure_record.forced_entry_required),
+                seizure_record.forced_entry_notes or "-",
+            ],
+            [
+                "Foi necessário emprego de força contra coisas no interior do imóvel por recalcitrância/oposição durante "
+                "o cumprimento, na forma do art. 245 do Código de Processo Penal.",
+                self._fmt_bool_answer(seizure_record.force_against_property_required),
+                seizure_record.force_against_property_notes or "-",
+            ],
+            [
+                "Morador/ocupante estava ausente no momento da diligência, exigindo providências de cumprimento e registro "
+                "na forma legal aplicável (art. 245 do Código de Processo Penal).",
+                self._fmt_bool_answer(seizure_record.resident_absent),
+                seizure_record.resident_absent_notes or "-",
+            ],
+        ]
+
+        table = Table(
+            [["Item legal", "Resposta", "Observacoes"]] + rows,
+            colWidths=[118 * mm, 18 * mm, 36 * mm],
+        )
+        table.setStyle(
+            TableStyle(
+                [
+                    ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#2D2D2D")),
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EFE7D3")),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 8),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                    ("TOPPADDING", (0, 0), (-1, -1), 3),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                ]
+            )
+        )
+        return table
+
+    def _build_officers_table(self, seizure_record: SeizureRecord):
+        officers = seizure_record.officers_json or []
+        if not officers:
+            return Paragraph("Sem policiais participantes informados.", getSampleStyleSheet()["BodyText"])
+
+        rows = [["Nome", "Matricula"]]
+        for officer in officers:
+            rows.append([
+                str(officer.get("name") or "-"),
+                str(officer.get("registration_number") or "-"),
+            ])
+
+        table = Table(rows, colWidths=[125 * mm, 47 * mm])
+        table.setStyle(
+            TableStyle(
+                [
+                    ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#2D2D2D")),
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EFE7D3")),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 8),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                    ("TOPPADDING", (0, 0), (-1, -1), 3),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                ]
+            )
+        )
+        return table
 
     def _two_column_table(self, rows):
         data = []
@@ -331,40 +476,3 @@ class SeizurePdfBuilder:
                 suspect.cep,
             ]
         )
-
-    def _build_members_table(self, seizure_record: SeizureRecord):
-        members_qs = seizure_record.operation.members.select_related("user", "team")
-        if seizure_record.suspect and seizure_record.suspect.team_id:
-            members_qs = members_qs.filter(team_id=seizure_record.suspect.team_id)
-        members = members_qs.order_by("team__name", "user__username")
-        if not members:
-            return Paragraph("Sem membros vinculados a operacao.", getSampleStyleSheet()["BodyText"])
-
-        rows = [["Nome", "Matricula", "Funcao", "Equipe"]]
-        for member in members:
-            rows.append(
-                [
-                    self._format_user_name(member.user),
-                    self._format_registration(member.user),
-                    member.user.get_role_display(),
-                    member.team.name,
-                ]
-            )
-
-        table = Table(rows, colWidths=[70 * mm, 25 * mm, 35 * mm, 42 * mm])
-        table.setStyle(
-            TableStyle(
-                [
-                    ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#2D2D2D")),
-                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EFE7D3")),
-                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                    ("FONTSIZE", (0, 0), (-1, -1), 8),
-                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                    ("LEFTPADDING", (0, 0), (-1, -1), 4),
-                    ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-                    ("TOPPADDING", (0, 0), (-1, -1), 3),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-                ]
-            )
-        )
-        return table

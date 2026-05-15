@@ -1,4 +1,6 @@
 import base64
+import asyncio
+import inspect
 import json
 import logging
 import re
@@ -19,6 +21,8 @@ class AIAnalysisService:
         self.provider = getattr(settings, "AI_PROVIDER", "gemini")
         self.google_api_key = getattr(settings, "GOOGLE_API_KEY", None)
         self.gemini_model_name = getattr(settings, "GOOGLE_AI_MODEL", "gemini-2.0-flash-lite")
+        self.gemini_max_attempts = int(getattr(settings, "GOOGLE_AI_MAX_ATTEMPTS", 3))
+        self.gemini_retry_delay_seconds = float(getattr(settings, "GOOGLE_AI_RETRY_DELAY_SECONDS", 1.0))
         self.ollama_host = getattr(settings, "OLLAMA_HOST", "http://ollama:11434").rstrip("/")
         self.ollama_model_name = getattr(settings, "OLLAMA_MODEL", "qwen3-vl:8b")
         self.ollama_timeout_seconds = float(getattr(settings, "OLLAMA_TIMEOUT_SECONDS", 180))
@@ -28,12 +32,8 @@ class AIAnalysisService:
         self.image_max_height = int(getattr(settings, "AI_IMAGE_MAX_HEIGHT", 800))
         self.image_quality = int(getattr(settings, "AI_IMAGE_QUALITY", 75))
 
-        self.gemini_client = None
-        self.ollama_client = None
-
         if self.provider == "gemini":
             if self.google_api_key:
-                self.gemini_client = genai.Client(api_key=self.google_api_key)
                 logger.info(
                     "AIAnalysisService inicializado com provider=gemini | "
                     f"modelo={self.gemini_model_name}"
@@ -41,12 +41,6 @@ class AIAnalysisService:
             else:
                 logger.warning("GOOGLE_API_KEY nao configurada no settings.")
         elif self.provider in {"ollama_cpu", "ollama_gpu"}:
-            self.ollama_client = AsyncOpenAI(
-                base_url=f"{self.ollama_host}/v1",
-                api_key="ollama",
-                timeout=self.ollama_timeout_seconds,
-                max_retries=2,
-            )
             logger.info(
                 f"AIAnalysisService inicializado com provider={self.provider} | "
                 f"modelo={self.ollama_model_name} | host={self.ollama_host}"
@@ -56,6 +50,35 @@ class AIAnalysisService:
                 f"AI_PROVIDER invalido: {self.provider}. "
                 "Valores suportados: gemini, ollama_cpu, ollama_gpu."
             )
+
+    def _build_ollama_client(self):
+        return AsyncOpenAI(
+            base_url=f"{self.ollama_host}/v1",
+            api_key="ollama",
+            timeout=self.ollama_timeout_seconds,
+            max_retries=2,
+        )
+
+    async def _close_client_safely(self, client):
+        if not client:
+            return
+
+        close_method = getattr(client, "close", None)
+        if callable(close_method):
+            try:
+                close_result = close_method()
+                if inspect.isawaitable(close_result):
+                    await close_result
+            except Exception:
+                logger.debug("Falha ao fechar cliente async", exc_info=True)
+
+        aio_client = getattr(client, "aio", None)
+        aclose_method = getattr(aio_client, "aclose", None)
+        if callable(aclose_method):
+            try:
+                await aclose_method()
+            except Exception:
+                logger.debug("Falha ao fechar cliente aio", exc_info=True)
 
     def _resize_image(self, img_file, max_width=None, max_height=None, quality=None):
         max_width = max_width or self.image_max_width
@@ -75,6 +98,10 @@ class AIAnalysisService:
             logger.warning(f"Erro ao redimensionar imagem: {e}. Usando original.")
             img_file.seek(0)
             return img_file.read()
+
+    def _is_overload_error(self, error):
+        err_msg = str(error).upper()
+        return "503" in err_msg or "UNAVAILABLE" in err_msg or "HIGH DEMAND" in err_msg
 
     def _normalize_result(self, raw_result):
         if isinstance(raw_result, list):
@@ -108,10 +135,8 @@ class AIAnalysisService:
         return result
 
     async def analyze_seizure_item(self, checklist_structure, image_files):
-        if self.provider == "gemini" and not self.gemini_client:
+        if self.provider == "gemini" and not self.google_api_key:
             return {"error": "Servico de IA indisponivel (chave nao configurada)"}
-        if self.provider in {"ollama_cpu", "ollama_gpu"} and not self.ollama_client:
-            return {"error": "Servico de IA indisponivel (cliente Ollama nao inicializado)"}
         if self.provider not in {"gemini", "ollama_cpu", "ollama_gpu"}:
             return {"error": f"AI_PROVIDER invalido: {self.provider}"}
         if not image_files:
@@ -159,6 +184,8 @@ Regras:
 
         gemini_contents = None
         ollama_content = None
+        gemini_client = None
+        ollama_client = None
         if self.provider == "gemini":
             gemini_contents = [prompt]
         else:
@@ -181,15 +208,34 @@ Regras:
         try:
             ai_start = time.time()
             if self.provider == "gemini":
-                response = await self.gemini_client.aio.models.generate_content(
-                    model=self.gemini_model_name,
-                    contents=gemini_contents,
-                    config=types.GenerateContentConfig(
-                        system_instruction=system_instruction,
-                        response_mime_type="application/json",
-                        temperature=0.1,
-                    ),
-                )
+                gemini_client = genai.Client(api_key=self.google_api_key)
+                response = None
+                max_attempts = max(1, self.gemini_max_attempts)
+                for attempt in range(1, max_attempts + 1):
+                    try:
+                        response = await gemini_client.aio.models.generate_content(
+                            model=self.gemini_model_name,
+                            contents=gemini_contents,
+                            config=types.GenerateContentConfig(
+                                system_instruction=system_instruction,
+                                response_mime_type="application/json",
+                                temperature=0.1,
+                            ),
+                        )
+                        break
+                    except Exception as e:
+                        if not self._is_overload_error(e) or attempt >= max_attempts:
+                            raise
+
+                        retry_delay = self.gemini_retry_delay_seconds * attempt
+                        logger.warning(
+                            "Gemini sobrecarregado (tentativa %s/%s). Nova tentativa em %.1fs.",
+                            attempt,
+                            max_attempts,
+                            retry_delay,
+                        )
+                        await asyncio.sleep(retry_delay)
+
                 text_response = (response.text or "").strip()
             else:
                 ollama_kwargs = {
@@ -207,7 +253,8 @@ Regras:
                 if extra_body:
                     ollama_kwargs["extra_body"] = extra_body
 
-                response = await self.ollama_client.chat.completions.create(**ollama_kwargs)
+                ollama_client = self._build_ollama_client()
+                response = await ollama_client.chat.completions.create(**ollama_kwargs)
                 text_response = (response.choices[0].message.content or "").strip()
 
             ai_duration = time.time() - ai_start
@@ -230,8 +277,7 @@ Regras:
             )
             return result
         except Exception as e:
-            err_msg = str(e).upper()
-            if "503" in err_msg or "UNAVAILABLE" in err_msg or "HIGH DEMAND" in err_msg:
+            if self._is_overload_error(e):
                 return {
                     "error": "IA_OVERLOAD",
                     "message": "O servico de IA esta com alta demanda. Tente novamente em alguns segundos.",
@@ -239,6 +285,9 @@ Regras:
 
             logger.error(f"Erro na IA: {e}", exc_info=True)
             return {"error": f"Erro na analise: {str(e)}"}
+        finally:
+            await self._close_client_safely(gemini_client)
+            await self._close_client_safely(ollama_client)
 
 
 _service_instance = None

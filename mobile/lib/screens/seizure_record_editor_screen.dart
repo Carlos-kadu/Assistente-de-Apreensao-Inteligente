@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../services/api_client.dart';
 import 'seizure_checklist_selector_screen.dart';
@@ -415,6 +416,7 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
   }
 
   Future<void> _saveRecordMetadata(int id) async {
+    if (!_canEditRecord) return;
     await widget.apiClient.updateSeizureRecord(
       id: id,
       extraData: _collectPdfMetadataPayload(),
@@ -457,15 +459,28 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
       final generated = await widget.apiClient.generateSeizurePdf(id);
       if (!mounted) return;
       final fileUrl = generated['file']?.toString() ?? '';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            fileUrl.isNotEmpty
-                ? 'PDF GERADO COM SUCESSO'
-                : 'PDF GERADO COM SUCESSO',
-          ),
-        ),
-      );
+      final downloadUrl = generated['download_url']?.toString() ?? '';
+      if (fileUrl.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('PDF GERADO, MAS SEM LINK DE ARQUIVO')),
+        );
+      } else {
+        await _openGeneratedPdf(fileUrl);
+        if (!mounted) return;
+        if (downloadUrl.isNotEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Text('TOQUE EM BAIXAR PARA SALVAR O PDF'),
+              action: SnackBarAction(
+                label: 'BAIXAR',
+                onPressed: () async {
+                  await _downloadGeneratedPdf(downloadUrl);
+                },
+              ),
+            ),
+          );
+        }
+      }
       await _fetchRecordById(id);
     } catch (e) {
       if (!mounted) return;
@@ -473,6 +488,69 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
         SnackBar(content: Text('ERRO AO GERAR PDF: $e')),
       );
     }
+  }
+
+  String _resolveApiFileUrl(String rawUrl) {
+    if (rawUrl.startsWith('http://') || rawUrl.startsWith('https://')) {
+      return rawUrl;
+    }
+    final base = widget.apiClient.baseUrl.endsWith('/')
+        ? widget.apiClient.baseUrl.substring(0, widget.apiClient.baseUrl.length - 1)
+        : widget.apiClient.baseUrl;
+    final path = rawUrl.startsWith('/') ? rawUrl : '/$rawUrl';
+    return '$base$path';
+  }
+
+  Future<void> _openGeneratedPdf(String rawUrl) async {
+    final resolvedUrl = _resolveApiFileUrl(rawUrl);
+    final uri = Uri.tryParse(resolvedUrl);
+    if (uri == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('PDF GERADO, MAS LINK INVÁLIDO')),
+      );
+      return;
+    }
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('PDF GERADO E ABERTO')),
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('PDF GERADO, MAS NÃO FOI POSSÍVEL ABRIR AUTOMATICAMENTE'),
+        action: SnackBarAction(
+          label: 'ABRIR',
+          onPressed: () async {
+            await launchUrl(uri, mode: LaunchMode.externalApplication);
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _downloadGeneratedPdf(String rawUrl) async {
+    final resolvedUrl = _resolveApiFileUrl(rawUrl);
+    final uri = Uri.tryParse(resolvedUrl);
+    if (uri == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('LINK DE DOWNLOAD INVÁLIDO')),
+      );
+      return;
+    }
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+      return;
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('NÃO FOI POSSÍVEL INICIAR O DOWNLOAD')),
+    );
   }
 
   bool get _canEditRecord {
@@ -633,7 +711,6 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
 
     setState(() => _approvingRecord = true);
     try {
-      await _saveRecordMetadata(id);
       await widget.apiClient.closeSeizureRecord(id);
       if (!mounted) return;
       await _fetchRecordById(id);

@@ -3,159 +3,220 @@
 <head>
   <meta charset="utf-8" />
   <style>
-    @page { size: A4; margin: 18mm 14mm; }
-    body { font-family: Arial, sans-serif; color: #111; font-size: 11px; }
-    .header { width: 100%; border-bottom: 1px solid #444; padding-bottom: 8px; margin-bottom: 12px; }
+    @page { size: A4; margin: 14mm 14mm 16mm 14mm; }
+    body { font-family: Arial, sans-serif; color: #111; font-size: 10.5px; line-height: 1.35; }
+    .header { width: 100%; border-bottom: 1px solid #111; margin-bottom: 8px; }
     .header td { vertical-align: middle; }
-    .header-title { text-align: center; font-weight: 700; font-size: 13px; letter-spacing: .3px; }
-    .logo { width: 86px; height: auto; }
-    h1 { margin: 0 0 8px; text-align: center; font-size: 16px; }
-    h2 { margin: 12px 0 6px; font-size: 12px; background: #efe7d3; padding: 6px; border: 1px solid #c8b788; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { border: 1px solid #444; padding: 4px 6px; vertical-align: top; }
-    th { background: #f4f4f4; text-align: left; }
-    .muted { color: #666; }
-    .item-page { page-break-before: always; }
-    .no-break { page-break-inside: avoid; }
-    .signature td { height: 48px; white-space: pre-line; }
+    .logo { width: 70px; height: auto; }
+    .head-title { text-align: center; font-weight: 700; font-size: 11px; }
+    .center { text-align: center; }
+    .doc-line { font-weight: 700; text-align: center; margin: 2px 0; }
+    .doc-subtitle { font-weight: 700; text-align: center; margin: 4px 0 8px; font-size: 13px; }
+    .gov-repeat { text-align: center; font-weight: 700; font-size: 10.5px; margin: 2px 0 6px; }
+    .meta { margin: 5px 0; }
+    .meta strong { font-weight: 700; }
+    .block { margin: 8px 0; }
+    .separator { margin: 8px 0 4px; border-top: 1px solid #666; padding-top: 3px; text-align: center; font-style: italic; font-size: 9px; }
+    table { width: 100%; border-collapse: collapse; margin: 6px 0; }
+    th, td { border: 1px solid #333; padding: 4px 5px; vertical-align: top; }
+    th { background: #f1f1f1; }
+    .small { font-size: 9px; }
+    .signature { margin-top: 10px; }
+    .signature td { height: 46px; }
+    .mono-line { border-bottom: 1px solid #333; display: inline-block; min-width: 230px; }
+    .page-break { page-break-before: always; }
   </style>
 </head>
 <body>
   <table class="header">
     <tr>
-      <td style="width: 20%;">
-        {% if header_img_left %}<img class="logo" src="{{ header_img_left }}" alt="logo esquerda" />{% endif %}
+      <td style="width: 18%;">
+        {% if header_img_left %}<img class="logo" src="{{ header_img_left }}" alt="Logo PCDF" />{% endif %}
       </td>
-      <td class="header-title" style="width: 60%;">
-        POLICIA CIVIL DO DISTRITO FEDERAL<br>
-        DIVISAO DE INVESTIGACAO DE FRAUDES - DIFRAUDES<br>
-        COORDENACAO DE REPRESSAO A FRAUDES - CORF
+      <td class="head-title" style="width: 64%;">
+        GOVERNO DO DISTRITO FEDERAL<br>
+        POLICIA CIVIL DO DISTRITO FEDERAL
       </td>
-      <td style="width: 20%; text-align: right;">
-        {% if header_img_right %}<img class="logo" src="{{ header_img_right }}" alt="logo direita" />{% endif %}
+      <td style="width: 18%; text-align: right;">
+        {% if header_img_right %}<img class="logo" src="{{ header_img_right }}" alt="Selo" />{% endif %}
       </td>
     </tr>
   </table>
 
-  <h1>AUTO DE APREENSAO</h1>
+  <div class="doc-line">AAA Nº {% if record.document_number %}{{ record.document_number }}{% else %}_____/2025{% endif %} - CORF</div>
+  <div class="doc-subtitle">AUTO CIRCUNSTANCIADO DE BUSCA E APREENSÃO</div>
 
-  <h2>DADOS DA OPERACAO</h2>
-  <table>
-    <tr><th>Numero do Auto</th><td>{% if record.document_number %}{{ record.document_number }}{% else %}-{% endif %}</td></tr>
-    <tr><th>Numero do Processo</th><td>{% if record.process_number %}{{ record.process_number }}{% else %}-{% endif %}</td></tr>
-    <tr><th>Protocolo</th><td>{% if record.protocol_number %}{{ record.protocol_number }}{% else %}-{% endif %}</td></tr>
-    <tr><th>Mandado</th><td>{% if record.warrant_number %}{{ record.warrant_number }}{% else %}-{% endif %}</td></tr>
-    <tr><th>Vara / Juiz</th><td>{% if record.issuing_court %}{{ record.issuing_court }}{% endif %}{% if record.judge_name %} - {{ record.judge_name }}{% endif %}</td></tr>
-    <tr><th>Operacao</th><td>{{ record.operation.name }}</td></tr>
-    <tr><th>Data da Operacao</th><td>{{ record.operation.date|date:"d/m/Y" }}</td></tr>
-    <tr><th>Data do Auto</th><td>{{ record.created_at|date:"d/m/Y H:i" }}</td></tr>
-    <tr><th>Data da Diligencia</th><td>{% if record.diligence_date %}{{ record.diligence_date|date:"d/m/Y" }}{% else %}-{% endif %}</td></tr>
-    <tr><th>Cidade da Diligencia</th><td>{% if record.diligence_city %}{{ record.diligence_city }}{% else %}-{% endif %}</td></tr>
-    <tr><th>Endereco da Operacao</th><td>{{ operation_address }}</td></tr>
-    <tr><th>Endereco da Diligencia</th><td>{% if record.diligence_address_text %}{{ record.diligence_address_text }}{% else %}-{% endif %}</td></tr>
-    <tr><th>Status</th><td>{{ record.get_status_display }}</td></tr>
-  </table>
+  <div class="meta"><strong>Processo n.º</strong> {% if record.process_number %}{{ record.process_number }}{% else %}XXXXXXXXXXXXX{% endif %} (Prot.: {% if record.protocol_number %}{{ record.protocol_number }}{% else %}XXXXX{% endif %})</div>
+  <div class="meta"><strong>EQUIPE:</strong> {% if record.team_name_text %}{{ record.team_name_text }}{% else %}________{% endif %}</div>
+  <div class="meta"><strong>ALVO:</strong> {% if record.suspect %}{{ record.suspect.name }}{% else %}________{% endif %}</div>
+  <div class="meta"><strong>Endereco:</strong> {% if record.diligence_address_text %}{{ record.diligence_address_text }}{% else %}{{ operation_address }}{% endif %}</div>
 
-  <h2>ALVO / VINCULADO</h2>
-  <table>
-    <tr><th>Nome/Razao Social</th><td>{% if record.suspect %}{{ record.suspect.name|upper }}{% else %}NAO IDENTIFICADO{% endif %}</td></tr>
-    <tr><th>CPF/CNPJ</th><td>{% if record.suspect and record.suspect.cpf %}{{ record.suspect.cpf }}{% else %}-{% endif %}</td></tr>
-    <tr><th>Tipo</th><td>{% if record.suspect %}{{ record.suspect.get_type_display }}{% else %}-{% endif %}</td></tr>
-    <tr><th>Endereco do Alvo</th><td>{{ suspect_address }}</td></tr>
-    <tr><th>Pessoa/Empresa Vinculada</th><td>{% if record.linked_person_text %}{{ record.linked_person_text }}{% else %}-{% endif %}</td></tr>
-  </table>
+  <div class="block">
+    No dia {% if record.diligence_date %}{{ record.diligence_date|date:"d" }}{% else %}____{% endif %} do mês de {% if record.diligence_date %}{{ record.diligence_date|date:"F" }}{% else %}________{% endif %}
+    do ano de {% if record.diligence_date %}{{ record.diligence_date|date:"Y" }}{% else %}2025{% endif %}, na cidade de {% if record.diligence_city %}{{ record.diligence_city }}{% else %}________{% endif %},
+    a equipe de Policiais Civis coordenados pelo Delegado de Polícia
+    {% if record.authority_name_text %}{{ record.authority_name_text }}{% else %}______________________________________{% endif %}, matrícula
+    {% if record.authority_registration_text %}{{ record.authority_registration_text }}{% else %}__________{% endif %},
+    em cumprimento ao Mandado de Busca e Apreensão{% if record.warrant_number %} nº {{ record.warrant_number }}{% endif %}
+    {% if record.issuing_court %}exarado por {{ record.issuing_court }}{% endif %}{% if record.judge_name %}, {{ record.judge_name }}{% endif %},
+    após a exibição e leitura do Mandado e observadas as formalidades legais,
+    foi determinada a apreensão do(s) documento(s) e/ou objeto(s) abaixo descritos.
+  </div>
 
-  <h2>AUTORIDADE E CIRCUNSTANCIAS</h2>
-  <table>
-    <tr><th>Autoridade Policial</th><td>{% if record.authority_name_text %}{{ record.authority_name_text }}{% else %}-{% endif %}</td></tr>
-    <tr><th>Matricula da Autoridade</th><td>{% if record.authority_registration_text %}{{ record.authority_registration_text }}{% else %}-{% endif %}</td></tr>
-    <tr><th>Equipe Impressa</th><td>{% if record.team_name_text %}{{ record.team_name_text }}{% else %}-{% endif %}</td></tr>
-    <tr><th>Arrombamento Necessario</th><td>{% if record.forced_entry_required == None %}-{% elif record.forced_entry_required %}SIM{% else %}NAO{% endif %}</td></tr>
-    <tr><th>Emprego de Forca Contra Coisas</th><td>{% if record.force_against_property_required == None %}-{% elif record.force_against_property_required %}SIM{% else %}NAO{% endif %}</td></tr>
-    <tr><th>Morador Ausente</th><td>{% if record.resident_absent == None %}-{% elif record.resident_absent %}SIM{% else %}NAO{% endif %}</td></tr>
-    <tr><th>Observacoes Complementares</th><td>{% if record.complementary_notes %}{{ record.complementary_notes }}{% else %}-{% endif %}</td></tr>
-  </table>
+  <div class="separator">"Brasília - Patrimônio Cultural da Humanidade"</div>
+  <div class="gov-repeat">GOVERNO DO DISTRITO FEDERAL<br>POLÍCIA CIVIL DO DISTRITO FEDERAL</div>
 
-  <h2>CHECKLIST JURIDICO-OPERACIONAL (CPP)</h2>
   <table>
     <tr>
-      <th style="width: 70%;">Item legal</th>
-      <th style="width: 10%;">Resposta</th>
-      <th style="width: 20%;">Observações</th>
+      <th style="width: 7%;">ITEM</th>
+      <th style="width: 73%;">DESCRIÇÃO DO MATERIAL DE INFORMÁTICA APREENDIDO E A EXATA POSIÇÃO DA LOCALIZAÇÃO</th>
+      <th style="width: 20%;">SENHA</th>
+    </tr>
+    {% if items %}
+      {% for item in items %}
+      <tr>
+        <td>{{ forloop.counter }}.</td>
+        <td>
+          <strong>{{ item.title|upper }}</strong>{% if item.identifier %} (ID: {{ item.identifier }}){% endif %}<br>
+          {% for section in item.sections %}
+            {% for row in section.rows %}
+              - {{ row.label }}: {{ row.value }}<br>
+            {% endfor %}
+          {% endfor %}
+        </td>
+        <td>-</td>
+      </tr>
+      {% endfor %}
+    {% else %}
+      <tr><td>1.</td><td>-</td><td>-</td></tr>
+    {% endif %}
+  </table>
+  <p class="small">
+    1 - Os materiais deverão ser etiquetados com a numeração correspondente ao item deste Auto.<br>
+    2 - Em caso de senha padrão (desenho), representar por setas indicando direção e início do padrão.<br>
+    - Após a conferência da senha informada, visando impedir perda de informações por comandos remotos,
+    o aparelho eletrônico deverá ser desligado, salvo justificativa técnica para mantê-lo em funcionamento.
+  </p>
+
+  <div class="separator page-break">"Brasília - Patrimônio Cultural da Humanidade"</div>
+  <div class="gov-repeat">GOVERNO DO DISTRITO FEDERAL<br>POLÍCIA CIVIL DO DISTRITO FEDERAL</div>
+
+  <table>
+    <tr>
+      <th style="width: 7%;">ITEM</th>
+      <th>DESCRIÇÃO DO MATERIAL APREENDIDO E A EXATA POSIÇÃO EM QUE SE DEU A LOCALIZAÇÃO</th>
+    </tr>
+    {% if items %}
+      {% for item in items %}
+      <tr>
+        <td>{{ forloop.counter }}.</td>
+        <td>{{ item.title }}{% if item.identifier %} - {{ item.identifier }}{% endif %}</td>
+      </tr>
+      {% endfor %}
+    {% else %}
+      <tr><td>1.</td><td>-</td></tr>
+    {% endif %}
+  </table>
+
+  <p class="small">3 - Os materiais deverão ser etiquetados com a numeração correspondente ao item deste Auto.</p>
+
+  <div class="separator page-break">"Brasília - Patrimônio Cultural da Humanidade"</div>
+  <div class="gov-repeat">GOVERNO DO DISTRITO FEDERAL<br>POLÍCIA CIVIL DO DISTRITO FEDERAL</div>
+
+  <div class="block">
+    Os referidos documentos e/ou objetos foram apreendidos nesta data, em cumprimento ao Mandado de Busca e Apreensão
+    expedido no interesse do Inquérito Policial em comento, realizado no imóvel situado na:
+    {% if record.diligence_address_text %}{{ record.diligence_address_text }}{% else %}{{ operation_address }}{% endif %}.
+    Vinculado à pessoa e/ou empresa {% if record.linked_person_text %}{{ record.linked_person_text }}{% elif record.suspect %}{{ record.suspect.name }}{% else %}-{% endif %}.
+  </div>
+
+  <div class="block">
+    Finda a diligência, e em cumprimento ao artigo 245 do Código de Processo Penal, foram circunstanciados os seguintes fatos:
+  </div>
+
+  <table>
+    <tr>
+      <th>FATO</th>
+      <th style="width: 12%;">RESPOSTA</th>
+      <th style="width: 33%;">OBSERVAÇÕES</th>
     </tr>
     <tr>
-      <td>
-        Houve necessidade de arrombamento de porta/ingresso forçado por desobediência de morador/ocupante,
-        nos termos do art. 245 do Código de Processo Penal.
-      </td>
-      <td>{% if record.forced_entry_required == None %}-{% elif record.forced_entry_required %}SIM{% else %}NÃO{% endif %}</td>
+      <td>Houve necessidade de arrombamento de porta ou entrada forçada por desobediência do morador (Art. 245, §2º CPP).</td>
+      <td>{% if record.forced_entry_required == None %}-{% elif record.forced_entry_required %}SIM{% else %}NAO{% endif %}</td>
       <td>{% if record.forced_entry_notes %}{{ record.forced_entry_notes }}{% else %}-{% endif %}</td>
     </tr>
     <tr>
-      <td>
-        Foi necessário emprego de força contra coisas no interior do imóvel por recalcitrância/oposição durante o cumprimento,
-        na forma do art. 245 do Código de Processo Penal.
-      </td>
-      <td>{% if record.force_against_property_required == None %}-{% elif record.force_against_property_required %}SIM{% else %}NÃO{% endif %}</td>
+      <td>Foi necessário o emprego de força contra coisas no interior da casa por recalcitrância do morador (Art. 245, §3º CPP).</td>
+      <td>{% if record.force_against_property_required == None %}-{% elif record.force_against_property_required %}SIM{% else %}NAO{% endif %}</td>
       <td>{% if record.force_against_property_notes %}{{ record.force_against_property_notes }}{% else %}-{% endif %}</td>
     </tr>
     <tr>
-      <td>
-        Morador/ocupante estava ausente no momento da diligência, exigindo providências de cumprimento e
-        registro na forma legal aplicável (art. 245 do Código de Processo Penal).
-      </td>
-      <td>{% if record.resident_absent == None %}-{% elif record.resident_absent %}SIM{% else %}NÃO{% endif %}</td>
+      <td>O morador estava ausente, sendo necessário arrombamento/força no interior (Art. 245, §4º CPP).</td>
+      <td>{% if record.resident_absent == None %}-{% elif record.resident_absent %}SIM{% else %}NAO{% endif %}</td>
       <td>{% if record.resident_absent_notes %}{{ record.resident_absent_notes }}{% else %}-{% endif %}</td>
     </tr>
   </table>
 
-  <h2>POLICIAIS PARTICIPANTES</h2>
-  {% if officers %}
-  <table>
-    <tr>
-      <th>Nome</th>
-      <th>Matricula</th>
-    </tr>
-    {% for p in officers %}
-    <tr>
-      <td>{{ p.name }}</td>
-      <td>{{ p.registration_number }}</td>
-    </tr>
-    {% endfor %}
-  </table>
-  {% else %}
-  <p class="muted">Sem policiais participantes informados.</p>
-  {% endif %}
+  <div class="block">
+    <strong>Morador (se presente):</strong><br>
+    Nome: {% if record.resident_name %}{{ record.resident_name }}{% else %}________________________{% endif %} |
+    CPF: {% if record.resident_cpf %}{{ record.resident_cpf }}{% else %}______________{% endif %} |
+    RG: {% if record.resident_rg %}{{ record.resident_rg }}{% else %}______________{% endif %}<br>
+    Filiação: {% if record.resident_parent_1 %}{{ record.resident_parent_1 }}{% else %}________________{% endif %} e {% if record.resident_parent_2 %}{{ record.resident_parent_2 }}{% else %}________________{% endif %}<br>
+    Telefone: {% if record.resident_phone %}{{ record.resident_phone }}{% else %}________________{% endif %}
+  </div>
 
-  <h2>ITENS APREENDIDOS</h2>
-  {% if items %}
-    {% for item in items %}
-      <div class="{% if not forloop.first %}item-page{% endif %}">
-        <h2>ITEM {{ forloop.counter }} - {{ item.title|upper }}{% if item.identifier %} (ID: {{ item.identifier }}){% endif %}</h2>
-        {% for section in item.sections %}
-          <div class="no-break">
-            <p><strong>{{ section.title|upper }}</strong></p>
-            <table>
-              <tr><th style="width: 55%;">Campo</th><th>Valor</th></tr>
-              {% for row in section.rows %}
-              <tr>
-                <td>{{ row.label }}</td>
-                <td>{{ row.value }}</td>
-              </tr>
-              {% endfor %}
-            </table>
-          </div>
-        {% endfor %}
-      </div>
-    {% endfor %}
-  {% else %}
-    <p class="muted">Nenhum item vinculado.</p>
-  {% endif %}
+  <div class="block">
+    <strong>Testemunha (morador ausente - preferencialmente vizinho):</strong><br>
+    Nome: {% if record.absent_resident_witness_json.name %}{{ record.absent_resident_witness_json.name }}{% else %}________________________{% endif %} |
+    CPF: {% if record.absent_resident_witness_json.cpf %}{{ record.absent_resident_witness_json.cpf }}{% else %}______________{% endif %} |
+    RG: {% if record.absent_resident_witness_json.rg %}{{ record.absent_resident_witness_json.rg }}{% else %}______________{% endif %}<br>
+    Filiação: {% if record.absent_resident_witness_json.parent_1 %}{{ record.absent_resident_witness_json.parent_1 }}{% else %}________________{% endif %} e {% if record.absent_resident_witness_json.parent_2 %}{{ record.absent_resident_witness_json.parent_2 }}{% else %}________________{% endif %}<br>
+    Telefone: {% if record.absent_resident_witness_json.phone %}{{ record.absent_resident_witness_json.phone }}{% else %}________________{% endif %}
+  </div>
 
-  <h2>ASSINATURAS</h2>
+  <div class="block">
+    <strong>Observações complementares a critério da equipe policial:</strong><br>
+    {% if record.complementary_notes %}{{ record.complementary_notes }}{% else %}______________________________________________________________{% endif %}
+  </div>
+
+  <div class="separator page-break">"Brasília - Patrimônio Cultural da Humanidade"</div>
+  <div class="gov-repeat">GOVERNO DO DISTRITO FEDERAL<br>POLÍCIA CIVIL DO DISTRITO FEDERAL</div>
+
+  <div class="block">
+    Nada mais havendo a consignar, encerra-se o presente auto, que vai assinado pela equipe policial,
+    pelo detentor/morador (quando presente) e pelas testemunhas.
+  </div>
+
   <table class="signature">
-    <tr><th>Relator</th><th>Aprovador</th></tr>
-    <tr><td>{{ relator_signature }}</td><td>{{ approver_signature }}</td></tr>
+    <tr><th>AUTORIDADE POLICIAL</th><th>POLICIAL CIVIL 1</th><th>POLICIAL CIVIL 2</th></tr>
+    <tr>
+      <td>{% if record.authority_name_text %}{{ record.authority_name_text }}{% else %}-{% endif %}</td>
+      <td>{% if officers|length > 0 %}{{ officers.0.name }}{% else %}-{% endif %}</td>
+      <td>{% if officers|length > 1 %}{{ officers.1.name }}{% else %}-{% endif %}</td>
+    </tr>
+  </table>
+
+  <table>
+    <tr><th colspan="2">TESTEMUNHAS</th></tr>
+    {% if record.witnesses_json %}
+      {% for w in record.witnesses_json %}
+      <tr>
+        <td style="width: 50%;">
+          Nome: {% if w.name %}{{ w.name }}{% else %}-{% endif %}<br>
+          CPF: {% if w.cpf %}{{ w.cpf }}{% else %}-{% endif %} | RG: {% if w.rg %}{{ w.rg }}{% else %}-{% endif %}<br>
+          Filiação: {% if w.parent_1 %}{{ w.parent_1 }}{% else %}-{% endif %} e {% if w.parent_2 %}{{ w.parent_2 }}{% else %}-{% endif %}
+        </td>
+        <td>
+          Endereço: {% if w.address %}{{ w.address }}{% else %}-{% endif %}<br>
+          Cidade: {% if w.city %}{{ w.city }}{% else %}-{% endif %} | Telefone: {% if w.phone %}{{ w.phone }}{% else %}-{% endif %}<br>
+          Assinatura: ___________________________________________
+        </td>
+      </tr>
+      {% endfor %}
+    {% else %}
+      <tr><td colspan="2">Sem testemunhas cadastradas.</td></tr>
+    {% endif %}
   </table>
 </body>
 </html>
