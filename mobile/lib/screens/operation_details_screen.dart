@@ -29,6 +29,7 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen>
     with AgentLocationMapMixin<OperationDetailsScreen> {
   Map<String, dynamic>? _operation;
   bool _loading = true;
+  bool _canManagePermissions = false;
   final MapController _mapController = MapController();
   LatLng? _selectedMarkerPos;
   String? _selectedMarkerInfo;
@@ -46,12 +47,19 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen>
       final results = await Future.wait([
         widget.apiClient.getOperation(widget.operationId),
         widget.apiClient.listSeizureRecords(operationId: widget.operationId),
+        widget.apiClient.getCurrentUser(),
       ]);
       final data = results[0] as Map<String, dynamic>;
       final seizureRecords = results[1] as List<Map<String, dynamic>>;
+      final me = results[2] as Map<String, dynamic>;
+
       setState(() {
         _operation = data;
         _seizureRecordsCount = seizureRecords.length;
+        _canManagePermissions = me['is_admin'] == true ||
+            me['is_staff'] == true ||
+            me['is_superuser'] == true ||
+            me['role'] == 'delegado';
         _loading = false;
       });
     } catch (e) {
@@ -192,22 +200,24 @@ class _OperationDetailsScreenState extends State<OperationDetailsScreen>
                       ),
                     ).then((_) => _fetchDetails()),
                   ),
-                  const Divider(height: 1, color: Color(0xFFEEEEEE)),
-                  _buildFlatMenuAction(
-                    title: 'Permissões de Aprovação',
-                    subtitle: 'AUTOS: CONCEDER/REVOGAR POR OPERAÇÃO',
-                    icon: Icons.verified_user_outlined,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) =>
-                            OperationApprovalPermissionsScreen(
-                          operationId: widget.operationId,
-                          apiClient: widget.apiClient,
+                  if (_canManagePermissions) ...[
+                    const Divider(height: 1, color: Color(0xFFEEEEEE)),
+                    _buildFlatMenuAction(
+                      title: 'Permissões de Aprovação',
+                      subtitle: 'AUTOS: CONCEDER/REVOGAR POR OPERAÇÃO',
+                      icon: Icons.verified_user_outlined,
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) =>
+                              OperationApprovalPermissionsScreen(
+                            operationId: widget.operationId,
+                            apiClient: widget.apiClient,
+                          ),
                         ),
-                      ),
-                    ).then((_) => _fetchDetails()),
-                  ),
+                      ).then((_) => _fetchDetails()),
+                    ),
+                  ],
                   const Divider(height: 1, color: Color(0xFFEEEEEE)),
                 ],
               ),

@@ -25,6 +25,7 @@ class _OperationSuspectsScreenState extends State<OperationSuspectsScreen> {
   String _searchQuery = '';
   String _typeFilter = 'Todos';
   String _teamFilter = 'Todas';
+  bool _canManage = false;
 
   @override
   void initState() {
@@ -35,11 +36,17 @@ class _OperationSuspectsScreenState extends State<OperationSuspectsScreen> {
   Future<void> _fetchSuspects() async {
     setState(() => _loading = true);
     try {
+      final me = await widget.apiClient.getCurrentUser();
+      final isAdmin = me['is_admin'] == true ||
+          me['is_staff'] == true ||
+          me['is_superuser'] == true ||
+          me['role'] == 'delegado';
       final op = await widget.apiClient.getOperation(widget.operationId);
       final page = await widget.apiClient.listSuspectsPage(
         operationId: widget.operationId,
       );
       setState(() {
+        _canManage = isAdmin;
         _suspects = page.results;
         _teams = op['teams'] ?? [];
         _page = 1;
@@ -350,54 +357,55 @@ class _OperationSuspectsScreenState extends State<OperationSuspectsScreen> {
                                         ),
                                       ),
                                     const SizedBox(width: 4),
-                                    PopupMenuButton<String>(
-                                      elevation: 2,
-                                      shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(12)),
-                                      onSelected: (val) {
-                                        if (val == 'edit') {
-                                          _editSuspect(s);
-                                        } else if (val == 'delete') {
-                                          _deleteSuspect(s['id']);
-                                        }
-                                      },
-                                      itemBuilder: (ctx) => [
-                                        const PopupMenuItem(
-                                          value: 'edit',
-                                          child: Row(
-                                            children: [
-                                              Icon(Icons.edit_outlined,
-                                                  size: 18),
-                                              SizedBox(width: 12),
-                                              Text('EDITAR',
-                                                  style: TextStyle(
-                                                      fontSize: 12,
-                                                      fontWeight:
-                                                          FontWeight.bold)),
-                                            ],
+                                    if (_canManage)
+                                      PopupMenuButton<String>(
+                                        elevation: 2,
+                                        shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(12)),
+                                        onSelected: (val) {
+                                          if (val == 'edit') {
+                                            _editSuspect(s);
+                                          } else if (val == 'delete') {
+                                            _deleteSuspect(s['id']);
+                                          }
+                                        },
+                                        itemBuilder: (ctx) => [
+                                          const PopupMenuItem(
+                                            value: 'edit',
+                                            child: Row(
+                                              children: [
+                                                Icon(Icons.edit_outlined,
+                                                    size: 18),
+                                                SizedBox(width: 12),
+                                                Text('EDITAR',
+                                                    style: TextStyle(
+                                                        fontSize: 12,
+                                                        fontWeight:
+                                                            FontWeight.bold)),
+                                              ],
+                                            ),
                                           ),
-                                        ),
-                                        const PopupMenuItem(
-                                          value: 'delete',
-                                          child: Row(
-                                            children: [
-                                              Icon(Icons.delete_outline,
-                                                  color: Colors.red, size: 18),
-                                              SizedBox(width: 12),
-                                              Text('EXCLUIR',
-                                                  style: TextStyle(
-                                                      color: Colors.red,
-                                                      fontSize: 12,
-                                                      fontWeight:
-                                                          FontWeight.bold)),
-                                            ],
+                                          const PopupMenuItem(
+                                            value: 'delete',
+                                            child: Row(
+                                              children: [
+                                                Icon(Icons.delete_outline,
+                                                    color: Colors.red, size: 18),
+                                                SizedBox(width: 12),
+                                                Text('EXCLUIR',
+                                                    style: TextStyle(
+                                                        color: Colors.red,
+                                                        fontSize: 12,
+                                                        fontWeight:
+                                                            FontWeight.bold)),
+                                              ],
+                                            ),
                                           ),
-                                        ),
-                                      ],
-                                      icon: const Icon(Icons.more_vert,
-                                          color: Colors.grey),
-                                    ),
+                                        ],
+                                        icon: const Icon(Icons.more_vert,
+                                            color: Colors.grey),
+                                      ),
                                   ],
                                 ),
                               );
@@ -407,25 +415,28 @@ class _OperationSuspectsScreenState extends State<OperationSuspectsScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        elevation: 2,
-        onPressed: () async {
-          final result = await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => SuspectRegistrationScreen(
-                operationId: widget.operationId,
-                apiClient: widget.apiClient,
-              ),
-            ),
-          );
-          if (result != null) _fetchSuspects();
-        },
-        label: const Text('NOVO SUSPEITO',
-            style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
-        icon: const Icon(Icons.person_add_outlined),
-        backgroundColor: pcdfGold,
-      ),
+      floatingActionButton: _canManage
+          ? FloatingActionButton.extended(
+              elevation: 2,
+              onPressed: () async {
+                final result = await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => SuspectRegistrationScreen(
+                      operationId: widget.operationId,
+                      apiClient: widget.apiClient,
+                    ),
+                  ),
+                );
+                if (result != null) _fetchSuspects();
+              },
+              label: const Text('NOVO SUSPEITO',
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+              icon: const Icon(Icons.person_add_outlined),
+              backgroundColor: pcdfGold,
+            )
+          : null,
     );
   }
 
@@ -514,24 +525,25 @@ class _OperationSuspectsScreenState extends State<OperationSuspectsScreen> {
                 letterSpacing: 1.1),
           ),
           const SizedBox(height: 32),
-          ElevatedButton.icon(
-            onPressed: () async {
-              final result = await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => SuspectRegistrationScreen(
-                    operationId: widget.operationId,
-                    apiClient: widget.apiClient,
+          if (_canManage)
+            ElevatedButton.icon(
+              onPressed: () async {
+                final result = await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => SuspectRegistrationScreen(
+                      operationId: widget.operationId,
+                      apiClient: widget.apiClient,
+                    ),
                   ),
-                ),
-              );
-              if (result != null) _fetchSuspects();
-            },
-            icon: const Icon(Icons.add),
-            label: const Text('CADASTRAR PRIMEIRO SUSPEITO',
-                style:
-                    TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
-          ),
+                );
+                if (result != null) _fetchSuspects();
+              },
+              icon: const Icon(Icons.add),
+              label: const Text('CADASTRAR PRIMEIRO SUSPEITO',
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+            ),
         ],
       ),
     );

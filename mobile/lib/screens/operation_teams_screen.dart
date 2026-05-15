@@ -35,7 +35,8 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
       final me = await widget.apiClient.getCurrentUser();
       final isAdmin = me['is_admin'] == true ||
           me['is_staff'] == true ||
-          me['is_superuser'] == true;
+          me['is_superuser'] == true ||
+          me['role'] == 'delegado';
       final op = await widget.apiClient.getOperation(widget.operationId);
       final membersPage = await widget.apiClient.listOperationMembersPage(
         operationId: widget.operationId,
@@ -505,15 +506,17 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            IconButton(
-                              icon: const Icon(Icons.edit_outlined, size: 20),
-                              onPressed: () => _editTeam(team),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline,
-                                  color: Colors.red, size: 20),
-                              onPressed: () => _deleteTeam(teamId),
-                            ),
+                            if (_canManageMembers) ...[
+                              IconButton(
+                                icon: const Icon(Icons.edit_outlined, size: 20),
+                                onPressed: () => _editTeam(team),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline,
+                                    color: Colors.red, size: 20),
+                                onPressed: () => _deleteTeam(teamId),
+                              ),
+                            ],
                             const Icon(Icons.expand_more, color: Colors.grey),
                           ],
                         ),
@@ -770,23 +773,26 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
                     );
                   },
                 ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          final result = await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => TeamRegistrationScreen(
-                operationId: widget.operationId,
-                apiClient: widget.apiClient,
-              ),
-            ),
-          );
-          if (result == true) _fetchData();
-        },
-        label: const Text('NOVA EQUIPE',
-            style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1)),
-        icon: const Icon(Icons.add),
-      ),
+      floatingActionButton: _canManageMembers
+          ? FloatingActionButton.extended(
+              onPressed: () async {
+                final result = await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => TeamRegistrationScreen(
+                      operationId: widget.operationId,
+                      apiClient: widget.apiClient,
+                    ),
+                  ),
+                );
+                if (result == true) _fetchData();
+              },
+              label: const Text('NOVA EQUIPE',
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+              icon: const Icon(Icons.add),
+            )
+          : null,
     );
   }
 
@@ -861,29 +867,30 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
                       ),
                     )),
                 const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () async {
-                      final result = await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => SuspectRegistrationScreen(
-                            operationId: widget.operationId,
-                            apiClient: widget.apiClient,
+                if (_canManageMembers)
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final result = await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => SuspectRegistrationScreen(
+                              operationId: widget.operationId,
+                              apiClient: widget.apiClient,
+                            ),
                           ),
-                        ),
-                      );
-                      if (result != null) _fetchData();
-                    },
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('CADASTRAR NOVO ALVO'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.red,
-                      side: const BorderSide(color: Colors.red),
+                        );
+                        if (result != null) _fetchData();
+                      },
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('CADASTRAR NOVO ALVO'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.red,
+                        side: const BorderSide(color: Colors.red),
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
@@ -945,24 +952,25 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
                 letterSpacing: 1.1),
           ),
           const SizedBox(height: 32),
-          ElevatedButton.icon(
-            onPressed: () async {
-              final result = await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => TeamRegistrationScreen(
-                    operationId: widget.operationId,
-                    apiClient: widget.apiClient,
+          if (_canManageMembers)
+            ElevatedButton.icon(
+              onPressed: () async {
+                final result = await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => TeamRegistrationScreen(
+                      operationId: widget.operationId,
+                      apiClient: widget.apiClient,
+                    ),
                   ),
-                ),
-              );
-              if (result == true) _fetchData();
-            },
-            icon: const Icon(Icons.add),
-            label: const Text('CRIAR PRIMEIRA EQUIPE',
-                style:
-                    TextStyle(letterSpacing: 1.1, fontWeight: FontWeight.bold)),
-          ),
+                );
+                if (result == true) _fetchData();
+              },
+              icon: const Icon(Icons.add),
+              label: const Text('CRIAR PRIMEIRA EQUIPE',
+                  style: TextStyle(
+                      letterSpacing: 1.1, fontWeight: FontWeight.bold)),
+            ),
         ],
       ),
     );
