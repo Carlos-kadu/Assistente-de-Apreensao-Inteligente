@@ -599,33 +599,18 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
       final generated = await widget.apiClient.generateSeizurePdf(id);
       if (!mounted) return;
       final fileUrl = generated['file']?.toString() ?? '';
-      final downloadUrl = generated['download_url']?.toString() ?? '';
       if (fileUrl.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('PDF GERADO, MAS SEM LINK DE ARQUIVO')),
         );
       } else {
-        await _openGeneratedPdf(fileUrl);
-        if (!mounted) return;
-        if (downloadUrl.isNotEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: const Text('TOQUE EM BAIXAR PARA SALVAR O PDF'),
-              action: SnackBarAction(
-                label: 'BAIXAR',
-                onPressed: () async {
-                  await _downloadGeneratedPdf(downloadUrl);
-                },
-              ),
-            ),
-          );
-        }
+        await _downloadGeneratedPdf(fileUrl);
       }
       await _fetchRecordById(id);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('ERRO AO GERAR PDF: $e')),
+        SnackBar(content: Text('ERRO AO BAIXAR PDF: $e')),
       );
     }
   }
@@ -645,32 +630,12 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
     final resolvedUrl = _resolveApiFileUrl(rawUrl);
     final uri = Uri.tryParse(resolvedUrl);
     if (uri == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('PDF GERADO, MAS LINK INVÁLIDO')),
-      );
       return;
     }
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('PDF GERADO E ABERTO')),
-      );
       return;
     }
-
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('PDF GERADO, MAS NÃO FOI POSSÍVEL ABRIR AUTOMATICAMENTE'),
-        action: SnackBarAction(
-          label: 'ABRIR',
-          onPressed: () async {
-            await launchUrl(uri, mode: LaunchMode.externalApplication);
-          },
-        ),
-      ),
-    );
   }
 
   Future<void> _downloadGeneratedPdf(String rawUrl) async {
@@ -1666,7 +1631,7 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
             ),
             icon: const Icon(Icons.picture_as_pdf),
             label: const Text(
-              'GERAR PDF DO AUTO',
+              'BAIXAR',
               style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1),
             ),
           ),

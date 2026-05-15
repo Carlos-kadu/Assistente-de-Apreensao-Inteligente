@@ -57,7 +57,7 @@ class SeizurePdfBuilder:
             "record": seizure_record,
             "operation_address": self._build_operation_address(seizure_record),
             "suspect_address": self._build_suspect_address(seizure_record),
-            "officers": seizure_record.officers_json or [],
+            "officers": self._build_officers_for_pdf(seizure_record),
             "witnesses_for_pdf": self._build_witnesses_for_pdf(seizure_record),
             "items": [self._serialize_item(item) for item in items],
             "relator_signature": self._format_user_signature(seizure_record.created_by),
@@ -80,6 +80,25 @@ class SeizurePdfBuilder:
         ):
             witnesses.append(absent_witness)
         return witnesses
+
+    def _build_officers_for_pdf(self, seizure_record: SeizureRecord) -> list[dict]:
+        officers = []
+        authority_name = (seizure_record.authority_name_text or "").strip().lower()
+        authority_reg = (seizure_record.authority_registration_text or "").strip()
+        for officer in (seizure_record.officers_json or []):
+            if not isinstance(officer, dict):
+                continue
+            name = str(officer.get("name") or "").strip()
+            reg = str(officer.get("registration_number") or "").strip()
+            is_same_authority = False
+            if authority_name and name.lower() == authority_name:
+                is_same_authority = True
+            if authority_reg and reg and reg == authority_reg:
+                is_same_authority = True
+            if is_same_authority:
+                continue
+            officers.append(officer)
+        return officers
 
     def _has_any_witness_value(self, witness: dict) -> bool:
         for value in witness.values():

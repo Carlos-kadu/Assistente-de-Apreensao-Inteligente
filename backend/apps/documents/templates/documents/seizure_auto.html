@@ -20,8 +20,10 @@
     th, td { border: 0.5pt solid #333; padding: 4px; vertical-align: top; }
     th { background: #f1f1f1; text-align: center; font-weight: bold; }
     .small { font-size: 10.5px; }
-    .signature { margin-top: 12px; }
+    .signature { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 12px; }
+    .signature th, .signature td { overflow: hidden; word-break: break-word; }
     .signature td { height: 42px; vertical-align: middle; }
+    .person-details { font-size: 14px; line-height: 1.5; }
     .obs-table td { min-height: 80px; height: 80px; }
     .obs-table th { white-space: normal; }
     .nowrap { white-space: nowrap; }
@@ -149,23 +151,26 @@
   </table>
 
   <table class="signature">
+    <colgroup>
+      <col style="width: 145mm;">
+      <col style="width: 35mm;">
+    </colgroup>
     <thead>
       <tr>
-        <th style="width: 28%;">MORADOR</th>
-        <th style="width: 50%;">DADOS</th>
-        <th style="width: 22%;">ASSINATURA</th>
+        <th>MORADOR</th>
+        <th>ASSINATURA</th>
       </tr>
     </thead>
     <tbody>
       <tr>
-        <td>{% if record.resident_name %}{{ record.resident_name }}{% endif %}</td>
-        <td>
+        <td class="person-details" style="font-size:14px; line-height:1.5;">
+          Nome: {% if record.resident_name %}{{ record.resident_name }}{% endif %}<br>
           CPF: {% if record.resident_cpf %}{{ record.resident_cpf }}{% endif %}<br>
           RG: {% if record.resident_rg %}{{ record.resident_rg }}{% endif %}<br>
           Filiação: {% if record.resident_parent_1 %}{{ record.resident_parent_1 }}{% endif %} {% if record.resident_parent_2 %}e {{ record.resident_parent_2 }}{% endif %}<br>
           Telefone: {% if record.resident_phone %}{{ record.resident_phone }}{% endif %}
         </td>
-        <td></td>
+        <td>&nbsp;</td>
       </tr>
     </tbody>
   </table>
@@ -197,10 +202,14 @@
   </div>
 
   <table class="signature">
+    <colgroup>
+      <col style="width: 145mm;">
+      <col style="width: 35mm;">
+    </colgroup>
     <thead>
       <tr>
-        <th style="width: 78%;">AUTORIDADE POLICIAL</th>
-        <th style="width: 22%;">ASSINATURA</th>
+        <th>AUTORIDADE POLICIAL</th>
+        <th>ASSINATURA</th>
       </tr>
     </thead>
     <tbody>
@@ -209,64 +218,66 @@
           {% if record.authority_name_text %}{{ record.authority_name_text }}{% else %}-{% endif %}
           {% if record.authority_registration_text %} (Matrícula: {{ record.authority_registration_text }}){% endif %}
         </td>
-        <td></td>
+        <td>&nbsp;</td>
       </tr>
     </tbody>
   </table>
 
   <table class="signature">
+    <colgroup>
+      <col style="width: 145mm;">
+      <col style="width: 35mm;">
+    </colgroup>
     <thead>
       <tr>
-        <th style="width: 45%;">AGENTES DE POLÍCIA</th>
-        <th style="width: 33%;">MATRÍCULA</th>
-        <th style="width: 22%;">ASSINATURA</th>
+        <th>AGENTES DE POLÍCIA</th>
+        <th>ASSINATURA</th>
       </tr>
     </thead>
     <tbody>
       {% if officers %}
         {% for officer in officers %}
         <tr>
-          <td>
+          <td class="person-details">
             {% if officer.name %}{{ officer.name }}{% else %}-{% endif %}
+            <br>Matrícula: {% if officer.registration_number %}{{ officer.registration_number }}{% else %}-{% endif %}
           </td>
-          <td>
-            Matrícula: {% if officer.registration_number %}{{ officer.registration_number }}{% else %}-{% endif %}
-          </td>
-          <td></td>
+          <td>&nbsp;</td>
         </tr>
         {% endfor %}
       {% else %}
-        <tr><td colspan="3">Sem agentes cadastrados.</td></tr>
+        <tr><td colspan="2">Sem agentes cadastrados.</td></tr>
       {% endif %}
     </tbody>
   </table>
 
   <table class="signature">
+    <colgroup>
+      <col style="width: 145mm;">
+      <col style="width: 35mm;">
+    </colgroup>
     <thead>
       <tr>
-        <th style="width: 35%;">TESTEMUNHAS</th>
-        <th style="width: 43%;">DADOS COMPLEMENTARES</th>
-        <th style="width: 22%;">ASSINATURA</th>
+        <th>TESTEMUNHAS</th>
+        <th>ASSINATURA</th>
       </tr>
     </thead>
     <tbody>
       {% if witnesses_for_pdf %}
         {% for w in witnesses_for_pdf %}
         <tr>
-          <td>
+          <td class="person-details">
             Nome: {% if w.name %}{{ w.name }}{% else %}-{% endif %}<br>
             CPF: {% if w.cpf %}{{ w.cpf }}{% else %}-{% endif %} | RG: {% if w.rg %}{{ w.rg }}{% else %}-{% endif %}<br>
-            Filiação: {% if w.parent_1 %}{{ w.parent_1 }}{% else %}-{% endif %} e {% if w.parent_2 %}{{ w.parent_2 }}{% else %}-{% endif %}
-          </td>
-          <td>
+            Filiação: {% if w.parent_1 %}{{ w.parent_1 }}{% else %}-{% endif %} e {% if w.parent_2 %}{{ w.parent_2 }}{% else %}-{% endif %}<br>
             Endereço: {% if w.address %}{{ w.address }}{% else %}-{% endif %}<br>
             Cidade: {% if w.city %}{{ w.city }}{% else %}-{% endif %} | Telefone: {% if w.phone %}{{ w.phone }}{% else %}-{% endif %}<br>
           </td>
-          <td></td>
+          <td>&nbsp;</td>
         </tr>
         {% endfor %}
       {% else %}
-        <tr><td colspan="3">Sem testemunhas cadastradas.</td></tr>
+        <tr><td colspan="2">Sem testemunhas cadastradas.</td></tr>
       {% endif %}
     </tbody>
   </table>
