@@ -1178,6 +1178,16 @@ class ApiClient {
     }
   }
 
+  Future<void> deleteSeizureItem(int itemId) async {
+    final response = await _sendWithAuth(() => http.delete(
+          Uri.parse('$baseUrl/api/custody/items/$itemId/'),
+          headers: _jsonHeaders(),
+        ));
+    if (response.statusCode >= 400) {
+      throw Exception('Erro ao excluir item do auto: ${response.body}');
+    }
+  }
+
   Future<Map<String, dynamic>> closeSeizureRecord(int id) async {
     final response = await _sendWithAuth(() => http.post(
           Uri.parse('$baseUrl/api/custody/records/$id/approve/'),

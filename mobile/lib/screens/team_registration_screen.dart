@@ -179,13 +179,21 @@ class _TeamRegistrationScreenState extends State<TeamRegistrationScreen> {
           (_isEditing ? 'Editar Equipe' : 'Nova Equipe').toUpperCase(),
         ),
         actions: [
-          if (_saving)
-            const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator(strokeWidth: 2, color: pcdfGold)))
-          else
-            TextButton(
-              onPressed: _save,
-              child: const Text('SALVAR', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 1.1)),
-            ),
+          TextButton(
+            onPressed: _saving ? null : _save,
+            child: _saving
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.white),
+                  )
+                : const Text('SALVAR',
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                        letterSpacing: 1.1)),
+          ),
         ],
       ),
       body: _loading

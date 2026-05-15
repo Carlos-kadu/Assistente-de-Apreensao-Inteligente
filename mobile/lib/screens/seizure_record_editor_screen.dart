@@ -251,6 +251,45 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
     await _fetchRecordById(seizureRecordId);
   }
 
+  Future<void> _removeItem(int itemId) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('REMOVER ITEM DO AUTO'),
+        content: const Text(
+            'Deseja realmente remover este item deste auto de apreensão?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('CANCELAR')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('REMOVER'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    try {
+      setState(() => _loading = true);
+      await widget.apiClient.deleteSeizureItem(itemId);
+      await _fetchRecord();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('ITEM REMOVIDO COM SUCESSO')));
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('ERRO AO REMOVER ITEM: $e')));
+      }
+    }
+  }
+
   Future<void> _showItemSearch() async {
     // Basic item search UI
     final Map<String, dynamic>? selectedItem = await showModalBottomSheet(
@@ -1320,6 +1359,12 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
                 ],
               ),
             ),
+            if (_canEditRecord)
+              IconButton(
+                icon: const Icon(Icons.delete_outline,
+                    color: Colors.redAccent, size: 20),
+                onPressed: () => _removeItem(item['id'] as int),
+              ),
             IconButton(
                     icon: Icon(
                         _canEditRecord
@@ -2583,6 +2628,19 @@ class _ItemSearchSheetState extends State<_ItemSearchSheet> {
     });
   }
 
+  String _formatDate(String? isoString) {
+    if (isoString == null || isoString.isEmpty) return '-';
+    try {
+      final date = DateTime.parse(isoString).toLocal();
+      final day = date.day.toString().padLeft(2, '0');
+      final month = date.month.toString().padLeft(2, '0');
+      final year = date.year.toString();
+      return '$day/$month/$year';
+    } catch (_) {
+      return isoString.split('T')[0];
+    }
+  }
+
   Future<void> _loadCategories() async {
     try {
       final cats = await widget.apiClient.listCategories();
@@ -2698,7 +2756,7 @@ class _ItemSearchSheetState extends State<_ItemSearchSheet> {
                                 style: const TextStyle(
                                     fontWeight: FontWeight.bold, fontSize: 13)),
                             subtitle: Text(
-                                'ID: ${item['identifier'] ?? 'SEM IDENTIFICADOR'}\nAPREENDIDO EM: ${item['created_at'].toString().split('T')[0]}',
+                                'ID: ${item['identifier'] ?? 'SEM IDENTIFICADOR'}\nAPREENDIDO EM: ${_formatDate(item['created_at']?.toString())}',
                                 style: const TextStyle(fontSize: 10)),
                             trailing: const Icon(Icons.copy_all),
                             isThreeLine: true,

@@ -6,8 +6,8 @@ class AppMapMarker extends StatelessWidget {
   final Color color;
 
   // Marker box used by flutter_map for anchor math.
-  static const double width = 20;
-  static const double height = 20;
+  static const double width = 30;
+  static const double height = 30;
   static const double popupSpacing = 4;
 
   static double popupYOffset() {
@@ -18,17 +18,17 @@ class AppMapMarker extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Container(
-        width: 14,
-        height: 14,
+        width: 24,
+        height: 24,
         decoration: BoxDecoration(
           color: color,
           shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 2),
+          border: Border.all(color: Colors.white, width: 2.5),
           boxShadow: [
             BoxShadow(
               color: color.withOpacity(0.4),
-              blurRadius: 6,
-              spreadRadius: 2,
+              blurRadius: 8,
+              spreadRadius: 3,
             ),
           ],
         ),

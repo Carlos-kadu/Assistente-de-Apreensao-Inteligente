@@ -168,6 +168,14 @@ class _OperationSeizureRecordsScreenState
     return '$day/$month/$year $hour:$minute';
   }
 
+  String _formatDateOnly(DateTime? dateTime) {
+    if (dateTime == null) return '-';
+    final day = dateTime.day.toString().padLeft(2, '0');
+    final month = dateTime.month.toString().padLeft(2, '0');
+    final year = dateTime.year.toString();
+    return '$day/$month/$year';
+  }
+
   @override
   Widget build(BuildContext context) {
     const pcdfGold = Color(0xFFBEA55A);
@@ -361,9 +369,7 @@ class _OperationSeizureRecordsScreenState
     final itemsCount = (record['items_count'] as int?) ?? 0;
     final id = record['id'] as int;
     final date = DateTime.tryParse(record['created_at']?.toString() ?? '');
-    final dateStr = date != null
-        ? '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}'
-        : '-';
+    final dateStr = _formatDateOnly(date);
     final closedAt = DateTime.tryParse(record['closed_at']?.toString() ?? '');
     final approverName =
         (record['approver_name']?.toString().trim().isNotEmpty ?? false)
