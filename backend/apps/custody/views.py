@@ -1,9 +1,10 @@
-from rest_framework import viewsets, status
+from rest_framework import viewsets, status, serializers
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from django.utils import timezone
+from drf_spectacular.utils import OpenApiExample, extend_schema, inline_serializer
 
 from apps.custody.models import SeizureItem, SeizureRecord, SeizureStatus
 from apps.custody.permissions import CanApproveSeizureRecord, CanManageSeizureRecord
@@ -237,6 +238,12 @@ class SeizureRecordViewSet(viewsets.ModelViewSet):
         seizure_record.save(update_fields=["status", "closed_at", "approved_by", "updated_at"])
         return Response(self.get_serializer(seizure_record).data)
 
+    @extend_schema(
+        summary="Encerrar auto",
+        description="Alias da ação de aprovação do auto de apreensão.",
+        request=SeizureRecordCloseSerializer,
+        responses={200: SeizureRecordSerializer},
+    )
     @action(detail=True, methods=["post"])
     def close(self, request, pk=None):
         return self.approve(request, pk=pk)
@@ -348,6 +355,17 @@ class SeizureItemViewSet(viewsets.ModelViewSet):
 
             SeizureItemAttachment.objects.filter(item=item, id__in=remove_ids).delete()
 
+    @extend_schema(
+        summary="Resgatar item para outro auto",
+        description="Duplica dados e anexos de um item existente para outro auto de apreensão.",
+        request=inline_serializer(
+            name="SeizureItemRescueRequest",
+            fields={
+                "seizure_record": serializers.IntegerField(),
+            },
+        ),
+        responses={201: SeizureItemSerializer},
+    )
     @action(detail=True, methods=["post"])
     def rescue(self, request, pk=None):
         """
@@ -381,6 +399,48 @@ class SeizureItemViewSet(viewsets.ModelViewSet):
 
         return Response(SeizureItemSerializer(new_item).data, status=status.HTTP_201_CREATED)
 
+    @extend_schema(
+        summary="Analisar item com IA",
+        description="Executa análise de imagens/anexos e retorna respostas sugeridas para o checklist.",
+        request=inline_serializer(
+            name="SeizureItemAnalyzeRequest",
+            fields={
+                "structure": serializers.JSONField(),
+                "attachment_ids": serializers.ListField(
+                    child=serializers.IntegerField(),
+                    required=False,
+                ),
+                "images": serializers.ListField(
+                    child=serializers.FileField(),
+                    required=False,
+                ),
+            },
+        ),
+        responses={
+            200: inline_serializer(
+                name="SeizureItemAnalyzeResponse",
+                fields={
+                    "identifier": serializers.CharField(required=False, allow_blank=True),
+                    "respostas": serializers.JSONField(required=False),
+                    "followups": serializers.JSONField(required=False),
+                    "confidence_level": serializers.FloatField(required=False),
+                    "error": serializers.CharField(required=False),
+                },
+            ),
+        },
+        examples=[
+            OpenApiExample(
+                "Resposta da IA",
+                value={
+                    "identifier": "350123456789012",
+                    "respostas": {"marca": "Exemplo"},
+                    "followups": {},
+                    "confidence_level": 8.6,
+                },
+                response_only=True,
+            )
+        ],
+    )
     @action(detail=False, methods=["post"])
     def analyze(self, request):
         checklist_structure = request.data.get("structure")

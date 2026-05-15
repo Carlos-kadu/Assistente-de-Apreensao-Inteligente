@@ -1,8 +1,9 @@
 from django.db import transaction
-from rest_framework import viewsets, permissions, status
+from rest_framework import viewsets, permissions, status, serializers
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
+from drf_spectacular.utils import extend_schema, inline_serializer
 
 from apps.operations.cep_service import (
     BrasilApiCepClient,
@@ -114,12 +115,22 @@ class OperationViewSet(viewsets.ModelViewSet):
 
         return queryset.order_by("-date", "-id")
 
+    @extend_schema(
+        summary="Encerrar operação",
+        description="Marca a operação como encerrada.",
+        responses={200: OperationSerializer},
+    )
     @action(detail=True, methods=["post"])
     def close(self, request, pk=None):
         operation = self.get_object()
         operation.close()
         return Response(self.get_serializer(operation).data)
 
+    @extend_schema(
+        summary="Reabrir operação",
+        description="Reabre uma operação previamente encerrada.",
+        responses={200: OperationSerializer},
+    )
     @action(detail=True, methods=["post"])
     def reopen(self, request, pk=None):
         operation = self.get_object()
@@ -251,6 +262,17 @@ class OperationMemberViewSet(viewsets.ModelViewSet):
             raise ValidationError("Nao e permitido alterar membros de uma operacao encerrada.")
         serializer.save()
 
+    @extend_schema(
+        summary="Remover membros em lote",
+        description="Remove vínculos de integrantes por lista de IDs de memberships.",
+        request=inline_serializer(
+            name="OperationMemberBulkDeleteRequest",
+            fields={
+                "ids": serializers.ListField(child=serializers.IntegerField(), allow_empty=False),
+            },
+        ),
+        responses={204: None},
+    )
     @action(detail=False, methods=["post"], url_path="bulk-delete")
     def bulk_delete(self, request):
         ids = request.data.get("ids", [])
@@ -266,6 +288,19 @@ class OperationMemberViewSet(viewsets.ModelViewSet):
         OperationMember.objects.filter(id__in=ids).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+    @extend_schema(
+        summary="Adicionar integrantes em lote",
+        description="Cria vínculos de usuários em uma equipe da operação. Se já existir vínculo, atualiza a equipe.",
+        request=inline_serializer(
+            name="OperationMemberBulkCreateRequest",
+            fields={
+                "operation": serializers.IntegerField(),
+                "team": serializers.IntegerField(),
+                "users": serializers.ListField(child=serializers.IntegerField(), allow_empty=False),
+            },
+        ),
+        responses={201: OperationMemberSerializer(many=True)},
+    )
     @action(detail=False, methods=["post"], url_path="bulk-create")
     def bulk_create(self, request):
         operation_id = request.data.get("operation")
@@ -331,6 +366,18 @@ class OperationApprovalPermissionViewSet(viewsets.ModelViewSet):
             raise ValidationError("Nao e permitido alterar permissoes de aprovacao em uma operacao encerrada.")
         instance.delete()
 
+    @extend_schema(
+        summary="Conceder permissões de aprovação em lote",
+        description="Concede permissões de aprovação para múltiplos usuários na operação.",
+        request=inline_serializer(
+            name="OperationApprovalPermissionBulkCreateRequest",
+            fields={
+                "operation": serializers.IntegerField(),
+                "users": serializers.ListField(child=serializers.IntegerField(), allow_empty=False),
+            },
+        ),
+        responses={201: OperationApprovalPermissionSerializer(many=True)},
+    )
     @action(detail=False, methods=["post"], url_path="bulk-create")
     def bulk_create(self, request):
         operation_id = request.data.get("operation")

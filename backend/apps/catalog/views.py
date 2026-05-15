@@ -2,6 +2,7 @@ from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError
+from drf_spectacular.utils import extend_schema
 
 from apps.catalog.models import DynamicFormTemplate, ObjectCategory
 from apps.catalog.serializers import DynamicFormTemplateSerializer, ObjectCategorySerializer
@@ -83,6 +84,11 @@ class DynamicFormTemplateViewSet(viewsets.ModelViewSet):
             )
         instance.delete()
 
+    @extend_schema(
+        summary="Duplicar checklist",
+        description="Cria uma cópia do checklist/template informado.",
+        responses={201: DynamicFormTemplateSerializer},
+    )
     @action(detail=True, methods=["post"])
     def duplicate(self, request, pk=None):
         template = self.get_object()
