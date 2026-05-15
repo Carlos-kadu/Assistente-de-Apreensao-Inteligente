@@ -219,7 +219,7 @@ class _SeizureChecklistSelectorScreenState extends State<SeizureChecklistSelecto
                               leading: Container(
                                 padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
-                                  color: pcdfGold.withOpacity(0.1),
+                                  color: pcdfGold.withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: const Icon(Icons.description_outlined, color: pcdfGold),
@@ -330,7 +330,7 @@ class _CategorySelectionSheetState extends State<_CategorySelectionSheet> {
                       Navigator.pop(context);
                     },
                     leading: CircleAvatar(
-                      backgroundColor: pcdfGold.withOpacity(0.1),
+                      backgroundColor: pcdfGold.withValues(alpha: 0.1),
                       child: const Icon(Icons.category, color: pcdfGold, size: 16),
                     ),
                     title: Text(c['name'].toString().toUpperCase(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),

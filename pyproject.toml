@@ -35,6 +35,9 @@ bandit = "^1.9.4"
 ruff = "^0.15.8"
 safety = "^3.7.0"
 pydantic = "^2.12.5"
+flake8 = "^7.3.0"
+pytest = "^9.0.3"
+pytest-django = "^4.11.1"
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
@@ -44,4 +47,18 @@ build-backend = "poetry.core.masonry.api"
 exclude = [
     ".venv",
     "**/migrations/*.py",
+]
+line-length = 120
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+pythonpath = ["backend"]
+python_files = ["test_*.py", "*_test.py"]
+testpaths = ["backend/tests"]
+
+[tool.flake8]
+max-line-length = 120
+exclude = [
+    ".venv",
+    "backend/*/migrations/*.py",
 ]

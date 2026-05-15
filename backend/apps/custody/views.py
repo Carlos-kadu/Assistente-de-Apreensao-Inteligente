@@ -468,6 +468,7 @@ class SeizureItemViewSet(viewsets.ModelViewSet):
             return Response(result, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         return Response(result)
+
     def _apply_autofill_from_relations(self, instance: SeizureRecord) -> None:
         suspect = instance.suspect
         operation = instance.operation

@@ -30,6 +30,54 @@ services:
     depends_on:
       - db
 
+  backend-lint:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: sh -c "poetry run ruff check backend && poetry run flake8 backend"
+    volumes:
+      - ./:/app
+    environment:
+      - DATABASE_URL=sqlite:////tmp/apreensao.db
+    profiles: ["qa"]
+
+  backend-security:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: sh -c "poetry run bandit -r backend -x backend/tests -s B101,B106 && poetry run safety check"
+    volumes:
+      - ./:/app
+    environment:
+      - DATABASE_URL=sqlite:////tmp/apreensao.db
+    profiles: ["qa"]
+
+  backend-test:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: sh -c "poetry run pytest"
+    volumes:
+      - ./:/app
+    environment:
+      - DATABASE_URL=sqlite:////tmp/apreensao.db
+      - DJANGO_DEBUG=0
+      - DJANGO_SECRET_KEY=test-secret
+    profiles: ["qa"]
+
+  backend-quality-gate:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: sh -c "poetry run ruff check backend && poetry run flake8 backend && poetry run bandit -r backend -x backend/tests -s B101,B106 && poetry run safety check && poetry run pytest"
+    volumes:
+      - ./:/app
+    environment:
+      - DATABASE_URL=sqlite:////tmp/apreensao.db
+      - DJANGO_DEBUG=0
+      - DJANGO_SECRET_KEY=test-secret
+    profiles: ["qa"]
+
   db:
     image: postgres:15-alpine
     environment:

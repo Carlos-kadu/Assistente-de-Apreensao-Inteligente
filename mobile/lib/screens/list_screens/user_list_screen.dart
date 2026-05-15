@@ -138,11 +138,6 @@ class _UserListScreenState extends State<UserListScreen> {
     return '?';
   }
 
-  String _toSentenceCase(String text) {
-    if (text.isEmpty) return text;
-    return text[0].toUpperCase() + text.substring(1).toLowerCase();
-  }
-
   @override
   Widget build(BuildContext context) {
     const pcdfGold = Color(0xFFBEA55A);
@@ -193,7 +188,7 @@ class _UserListScreenState extends State<UserListScreen> {
                   child: Column(
                     children: [
                       DropdownButtonFormField<String>(
-                        value: _selectedRoleFilter,
+                        initialValue: _selectedRoleFilter,
                         style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.bold),
                         decoration: const InputDecoration(
                           labelText: 'FUNÇÃO',
@@ -219,7 +214,7 @@ class _UserListScreenState extends State<UserListScreen> {
                         children: [
                           Expanded(
                             child: DropdownButtonFormField<bool?>(
-                              value: _isAdminFilter,
+                              initialValue: _isAdminFilter,
                               style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.bold),
                               decoration: const InputDecoration(
                                 labelText: 'ADMINISTRADOR',
@@ -241,7 +236,7 @@ class _UserListScreenState extends State<UserListScreen> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: DropdownButtonFormField<bool?>(
-                              value: _isActiveFilter,
+                              initialValue: _isActiveFilter,
                               style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.bold),
                               decoration: const InputDecoration(
                                 labelText: 'STATUS',
@@ -363,7 +358,7 @@ class _UserListScreenState extends State<UserListScreen> {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                   margin: const EdgeInsets.only(right: 8),
-                                  color: Colors.red.withOpacity(0.05),
+                                  color: Colors.red.withValues(alpha: 0.05),
                                   child: const Text('INATIVO', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.red, letterSpacing: 1.0)),
                                 ),
                               if (_isCurrentUserAdmin)
@@ -401,7 +396,7 @@ class _UserListScreenState extends State<UserListScreen> {
                                       child: Row(
                                         children: [
                                           Icon(isActive ? Icons.person_off_outlined : Icons.person_add_outlined, size: 18),
-                                          SizedBox(width: 12),
+                                          const SizedBox(width: 12),
                                           Text(isActive ? 'INATIVAR' : 'ATIVAR', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                                         ],
                                       ),

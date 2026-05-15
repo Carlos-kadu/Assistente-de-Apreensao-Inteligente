@@ -225,7 +225,7 @@ class _OperationListScreenState extends State<OperationListScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                   child: DropdownButtonFormField<bool?>(
-                    value: _isClosedFilter,
+                    initialValue: _isClosedFilter,
                     style: const TextStyle(
                         color: Colors.black,
                         fontSize: 13,
@@ -299,7 +299,7 @@ class _OperationListScreenState extends State<OperationListScreen> {
                           leading: Container(
                             width: 48,
                             height: 48,
-                            color: pcdfGold.withOpacity(0.05),
+                            color: pcdfGold.withValues(alpha: 0.05),
                             child: Icon(
                               isClosed
                                   ? Icons.lock_outline_rounded
@@ -383,10 +383,7 @@ class _OperationListScreenState extends State<OperationListScreen> {
                                         children: [
                                           Icon(Icons.edit_outlined, size: 18),
                                           SizedBox(width: 12),
-                                          Text('EDITAR',
-                                              style: TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.bold)),
+                                          Text('EDITAR', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                                         ],
                                       ),
                                     ),
@@ -399,7 +396,7 @@ class _OperationListScreenState extends State<OperationListScreen> {
                                                   ? Icons.lock_open_rounded
                                                   : Icons.lock_outline_rounded,
                                               size: 18),
-                                          SizedBox(width: 12),
+                                          const SizedBox(width: 12),
                                           Text(
                                               isClosed ? 'REABRIR' : 'ENCERRAR',
                                               style: const TextStyle(

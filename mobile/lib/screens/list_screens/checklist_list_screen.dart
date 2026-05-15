@@ -216,7 +216,7 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
                   child: Column(
                     children: [
                       DropdownButtonFormField<int?>(
-                        value: _selectedCategory,
+                        initialValue: _selectedCategory,
                         style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.bold),
                         decoration: const InputDecoration(
                           labelText: 'CATEGORIA',
@@ -238,7 +238,7 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
                       ),
                       const SizedBox(height: 12),
                       DropdownButtonFormField<bool?>(
-                        value: _isActiveFilter,
+                        initialValue: _isActiveFilter,
                         style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.bold),
                         decoration: const InputDecoration(
                           labelText: 'STATUS DO CHECKLIST',
@@ -298,10 +298,10 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
                               width: 48,
                               height: 48,
                               decoration: BoxDecoration(
-                                color: pcdfGold.withOpacity(0.1),
+                                color: pcdfGold.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: Icon(
+                              child: const Icon(
                                 Icons.checklist_rounded,
                                 color: pcdfGold,
                                 size: 24,
@@ -352,7 +352,7 @@ class _ChecklistListScreenState extends State<ChecklistListScreen> {
                               if (_canManage) ...[
                                 Switch(
                                   value: isActive,
-                                  activeColor: pcdfGold,
+                                  activeThumbColor: pcdfGold,
                                   onChanged: (val) =>
                                       _toggleStatus(checklist, val),
                                 ),

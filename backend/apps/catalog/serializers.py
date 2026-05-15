@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from apps.catalog.models import DynamicFormTemplate, ObjectCategory
 
+
 class ObjectCategorySerializer(serializers.ModelSerializer):
     checklists_count = serializers.IntegerField(source="form_templates.count", read_only=True)
 
@@ -16,6 +17,7 @@ class ObjectCategorySerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at", "checklists_count"]
+
 
 class DynamicFormTemplateSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(source="category.name", read_only=True)

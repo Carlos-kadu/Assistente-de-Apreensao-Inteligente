@@ -18,7 +18,9 @@ PDF_TEMPLATE_NAME = "pcdf-auto-apreensao-v1"
 
 
 class GeneratedDocumentViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = GeneratedDocument.objects.select_related("seizure_record", "generated_by").order_by("-generated_at", "-id")
+    queryset = GeneratedDocument.objects.select_related(
+        "seizure_record", "generated_by"
+    ).order_by("-generated_at", "-id")
     serializer_class = GeneratedDocumentSerializer
 
 

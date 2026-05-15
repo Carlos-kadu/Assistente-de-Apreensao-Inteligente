@@ -265,7 +265,7 @@ class _TeamRegistrationScreenState extends State<TeamRegistrationScreen> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
-                                color: pcdfGold.withOpacity(0.1),
+                                color: pcdfGold.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text('${_selectedUserIds.length} SELECIONADOS', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: pcdfGold)),

@@ -475,7 +475,7 @@ class _OperationRegistrationScreenState extends State<OperationRegistrationScree
                   height: 56,
                   width: 56,
                   decoration: BoxDecoration(
-                    color: pcdfGold.withOpacity(0.1),
+                    color: pcdfGold.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: IconButton(

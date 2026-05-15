@@ -440,7 +440,6 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
   @override
   Widget build(BuildContext context) {
     const pcdfGold = Color(0xFFBEA55A);
-    const darkBlue = Color(0xFF2D3142);
 
     return Scaffold(
       appBar: AppBar(
@@ -653,7 +652,7 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
                         height: 56,
                         width: 56,
                         decoration: BoxDecoration(
-                          color: pcdfGold.withOpacity(0.1),
+                          color: pcdfGold.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: IconButton(
@@ -668,7 +667,7 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
                   const Text('ALOCAÇÃO DE EQUIPE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.1)),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<int?>(
-                    value: _selectedTeamId,
+                    initialValue: _selectedTeamId,
                     style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.bold),
                     decoration: const InputDecoration(
                       labelText: 'EQUIPE RESPONSÁVEL',
@@ -712,7 +711,7 @@ class _SuspectRegistrationScreenState extends State<SuspectRegistrationScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 20),
           decoration: BoxDecoration(
-            color: isSelected ? pcdfGold.withOpacity(0.05) : Colors.white,
+            color: isSelected ? pcdfGold.withValues(alpha: 0.05) : Colors.white,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: isSelected ? pcdfGold : const Color(0xFFEEEEEE), width: 1.5),
           ),

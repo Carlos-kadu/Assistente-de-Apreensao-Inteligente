@@ -65,7 +65,12 @@ class SeizureRecord(models.Model):
         verbose_name=_("Autoridade Policial"),
     )
     authority_name_text = models.CharField(max_length=180, blank=True, null=True, verbose_name=_("Nome da Autoridade"))
-    authority_registration_text = models.CharField(max_length=50, blank=True, null=True, verbose_name=_("Matricula da Autoridade"))
+    authority_registration_text = models.CharField(
+        max_length=50,
+        blank=True,
+        null=True,
+        verbose_name=_("Matricula da Autoridade"),
+    )
     team_name_text = models.CharField(max_length=120, blank=True, null=True, verbose_name=_("Equipe Impressa"))
 
     forced_entry_required = models.BooleanField(null=True, blank=True, verbose_name=_("Necessidade de Arrombamento"))
@@ -73,7 +78,11 @@ class SeizureRecord(models.Model):
     force_against_property_required = models.BooleanField(
         null=True, blank=True, verbose_name=_("Necessidade de Forca Contra Coisas")
     )
-    force_against_property_notes = models.TextField(blank=True, null=True, verbose_name=_("Observacoes Forca Contra Coisas"))
+    force_against_property_notes = models.TextField(
+        blank=True,
+        null=True,
+        verbose_name=_("Observacoes Forca Contra Coisas"),
+    )
     resident_absent = models.BooleanField(null=True, blank=True, verbose_name=_("Morador Ausente"))
     resident_absent_notes = models.TextField(blank=True, null=True, verbose_name=_("Observacoes Morador Ausente"))
     complementary_notes = models.TextField(blank=True, null=True, verbose_name=_("Observacoes Complementares"))
@@ -87,7 +96,11 @@ class SeizureRecord(models.Model):
     resident_phone = models.CharField(max_length=30, blank=True, null=True, verbose_name=_("Telefone do Morador"))
     officers_json = models.JSONField(default=list, blank=True, verbose_name=_("Policiais Participantes"))
     witnesses_json = models.JSONField(default=list, blank=True, verbose_name=_("Testemunhas"))
-    absent_resident_witness_json = models.JSONField(default=dict, blank=True, verbose_name=_("Testemunha Morador Ausente"))
+    absent_resident_witness_json = models.JSONField(
+        default=dict,
+        blank=True,
+        verbose_name=_("Testemunha Morador Ausente"),
+    )
 
     closed_at = models.DateTimeField(null=True, blank=True, verbose_name=_("Encerrado em"))
     created_at = models.DateTimeField(auto_now_add=True, verbose_name=_("Criado em"))

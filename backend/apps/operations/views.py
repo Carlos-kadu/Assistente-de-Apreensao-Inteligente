@@ -96,7 +96,9 @@ def cnpj_lookup_view(request, cnpj):
 
 
 class OperationViewSet(viewsets.ModelViewSet):
-    queryset = Operation.objects.prefetch_related("members__user", "teams", "operation_suspects").order_by("-date", "-id")
+    queryset = Operation.objects.prefetch_related(
+        "members__user", "teams", "operation_suspects"
+    ).order_by("-date", "-id")
     serializer_class = OperationSerializer
     permission_classes = [IsDelegateOrAdmin]
 
@@ -239,7 +241,9 @@ class SuspectViewSet(viewsets.ModelViewSet):
 
 
 class OperationMemberViewSet(viewsets.ModelViewSet):
-    queryset = OperationMember.objects.select_related("operation", "user", "team").order_by("operation_id", "user_id", "id")
+    queryset = OperationMember.objects.select_related(
+        "operation", "user", "team"
+    ).order_by("operation_id", "user_id", "id")
     serializer_class = OperationMemberSerializer
     permission_classes = [IsAdminOrSuperuser]
 
@@ -338,7 +342,9 @@ class OperationMemberViewSet(viewsets.ModelViewSet):
 
 
 class OperationApprovalPermissionViewSet(viewsets.ModelViewSet):
-    queryset = OperationApprovalPermission.objects.select_related("operation", "user", "granted_by").order_by("operation_id", "user_id", "id")
+    queryset = OperationApprovalPermission.objects.select_related(
+        "operation", "user", "granted_by"
+    ).order_by("operation_id", "user_id", "id")
     serializer_class = OperationApprovalPermissionSerializer
     permission_classes = [IsDelegateOrAdmin]
 

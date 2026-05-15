@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:convert';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -254,6 +253,7 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
         });
 
         final confidence = result['confidence_level'] ?? 'N/A';
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
               content: Text('ANALISE CONCLUIDA (CONFIANÇA: $confidence/10)')),
@@ -270,6 +270,7 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
             'IA INDISPONÍVEL NO MOMENTO (ALTA DEMANDA). TENTE NOVAMENTE EM BREVE.';
       }
 
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(errorMessage.toUpperCase()),
@@ -319,8 +320,9 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
                   : 'ITEM DO AUTO REGISTRADO COM SUCESSO')),
         );
         Navigator.pop(context);
-        if (widget.itemToEdit == null)
+        if (widget.itemToEdit == null) {
           Navigator.pop(context);
+        }
       }
     } catch (e) {
       setState(() => _saving = false);
@@ -470,19 +472,18 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: gold.withOpacity(0.05),
+        color: gold.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: gold.withOpacity(0.2)),
+        border: Border.all(color: gold.withValues(alpha: 0.2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          const Row(
             children: [
-              const Icon(Icons.auto_awesome,
-                  color: Color(0xFFBEA55A), size: 20),
-              const SizedBox(width: 8),
-              const Text(
+              Icon(Icons.auto_awesome, color: Color(0xFFBEA55A), size: 20),
+              SizedBox(width: 8),
+              Text(
                 'ASSISTENTE DE IA',
                 style: TextStyle(
                     fontWeight: FontWeight.bold,
@@ -763,7 +764,7 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
                     id, isSelected ? null : opt.toString(),
                     parentId: parentId),
               );
-            }).toList(),
+            }),
             const SizedBox(height: 16),
           ],
         );
@@ -1118,7 +1119,7 @@ class _PatternPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
 
     final paintLine = Paint()
-      ..color = color.withOpacity(0.5)
+      ..color = color.withValues(alpha: 0.5)
       ..strokeWidth = 6.0
       ..strokeCap = StrokeCap.round;
 
@@ -1246,7 +1247,7 @@ class _ResizableLongTextFieldState extends State<_ResizableLongTextField> {
                   child: Container(
                     height: 32,
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade200.withOpacity(0.8),
+                      color: Colors.grey.shade200.withValues(alpha: 0.8),
                       borderRadius: const BorderRadius.vertical(
                           bottom: Radius.circular(8)),
                     ),
@@ -1265,12 +1266,10 @@ class _ResizableLongTextFieldState extends State<_ResizableLongTextField> {
 
 class _SuspectSelectionSheet extends StatefulWidget {
   final List<Map<String, dynamic>> suspects;
-  final int? selectedId;
   final Function(int?) onSelected;
 
   const _SuspectSelectionSheet({
     required this.suspects,
-    this.selectedId,
     required this.onSelected,
   });
 
@@ -1353,20 +1352,16 @@ class _SuspectSelectionSheetState extends State<_SuspectSelectionSheet> {
                   title: const Text('NÃO IDENTIFICADO',
                       style:
                           TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                  trailing: widget.selectedId == null
-                      ? const Icon(Icons.check_circle, color: pcdfGold)
-                      : null,
                 ),
                 const Divider(),
                 ..._filteredSuspects.map((s) {
-                  final bool isSelected = widget.selectedId == s['id'];
                   return ListTile(
                     onTap: () {
                       widget.onSelected(s['id'] as int);
                       Navigator.pop(context);
                     },
                     leading: CircleAvatar(
-                      backgroundColor: pcdfGold.withOpacity(0.1),
+                      backgroundColor: pcdfGold.withValues(alpha: 0.1),
                       child: const Icon(Icons.person, color: pcdfGold),
                     ),
                     title: Text(s['name'].toString().toUpperCase(),
@@ -1377,9 +1372,6 @@ class _SuspectSelectionSheetState extends State<_SuspectSelectionSheet> {
                           .toUpperCase(),
                       style: const TextStyle(fontSize: 10, color: Colors.grey),
                     ),
-                    trailing: isSelected
-                        ? const Icon(Icons.check_circle, color: pcdfGold)
-                        : null,
                   );
                 }),
               ],

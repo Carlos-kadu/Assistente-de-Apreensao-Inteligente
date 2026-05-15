@@ -67,6 +67,8 @@ class UserViewSet(
     @action(detail=True, methods=["get"])
     def memberships(self, request, pk=None):
         user = self.get_object()
-        memberships = OperationMember.objects.filter(user=user).select_related("operation").order_by("operation_id", "id")
+        memberships = OperationMember.objects.filter(user=user).select_related(
+            "operation"
+        ).order_by("operation_id", "id")
         serializer = OperationMemberSerializer(memberships, many=True)
         return Response(serializer.data)

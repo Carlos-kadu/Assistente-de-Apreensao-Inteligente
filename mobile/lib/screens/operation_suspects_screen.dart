@@ -209,7 +209,7 @@ class _OperationSuspectsScreenState extends State<OperationSuspectsScreen> {
                     children: [
                       Expanded(
                         child: DropdownButtonFormField<String>(
-                          value: _typeFilter,
+                          initialValue: _typeFilter,
                           style: const TextStyle(
                               color: Colors.black,
                               fontSize: 13,
@@ -232,7 +232,7 @@ class _OperationSuspectsScreenState extends State<OperationSuspectsScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: DropdownButtonFormField<String>(
-                          value: _teamFilter,
+                          initialValue: _teamFilter,
                           style: const TextStyle(
                               color: Colors.black,
                               fontSize: 13,
@@ -244,10 +244,8 @@ class _OperationSuspectsScreenState extends State<OperationSuspectsScreen> {
                           ),
                           items: [
                             'Todas',
-                            ..._teams.map((t) => t['name'].toString())
+                            ...{..._teams.map((t) => t['name'].toString())}
                           ]
-                              .toSet()
-                              .toList()
                               .map((t) => DropdownMenuItem(
                                   value: t,
                                   child: Text(t.toUpperCase(),

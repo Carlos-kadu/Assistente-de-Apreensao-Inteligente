@@ -192,7 +192,9 @@ class SeizureRecordSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         instance = getattr(self, "instance", None)
         if instance and instance.is_locked():
-            raise serializers.ValidationError("Não é permitido editar um auto em revisão, encerrado ou vinculado a operação encerrada.")
+            raise serializers.ValidationError(
+                "Não é permitido editar um auto em revisão, encerrado ou vinculado a operação encerrada."
+            )
         witnesses = attrs.get("witnesses_json")
         if witnesses is not None and not isinstance(witnesses, list):
             raise serializers.ValidationError({"witnesses_json": "Informe uma lista de testemunhas."})

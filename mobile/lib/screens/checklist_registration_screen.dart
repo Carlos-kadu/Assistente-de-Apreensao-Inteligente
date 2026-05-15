@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../services/api_client.dart';
 
@@ -215,7 +214,7 @@ class _ChecklistRegistrationScreenState extends State<ChecklistRegistrationScree
                       label: const Text('ADICIONAR NOVA SEÇÃO', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: pcdfGold,
-                        side: BorderSide(color: pcdfGold),
+                        side: const BorderSide(color: pcdfGold),
                         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
@@ -333,7 +332,7 @@ class _ChecklistRegistrationScreenState extends State<ChecklistRegistrationScree
       children: [
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          activeColor: pcdfGold,
+          activeThumbColor: pcdfGold,
           value: _isActive,
           title: const Text('CHECKLIST ATIVO', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
           onChanged: (value) => setState(() => _isActive = value),
@@ -375,7 +374,7 @@ class _SectionWidget extends StatelessWidget {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.withOpacity(0.2)),
+        side: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -494,9 +493,9 @@ class _QuestionWidgetState extends State<_QuestionWidget> {
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.grey.withOpacity(0.05),
+        color: Colors.grey.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.withOpacity(0.1)),
+        border: Border.all(color: Colors.grey.withValues(alpha: 0.1)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -521,7 +520,7 @@ class _QuestionWidgetState extends State<_QuestionWidget> {
               Expanded(
                 flex: 2,
                 child: DropdownButtonFormField<String>(
-                  value: widget.question.tipo,
+                  initialValue: widget.question.tipo,
                   decoration: const InputDecoration(labelText: 'TIPO', labelStyle: TextStyle(fontSize: 10)),
                   style: const TextStyle(fontSize: 12, color: Colors.black, fontWeight: FontWeight.bold),
                   items: _types.map((t) => DropdownMenuItem(value: t['value'], child: Text(t['label']!.toUpperCase(), style: const TextStyle(fontSize: 10)))).toList(),
@@ -536,7 +535,7 @@ class _QuestionWidgetState extends State<_QuestionWidget> {
                     const Text('OBRIGATÓRIA', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.grey)),
                     Switch(
                       value: widget.question.obrigatoria,
-                      activeColor: widget.pcdfGold,
+                      activeThumbColor: widget.pcdfGold,
                       onChanged: (val) => setState(() => widget.question.obrigatoria = val),
                     ),
                   ],
@@ -674,7 +673,7 @@ class _FollowUpWidgetState extends State<_FollowUpWidget> {
             children: [
               Expanded(
                 child: DropdownButtonFormField<String>(
-                  value: widget.question.tipo,
+                  initialValue: widget.question.tipo,
                   decoration: const InputDecoration(
                     labelText: 'TIPO',
                     labelStyle: TextStyle(fontSize: 9),
@@ -702,7 +701,7 @@ class _FollowUpWidgetState extends State<_FollowUpWidget> {
                     scale: 0.8,
                     child: Switch(
                       value: widget.question.obrigatoria,
-                      activeColor: widget.pcdfGold,
+                      activeThumbColor: widget.pcdfGold,
                       onChanged: (val) {
                         setState(() => widget.question.obrigatoria = val);
                         widget.onUpdate();
@@ -854,7 +853,7 @@ class _CategorySelectionSheetState extends State<_CategorySelectionSheet> {
                       Navigator.pop(context);
                     },
                     leading: CircleAvatar(
-                      backgroundColor: pcdfGold.withOpacity(0.1),
+                      backgroundColor: pcdfGold.withValues(alpha: 0.1),
                       child: const Icon(Icons.category, color: pcdfGold, size: 16),
                     ),
                     title: Text(c['name'].toString().toUpperCase(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),

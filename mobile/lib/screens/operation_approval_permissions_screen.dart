@@ -179,13 +179,13 @@ class _OperationApprovalPermissionsScreenState extends State<OperationApprovalPe
                                   color: Colors.white,
                                   borderRadius: BorderRadius.circular(12),
                                   boxShadow: [
-                                    BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 4, offset: const Offset(0, 2)),
+                                    BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 4, offset: const Offset(0, 2)),
                                   ],
                                 ),
                                 child: ListTile(
                                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                                   leading: CircleAvatar(
-                                    backgroundColor: pcdfGold.withOpacity(0.1),
+                                    backgroundColor: pcdfGold.withValues(alpha: 0.1),
                                     child: const Icon(Icons.person, color: pcdfGold),
                                   ),
                                   title: Text(userDisplay.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
@@ -333,9 +333,9 @@ class _UserSearchSheetState extends State<_UserSearchSheet> {
           ),
           Container(
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
+            decoration: const BoxDecoration(
               color: Colors.white,
-              boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 10, offset: const Offset(0, -2))],
+              boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, -2))],
             ),
             child: SafeArea(
               child: SizedBox(

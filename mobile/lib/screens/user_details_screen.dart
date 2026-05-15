@@ -64,7 +64,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                   width: 70,
                   height: 70,
                   decoration: BoxDecoration(
-                    color: pcdfGold.withOpacity(0.1),
+                    color: pcdfGold.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Icon(Icons.person, size: 40, color: pcdfGold),
@@ -94,7 +94,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                         decoration: BoxDecoration(
-                          color: pcdfGold.withOpacity(0.1),
+                          color: pcdfGold.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(

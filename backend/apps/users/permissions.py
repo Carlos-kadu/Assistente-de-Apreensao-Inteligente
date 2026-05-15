@@ -1,5 +1,6 @@
 from rest_framework import permissions
 
+
 class IsAdminOrSuperuser(permissions.BasePermission):
     """
     Permite acesso de leitura a qualquer usuário autenticado,
@@ -14,6 +15,7 @@ class IsAdminOrSuperuser(permissions.BasePermission):
             request.user.is_admin or
             request.user.is_superuser
         ))
+
 
 class IsDelegateOrAdmin(permissions.BasePermission):
     """

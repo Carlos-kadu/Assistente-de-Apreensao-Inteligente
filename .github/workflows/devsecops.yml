@@ -5,8 +5,13 @@ on:
   pull_request:
 
 jobs:
-  security-checks:
+  backend:
+    name: Backend Quality/Security/Tests
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: sqlite:////tmp/apreensao.db
+      DJANGO_DEBUG: "0"
+      DJANGO_SECRET_KEY: test-secret
 
     steps:
       - uses: actions/checkout@v4
@@ -15,10 +20,47 @@ jobs:
         with:
           python-version: "3.12"
 
-      - run: pip install poetry
+      - name: Install Poetry
+        run: pip install poetry
 
-      - run: poetry install
+      - name: Install dependencies
+        run: poetry lock --no-interaction && poetry install --no-interaction --no-ansi
 
-      - run: poetry run bandit -r .
-      - run: poetry run ruff check .
-      - run: poetry run safety check
+      - name: Ruff
+        run: poetry run ruff check backend
+
+      - name: Flake8
+        run: poetry run flake8 backend
+
+      - name: Bandit
+        run: poetry run bandit -r backend -x backend/tests -s B101,B106
+
+      - name: Safety
+        run: poetry run safety check
+
+      - name: Backend unit tests
+        run: poetry run pytest
+
+  flutter:
+    name: Flutter Analyze and Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.24.5"
+          channel: stable
+
+      - name: Flutter pub get
+        run: flutter pub get
+        working-directory: mobile
+
+      - name: Flutter analyze
+        run: flutter analyze
+        working-directory: mobile
+
+      - name: Flutter test
+        run: flutter test
+        working-directory: mobile

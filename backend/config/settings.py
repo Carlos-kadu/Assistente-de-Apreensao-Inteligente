@@ -32,6 +32,7 @@ def _env_float(name: str, default: float) -> float:
     except (TypeError, ValueError):
         return default
 
+
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "django-insecure-dev-key-change-me")
 DEBUG = os.getenv("DJANGO_DEBUG", "1") == "1"
 ALLOWED_HOSTS = os.getenv("DJANGO_ALLOWED_HOSTS", "*").split(",")
@@ -135,7 +136,10 @@ REST_FRAMEWORK = {
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Assistente de Apreensão Inteligente - API",
-    "DESCRIPTION": "API para operações, autos de apreensão, catálogo dinâmico, geração de documentos e gestão de usuários com autenticação JWT.",
+    "DESCRIPTION": (
+        "API para operações, autos de apreensão, catálogo dinâmico, geração de documentos e "
+        "gestão de usuários com autenticação JWT."
+    ),
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENTS": {

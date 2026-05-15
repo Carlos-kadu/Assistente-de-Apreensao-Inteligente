@@ -165,7 +165,7 @@ class SeizurePdfBuilder:
                     with open(att.file.path, "rb") as f:
                         encoded = base64.b64encode(f.read()).decode("ascii")
                         attachments.append({"src": f"data:{mime};base64,{encoded}"})
-            except Exception:
+            except (OSError, ValueError):
                 continue
 
         return {
@@ -331,8 +331,14 @@ class SeizurePdfBuilder:
                 ["Vara / Juiz", self._build_court_judge_line(seizure_record)],
                 ["Operacao", seizure_record.operation.name],
                 ["Data do Auto", seizure_record.created_at.strftime("%d/%m/%Y %H:%M")],
-                ["Data da Operacao", seizure_record.operation.date.strftime("%d/%m/%Y") if seizure_record.operation.date else "-"],
-                ["Data da Diligencia", seizure_record.diligence_date.strftime("%d/%m/%Y") if seizure_record.diligence_date else "-"],
+                [
+                    "Data da Operacao",
+                    seizure_record.operation.date.strftime("%d/%m/%Y") if seizure_record.operation.date else "-",
+                ],
+                [
+                    "Data da Diligencia",
+                    seizure_record.diligence_date.strftime("%d/%m/%Y") if seizure_record.diligence_date else "-",
+                ],
                 ["Cidade da Diligencia", seizure_record.diligence_city or "-"],
                 ["Endereço da Operação", self._build_operation_address(seizure_record)],
                 ["Endereço da Diligência", seizure_record.diligence_address_text or "-"],
@@ -344,7 +350,10 @@ class SeizurePdfBuilder:
             Spacer(1, 4 * mm),
             Paragraph("ALVO / VINCULADO", section_style),
             self._two_column_table([
-                ["Nome/Razão Social", (seizure_record.suspect.name if seizure_record.suspect else "NÃO IDENTIFICADO").upper()],
+                [
+                    "Nome/Razão Social",
+                    (seizure_record.suspect.name if seizure_record.suspect else "NÃO IDENTIFICADO").upper(),
+                ],
                 ["CPF/CNPJ", seizure_record.suspect.cpf if seizure_record.suspect else "-"],
                 ["Tipo", seizure_record.suspect.get_type_display() if seizure_record.suspect else "-"],
                 ["Endereço do Alvo", self._build_suspect_address(seizure_record)],
@@ -357,7 +366,10 @@ class SeizurePdfBuilder:
                 ["Matricula da Autoridade", seizure_record.authority_registration_text or "-"],
                 ["Equipe Impressa", seizure_record.team_name_text or "-"],
                 ["Arrombamento Necessario", self._fmt_bool_answer(seizure_record.forced_entry_required)],
-                ["Emprego de Forca Contra Coisas", self._fmt_bool_answer(seizure_record.force_against_property_required)],
+                [
+                    "Emprego de Forca Contra Coisas",
+                    self._fmt_bool_answer(seizure_record.force_against_property_required),
+                ],
                 ["Morador Ausente", self._fmt_bool_answer(seizure_record.resident_absent)],
                 ["Observacoes Complementares", seizure_record.complementary_notes or "-"],
             ]),
@@ -527,14 +539,18 @@ class SeizurePdfBuilder:
                 seizure_record.forced_entry_notes or "-",
             ],
             [
-                "Foi necessário emprego de força contra coisas no interior do imóvel por recalcitrância/oposição durante "
-                "o cumprimento, na forma do art. 245 do Código de Processo Penal.",
+                (
+                    "Foi necessário emprego de força contra coisas no interior do imóvel por recalcitrância/oposição "
+                    "durante o cumprimento, na forma do art. 245 do Código de Processo Penal."
+                ),
                 self._fmt_bool_answer(seizure_record.force_against_property_required),
                 seizure_record.force_against_property_notes or "-",
             ],
             [
-                "Morador/ocupante estava ausente no momento da diligência, exigindo providências de cumprimento e registro "
-                "na forma legal aplicável (art. 245 do Código de Processo Penal).",
+                (
+                    "Morador/ocupante estava ausente no momento da diligência, exigindo providências de cumprimento e "
+                    "registro na forma legal aplicável (art. 245 do Código de Processo Penal)."
+                ),
                 self._fmt_bool_answer(seizure_record.resident_absent),
                 seizure_record.resident_absent_notes or "-",
             ],
@@ -594,7 +610,12 @@ class SeizurePdfBuilder:
     def _two_column_table(self, rows):
         data = []
         for label, value in rows:
-            data.append([Paragraph(f"<b>{label}</b>", getSampleStyleSheet()["BodyText"]), Paragraph(str(value or "-"), getSampleStyleSheet()["BodyText"])])
+            data.append(
+                [
+                    Paragraph(f"<b>{label}</b>", getSampleStyleSheet()["BodyText"]),
+                    Paragraph(str(value or "-"), getSampleStyleSheet()["BodyText"]),
+                ]
+            )
 
         table = Table(data, colWidths=[48 * mm, 124 * mm])
         table.setStyle(

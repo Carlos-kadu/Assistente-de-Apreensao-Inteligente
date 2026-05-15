@@ -146,7 +146,7 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                   child: DropdownButtonFormField<bool?>(
-                    value: _isActiveFilter,
+                    initialValue: _isActiveFilter,
                     style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.bold),
                     decoration: const InputDecoration(
                       labelText: 'STATUS DA CATEGORIA',
@@ -204,10 +204,10 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
                               width: 48,
                               height: 48,
                               decoration: BoxDecoration(
-                                color: pcdfGold.withOpacity(0.05),
+                                color: pcdfGold.withValues(alpha: 0.05),
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: Icon(
+                              child: const Icon(
                                 Icons.category_rounded,
                                 color: pcdfGold,
                                 size: 24,
@@ -252,7 +252,7 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
                                   ),
                                 Switch(
                                   value: isActive,
-                                  activeColor: pcdfGold,
+                                  activeThumbColor: pcdfGold,
                                   onChanged: (value) async {
                                     try {
                                       await widget.apiClient.updateCategory(
@@ -261,17 +261,17 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
                                         description: description,
                                         isActive: value,
                                       );
+                                      if (!mounted) return;
                                       _fetchCategories();
                                     } catch (e) {
-                                      if (mounted) {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          SnackBar(
-                                              content: Text(
-                                                  'ERRO AO ALTERAR STATUS: $e'
-                                                      .toUpperCase())),
-                                        );
-                                      }
+                                      if (!context.mounted) return;
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                            content: Text(
+                                                'ERRO AO ALTERAR STATUS: $e'
+                                                    .toUpperCase())),
+                                      );
                                     }
                                   },
                                 ),

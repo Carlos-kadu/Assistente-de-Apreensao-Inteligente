@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../services/api_client.dart';
-import '../widgets/app_drawer.dart';
 
 class CategoryRegistrationScreen extends StatefulWidget {
   const CategoryRegistrationScreen({
@@ -86,7 +85,6 @@ class _CategoryRegistrationScreenState extends State<CategoryRegistrationScreen>
   @override
   Widget build(BuildContext context) {
     const pcdfGold = Color(0xFFBEA55A);
-    const bgGrey = Color(0xFFF5F5F7);
 
     return Scaffold(
       appBar: AppBar(
@@ -130,7 +128,7 @@ class _CategoryRegistrationScreenState extends State<CategoryRegistrationScreen>
             const SizedBox(height: 8),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              activeColor: pcdfGold,
+              activeThumbColor: pcdfGold,
               value: _isActive,
               title: const Text(
                 'CATEGORIA ATIVA',

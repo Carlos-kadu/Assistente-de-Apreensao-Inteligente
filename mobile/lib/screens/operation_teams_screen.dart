@@ -138,48 +138,6 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
     if (result == true) _fetchData();
   }
 
-  Future<void> _removeMembers(List<int> membershipIds) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('REMOVER INTEGRANTES',
-            style: TextStyle(
-                fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
-        content: Text(
-            'Deseja remover ${membershipIds.length} integrante(s) desta equipe?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('CANCELAR',
-                style:
-                    TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('REMOVER',
-                style:
-                    TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      _showLoadingOverlay();
-      try {
-        await widget.apiClient.deleteTeamMembersBulk(membershipIds);
-        _fetchData();
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text('Erro ao remover integrantes: $e'.toUpperCase())));
-        }
-      } finally {
-        _hideLoadingOverlay();
-      }
-    }
-  }
-
   Future<void> _manageTeamMembers(int teamId, String teamName,
       {required bool isAdding}) async {
     if (!_canManageMembers) {
@@ -204,6 +162,7 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
       }
     } catch (_) {}
 
+    if (!mounted) return;
     if (!isAdding) {
       final members =
           _operationMembers.where((m) => m['team'] == teamId).toList();
@@ -252,6 +211,7 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
           allUsers.where((u) => !opMemberUserIds.contains(u['id'])).toList();
 
       _hideLoadingOverlay();
+      if (!mounted) return;
 
       if (availableUsers.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -307,10 +267,9 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
       );
     } catch (e) {
       _hideLoadingOverlay();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('Erro ao carregar usuários: $e'.toUpperCase())));
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Erro ao carregar usuários: $e'.toUpperCase())));
     }
   }
 
@@ -481,7 +440,7 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: pcdfGold.withOpacity(0.1),
+                            color: pcdfGold.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: const Icon(Icons.groups_outlined,
@@ -613,7 +572,7 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
                                               height: 32,
                                               decoration: BoxDecoration(
                                                 color: Colors.black
-                                                    .withOpacity(0.05),
+                                                    .withValues(alpha: 0.05),
                                                 borderRadius:
                                                     BorderRadius.circular(12),
                                               ),
@@ -721,7 +680,7 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
                                               height: 32,
                                               decoration: BoxDecoration(
                                                 color: Colors.red
-                                                    .withOpacity(0.05),
+                                                    .withValues(alpha: 0.05),
                                                 borderRadius:
                                                     BorderRadius.circular(12),
                                               ),
@@ -800,9 +759,9 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.red.withOpacity(0.05),
+        color: Colors.red.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.red.withOpacity(0.1)),
+        border: Border.all(color: Colors.red.withValues(alpha: 0.1)),
       ),
       child: ExpansionTile(
         shape: const Border(),
@@ -834,7 +793,7 @@ class _OperationTeamsScreenState extends State<OperationTeamsScreen> {
                             width: 32,
                             height: 32,
                             decoration: BoxDecoration(
-                              color: Colors.red.withOpacity(0.1),
+                              color: Colors.red.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: const Icon(Icons.person_outline,
@@ -1114,7 +1073,7 @@ class _MemberSelectionSheetState extends State<_MemberSelectionSheet> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.05),
+                            color: Colors.black.withValues(alpha: 0.05),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: const Icon(Icons.person_outline),

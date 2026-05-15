@@ -203,7 +203,7 @@ class _UserRegistrationScreenState extends State<UserRegistrationScreen> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
-              value: _selectedRole,
+              initialValue: _selectedRole,
               style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.bold),
               decoration: const InputDecoration(
                 labelText: 'FUNÇÃO',
@@ -225,7 +225,7 @@ class _UserRegistrationScreenState extends State<UserRegistrationScreen> {
               title: Text('PRIVILÉGIOS DE ADMINISTRADOR'.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 1.1)),
               subtitle: Text('PERMITE GERENCIAR OUTROS USUÁRIOS E CONFIGURAÇÕES'.toUpperCase(), style: const TextStyle(fontSize: 10, letterSpacing: 1.0)),
               value: _isAdmin,
-              activeColor: pcdfGold,
+              activeThumbColor: pcdfGold,
               contentPadding: EdgeInsets.zero,
               onChanged: (value) {
                 setState(() => _isAdmin = value);

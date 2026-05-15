@@ -143,7 +143,16 @@ class OperationSerializer(serializers.ModelSerializer):
             "teams",
             "operation_suspects",
         ]
-        read_only_fields = ["id", "is_closed", "closed_at", "created_at", "updated_at", "members", "teams", "operation_suspects"]
+        read_only_fields = [
+            "id",
+            "is_closed",
+            "closed_at",
+            "created_at",
+            "updated_at",
+            "members",
+            "teams",
+            "operation_suspects",
+        ]
 
     def validate_cep(self, value):
         if not value:
