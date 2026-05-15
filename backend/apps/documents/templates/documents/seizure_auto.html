@@ -4,31 +4,92 @@
   <meta charset="utf-8" />
   <style>
     @page { size: A4; margin: 14mm 14mm 16mm 14mm; }
-    body { font-family: Arial, sans-serif; color: #111; font-size: 12px; line-height: 1.45; }
-    .header { width: 100%; border-bottom: 1px solid #111; margin-bottom: 8px; }
+    body { font-family: Arial, sans-serif; color: #111; font-size: 11pt; line-height: 1.5; }
+    .header { width: 100%; border-bottom: 1px solid #111; margin-bottom: 10px; padding-bottom: 14px; }
     .header, .header tr, .header td { border: none !important; }
     .header td { vertical-align: middle; }
-    .logo { width: 70px; height: auto; }
-    .head-title { text-align: center; font-weight: 700; font-size: 12px; }
+    .logo { width: 58px; height: auto; }
+    .head-title { text-align: center; font-weight: 700; font-size: 12pt; line-height: 1.6; }
     .center { text-align: center; }
-    .doc-line { font-weight: 700; text-align: center; margin: 2px 0; }
-    .doc-subtitle { font-weight: 700; text-align: center; margin: 4px 0 8px; font-size: 14px; }
+
+    .doc-box {
+      width: 40%;
+      margin: 18px auto 28px;
+      border: 1.5pt solid #222;
+      padding: 8px 18px;
+      font-weight: 700;
+      font-size: 11pt;
+      text-align: center;
+    }
+
+    .doc-subtitle {
+      font-weight: 700;
+      text-align: center;
+      font-size: 15pt;
+      margin: 22px 0 6px;
+      text-decoration: underline;
+    }
+
+    .process-line {
+      text-align: center;
+      font-size: 14pt;
+      margin-bottom: 18px;
+      font-weight: 700;
+    }
+
+    .team-box {
+      border: 1.5pt solid #222;
+      background: #dcdcdc;
+      padding: 10px;
+      margin: 26px auto 34px;
+      width: 95%;
+    }
+    .team-box td { border: none !important; padding: 4px 8px; }
+    .team-row-text { font-weight: 700; font-size: 13pt; }
+    .address-row { font-size: 12pt; font-weight: 700; }
+
     .meta { margin: 5px 0; }
     .meta strong { font-weight: 700; }
-    .block { margin: 14px 0; }
+    .block { margin-top: 24px; text-align: left; }
+
     table { width: 100%; border-collapse: separate; border-spacing: 0; margin: 12px 0; }
     th, td { border: 0.5pt solid #333; padding: 4px; vertical-align: top; }
     th { background: #f1f1f1; text-align: center; font-weight: bold; }
-    .small { font-size: 10.5px; }
+
+    .small { font-size: 10pt; line-height: 1.4; }
+    .item-table { table-layout: fixed; width: 100%; }
+    .item-table td, .item-table th { word-break: break-word; overflow-wrap: anywhere; }
+    .dynamic-cell { min-width: 42mm; }
+    .dynamic-value { white-space: pre-line; }
+    .annex-image { width: 420px; max-width: 100%; height: auto; display: block; margin: 0 auto 4px; }
+    .annex-item { margin-bottom: 12px; page-break-inside: avoid; text-align: center; }
     .signature { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 12px; }
     .signature th, .signature td { overflow: hidden; word-break: break-word; }
-    .signature td { height: 42px; vertical-align: middle; }
-    .person-details { font-size: 14px; line-height: 1.5; }
-    .obs-table td { min-height: 80px; height: 80px; }
-    .obs-table th { white-space: normal; }
-    .nowrap { white-space: nowrap; }
-    .page-break { page-break-before: always; }
-    .mono-line { border-bottom: 1px solid #333; display: inline-block; min-width: 230px; }
+    .signature td { vertical-align: middle; padding: 8px 4px; }
+
+    .person-details { font-size: 10pt; line-height: 1.4; }
+    .sig-table { width: 100%; border-collapse: collapse; margin-top: 5px; page-break-inside: avoid; }
+    .sig-table td { border: 0.5pt solid #000; padding: 4px 6px; }
+    .sig-header { background: #eeeeee; font-weight: bold; text-align: center; font-size: 9pt; text-transform: uppercase; padding: 4px; }
+    .sig-cell-data { width: 65%; vertical-align: top; }
+    .sig-cell-sign { width: 35%; text-align: center; vertical-align: bottom; height: 75pt; padding-bottom: 10px; }
+    .sig-line-mini { border-top: 0.5pt solid #000; width: 90%; margin: 0 auto; font-size: 8pt; padding-top: 2px; }
+
+    .check-table { width: 100%; border-collapse: collapse; margin-bottom: 8px; page-break-inside: avoid; }
+    .check-table th, .check-table td { border: 0.5pt solid #000; padding: 5px; }
+    .check-table th { background: #eeeeee; text-align: left; font-weight: bold; font-size: 10pt; line-height: 1.3; }
+    .check-option { display: inline-block; margin-right: 20px; font-size: 11pt; }
+    .checkbox-text { font-family: monospace; font-weight: bold; font-size: 12pt; }
+    .obs-area { margin-top: 4px; padding-top: 2px; }
+    .fill-line { border-bottom: 0.5pt solid #000; height: 15pt; margin-top: 2pt; }
+
+    .mono-line {
+      border-bottom: 1pt solid #111;
+      display: inline-block;
+      min-width: 180px;
+      padding-bottom: 2px;
+    }
+
     .page-break { page-break-before: always; }
   </style>
 </head>
@@ -48,20 +109,38 @@
     </tr>
   </table>
 
-  <div class="doc-line">AAA Nº {% if record.document_number %}{{ record.document_number }}{% else %}_____/2025{% endif %} - CORF</div>
+  <div class="doc-box">
+    AAA Nº {% if record.document_number %}{{ record.document_number }}{% else %}_____/2025{% endif %} - CORF
+  </div>
   <div class="doc-subtitle">AUTO CIRCUNSTANCIADO DE BUSCA E APREENSÃO</div>
 
-  <div class="meta"><strong>Processo n.º</strong> {% if record.process_number %}{{ record.process_number }}{% else %}XXXXXXXXXXXXX{% endif %} (Prot.: {% if record.protocol_number %}{{ record.protocol_number }}{% else %}XXXXX{% endif %})</div>
-  <div class="meta"><strong>EQUIPE:</strong> {% if record.team_name_text %}{{ record.team_name_text }}{% else %}________{% endif %}</div>
-  <div class="meta"><strong>ALVO:</strong> {% if record.suspect %}{{ record.suspect.name }}{% else %}________{% endif %}</div>
-  <div class="meta"><strong>Endereço:</strong> {% if record.diligence_address_text %}{{ record.diligence_address_text }}{% else %}{{ operation_address }}{% endif %}</div>
+  <div class="process-line">
+    Processo n.º {% if record.process_number %}{{ record.process_number }}{% else %}XXXXXXXXXXXXX{% endif %}
+    (Prot.: {% if record.protocol_number %}{{ record.protocol_number }}{% else %}XXXXX{% endif %})
+  </div>
+
+  <table class="team-box">
+    <tr>
+      <td class="team-row-text">
+        EQUIPE: <span class="mono-line">{% if record.team_name_text %}{{ record.team_name_text }}{% else %}________________{% endif %}</span>
+      </td>
+      <td class="team-row-text" style="text-align: right;">
+        ALVO: <span class="mono-line">{% if record.suspect %}{{ record.suspect.name }}{% else %}________________{% endif %}</span>
+      </td>
+    </tr>
+    <tr>
+      <td colspan="2" class="address-row">
+        Endereço: <span class="mono-line" style="min-width: 450px;">{% if record.diligence_address_text %}{{ record.diligence_address_text }}{% else %}{{ operation_address }}{% endif %}</span>
+      </td>
+    </tr>
+  </table>
 
   <div class="block">
-    No dia {% if record.diligence_date %}{{ record.diligence_date|date:"d" }}{% else %}____{% endif %} do mês de {% if record.diligence_date %}{{ record.diligence_date|date:"F" }}{% else %}________{% endif %}
-    do ano de {% if record.diligence_date %}{{ record.diligence_date|date:"Y" }}{% else %}2025{% endif %}, na cidade de {% if record.diligence_city %}{{ record.diligence_city }}{% else %}________{% endif %},
+    No dia <span class="mono-line" style="min-width: 40px; text-align: center;">{% if record.diligence_date %}{{ record.diligence_date|date:"d" }}{% else %}_____{% endif %}</span> do mês de <span class="mono-line" style="min-width: 100px; text-align: center;">{% if record.diligence_date %}{{ record.diligence_date|date:"F" }}{% else %}___________{% endif %}</span>
+    do ano de <span class="mono-line" style="min-width: 60px; text-align: center;">{% if record.diligence_date %}{{ record.diligence_date|date:"Y" }}{% else %}2025{% endif %}</span>, na cidade de <span class="mono-line" style="min-width: 120px; text-align: center;">{% if record.diligence_city %}{{ record.diligence_city }}{% else %}___________{% endif %}</span>,
     a equipe de Policiais Civis coordenados pelo Delegado de Polícia
-    {% if record.authority_name_text %}{{ record.authority_name_text }}{% else %}______________________________________{% endif %}, matrícula
-    {% if record.authority_registration_text %}{{ record.authority_registration_text }}{% else %}__________{% endif %},
+    <span class="mono-line" style="min-width: 300px;">{% if record.authority_name_text %}{{ record.authority_name_text }}{% else %}______________________________________{% endif %}</span>, matrícula
+    <span class="mono-line" style="min-width: 100px;">{% if record.authority_registration_text %}{{ record.authority_registration_text }}{% else %}__________{% endif %}</span>,
     em cumprimento ao Mandado de Busca e Apreensão{% if record.warrant_number %} nº {{ record.warrant_number }}{% endif %}
     {% if record.issuing_court %}exarado por {{ record.issuing_court }}{% endif %}{% if record.judge_name %}, {{ record.judge_name }}{% endif %},
     após a exibição e leitura do Mandado e observadas as formalidades legais,
@@ -70,32 +149,32 @@
 
   {% if items %}
     {% for item in items %}
-  <table>
+  <table class="item-table">
     <colgroup>
-      <col style="width: 33.3%;">
-      <col style="width: 33.3%;">
-      <col style="width: 33.4%;">
+      <col style="width: 50%;">
+      <col style="width: 50%;">
     </colgroup>
     <tr>
-      <th colspan="3">DESCRIÇÃO DO MATERIAL APREENDIDO E A EXATA POSIÇÃO EM QUE SE DEU A LOCALIZAÇÃO</th>
+      <th colspan="2">DESCRIÇÃO DO MATERIAL APREENDIDO E A EXATA POSIÇÃO EM QUE SE DEU A LOCALIZAÇÃO</th>
     </tr>
     <tr>
-      <td colspan="3"><strong>{{ item.title|upper }}</strong>{% if item.identifier %} (ID: {{ item.identifier }}){% endif %}</td>
+      <td colspan="2"><strong>{{ item.title|upper }}</strong>{% if item.identifier %} (ID: {{ item.identifier }}){% endif %}</td>
     </tr>
     {% for row in item.dynamic_three_rows %}
     <tr>
       {% for cell in row.cells %}
-      <td colspan="{{ cell.span }}">
+      <td colspan="{{ cell.span }}" class="dynamic-cell">
         <strong>{{ cell.label }}</strong><br>
-        {{ cell.value }}
+        <span class="dynamic-value">{{ cell.value }}</span>
       </td>
       {% endfor %}
       {% for _ in row.empty_cells %}
-      <td></td>
+      <td class="dynamic-cell">&nbsp;</td>
       {% endfor %}
     </tr>
     {% endfor %}
   </table>
+
   {% endfor %}
   {% else %}
     <table><tr><td>Sem itens cadastrados.</td></tr></table>
@@ -104,182 +183,175 @@
     1 - Os materiais deverão ser etiquetados com a numeração correspondente ao item deste Auto.<br>
     2 - Em caso de senha padrão (desenho), representar por setas indicando direção e início do padrão.<br>
     - Após a conferência da senha informada, visando impedir perda de informações por comandos remotos,
-    o aparelho eletrônico deverá ser desligado, salvo justificativa técnica para mantê-lo em funcionamento.
+    o aparelho eletrônico deverá ser desligado, salvo justificativa técnica para mantê-lo em funcionamento.<br>
+    3 - Os materiais deverão ser etiquetados com a numeração correspondente ao item deste Auto.
   </p>
 
-  <p class="small">3 - Os materiais deverão ser etiquetados com a numeração correspondente ao item deste Auto.</p>
-
-  <div class="page-break"></div>
-
   <div class="block">
-    Os referidos documentos e/ou objetos foram apreendidos nesta data, em cumprimento ao Mandado de Busca e Apreensão
-    expedido no interesse do Inquérito Policial em comento, realizado no imóvel situado na:
-    {% if record.diligence_address_text %}{{ record.diligence_address_text }}{% else %}{{ operation_address }}{% endif %}.
-    Vinculado à pessoa e/ou empresa {% if record.linked_person_text %}{{ record.linked_person_text }}{% elif record.suspect %}{{ record.suspect.name }}{% else %}-{% endif %}.
+    Finda a diligência, e em cumprimento ao artigo 245, do Código de Processo Penal, a Autoridade Policial determinou que fossem circunstanciados os seguintes fatos:
   </div>
 
-  <div class="block">
-    Finda a diligência, e em cumprimento ao artigo 245 do Código de Processo Penal, foram circunstanciados os seguintes fatos:
-  </div>
-
-  <table>
-    <colgroup>
-      <col style="width: 55%;">
-      <col style="width: 12%;">
-      <col style="width: 33%;">
-    </colgroup>
+  <table class="check-table">
+    <tr><th>Houve necessidade de arrombamento de porta ou entrada forçada em virtude de desobediência do morador (Artigo 245, §2º do CPB)</th></tr>
     <tr>
-      <th>FATO</th>
-      <th>RESPOSTA</th>
-      <th>OBSERVAÇÕES</th>
-    </tr>
-    <tr>
-      <td>Houve necessidade de arrombamento de porta ou entrada forçada por desobediência do morador (Art. 245, §2º CPP).</td>
-      <td>{% if record.forced_entry_required == None %}-{% elif record.forced_entry_required %}SIM{% else %}NÃO{% endif %}</td>
-      <td>{% if record.forced_entry_notes %}{{ record.forced_entry_notes }}{% else %}-{% endif %}</td>
-    </tr>
-    <tr>
-      <td>Foi necessário o emprego de força contra coisas no interior da casa por recalcitrância do morador (Art. 245, §3º CPP).</td>
-      <td>{% if record.force_against_property_required == None %}-{% elif record.force_against_property_required %}SIM{% else %}NÃO{% endif %}</td>
-      <td>{% if record.force_against_property_notes %}{{ record.force_against_property_notes }}{% else %}-{% endif %}</td>
-    </tr>
-    <tr>
-      <td>O morador estava ausente, sendo necessário arrombamento/força no interior (Art. 245, §4º CPP).</td>
-      <td>{% if record.resident_absent == None %}-{% elif record.resident_absent %}SIM{% else %}NÃO{% endif %}</td>
-      <td>{% if record.resident_absent_notes %}{{ record.resident_absent_notes }}{% else %}-{% endif %}</td>
+      <td>
+        <div style="margin-bottom: 4px;">
+          <span class="check-option">
+            <span class="checkbox-text">[{% if record.forced_entry_required %}X{% else %}&nbsp;{% endif %}]</span>
+            <span {% if record.forced_entry_required %}style="font-weight: bold;"{% endif %}>Sim</span>
+          </span>
+          <span class="check-option">
+            <span class="checkbox-text">[{% if record.forced_entry_required == False %}X{% else %}&nbsp;{% endif %}]</span>
+            <span {% if record.forced_entry_required == False %}style="font-weight: bold;"{% endif %}>Não</span>
+          </span>
+        </div>
+        <div class="obs-area">
+          <strong>Observações:</strong> {% if record.forced_entry_notes %}<strong>{{ record.forced_entry_notes }}</strong>{% endif %}
+          <div class="fill-line"></div>
+          <div class="fill-line"></div>
+        </div>
+      </td>
     </tr>
   </table>
 
-  <table class="signature">
-    <colgroup>
-      <col style="width: 145mm;">
-      <col style="width: 35mm;">
-    </colgroup>
-    <thead>
-      <tr>
-        <th>MORADOR</th>
-        <th>ASSINATURA</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td class="person-details" style="font-size:14px; line-height:1.5;">
-          Nome: {% if record.resident_name %}{{ record.resident_name }}{% endif %}<br>
-          CPF: {% if record.resident_cpf %}{{ record.resident_cpf }}{% endif %}<br>
-          RG: {% if record.resident_rg %}{{ record.resident_rg }}{% endif %}<br>
-          Filiação: {% if record.resident_parent_1 %}{{ record.resident_parent_1 }}{% endif %} {% if record.resident_parent_2 %}e {{ record.resident_parent_2 }}{% endif %}<br>
-          Telefone: {% if record.resident_phone %}{{ record.resident_phone }}{% endif %}
-        </td>
-        <td>&nbsp;</td>
-      </tr>
-    </tbody>
+  <table class="check-table">
+    <tr><th>Foi necessário o emprego de força contra coisas existentes no interior da casa em virtude de recalcitrância do morador (Artigo 245, §3º do CPB)</th></tr>
+    <tr>
+      <td>
+        <div style="margin-bottom: 4px;">
+          <span class="check-option">
+            <span class="checkbox-text">[{% if record.force_against_property_required %}X{% else %}&nbsp;{% endif %}]</span>
+            <span {% if record.force_against_property_required %}style="font-weight: bold;"{% endif %}>Sim</span>
+          </span>
+          <span class="check-option">
+            <span class="checkbox-text">[{% if record.force_against_property_required == False %}X{% else %}&nbsp;{% endif %}]</span>
+            <span {% if record.force_against_property_required == False %}style="font-weight: bold;"{% endif %}>Não</span>
+          </span>
+        </div>
+        <div class="obs-area">
+          <strong>Observações:</strong> {% if record.force_against_property_notes %}<strong>{{ record.force_against_property_notes }}</strong>{% endif %}
+          <div class="fill-line"></div>
+          <div class="fill-line"></div>
+        </div>
+      </td>
+    </tr>
+  </table>
+
+  <table class="check-table">
+    <tr><th>O morador estava ausente, sendo necessário o arrombamento de porta e emprego da força contra coisas existentes no interior da casa (Artigo 245, §4º do CPB)</th></tr>
+    <tr>
+      <td>
+        <div style="margin-bottom: 4px;">
+          <span class="check-option">
+            <span class="checkbox-text">[{% if record.resident_absent %}X{% else %}&nbsp;{% endif %}]</span>
+            <span {% if record.resident_absent %}style="font-weight: bold;"{% endif %}>Sim</span>
+          </span>
+          <span class="check-option">
+            <span class="checkbox-text">[{% if record.resident_absent == False %}X{% else %}&nbsp;{% endif %}]</span>
+            <span {% if record.resident_absent == False %}style="font-weight: bold;"{% endif %}>Não</span>
+          </span>
+        </div>
+        <div class="obs-area">
+          <strong>Observações:</strong> {% if record.resident_absent_notes %}<strong>{{ record.resident_absent_notes }}</strong>{% endif %}
+          <div class="fill-line"></div>
+          <div class="fill-line"></div>
+        </div>
+      </td>
+    </tr>
   </table>
 
   {% if record.resident_absent %}
-    <div class="block">
-      <strong>Testemunha (preferencialmente vizinho):</strong><br>
-      Nome: {% if record.absent_resident_witness_json.name %}{{ record.absent_resident_witness_json.name }}{% else %}________________________{% endif %} |
-      CPF: {% if record.absent_resident_witness_json.cpf %}{{ record.absent_resident_witness_json.cpf }}{% else %}______________{% endif %} |
-      RG: {% if record.absent_resident_witness_json.rg %}{{ record.absent_resident_witness_json.rg }}{% else %}______________{% endif %}<br>
-      Filiação: {% if record.absent_resident_witness_json.parent_1 %}{{ record.absent_resident_witness_json.parent_1 }}{% else %}________________{% endif %} e {% if record.absent_resident_witness_json.parent_2 %}{{ record.absent_resident_witness_json.parent_2 }}{% else %}________________{% endif %}<br>
-      Telefone: {% if record.absent_resident_witness_json.phone %}{{ record.absent_resident_witness_json.phone }}{% else %}________________{% endif %}
-    </div>
+  <table class="check-table">
+    <tr><th>TESTEMUNHA DO CUMPRIMENTO (MORADOR AUSENTE)</th></tr>
+    <tr>
+      <td>
+        Nome: {{ record.absent_resident_witness_json.name|default:"" }}<br>
+        CPF: {{ record.absent_resident_witness_json.cpf|default:"" }} RG: {{ record.absent_resident_witness_json.rg|default:"" }}<br>
+        Filiação: {{ record.absent_resident_witness_json.parent_1|default:"" }} {% if record.absent_resident_witness_json.parent_2 %}e {{ record.absent_resident_witness_json.parent_2 }}{% endif %}<br>
+        Endereço: {{ record.absent_resident_witness_json.address|default:"" }}<br>
+        Telefone: {{ record.absent_resident_witness_json.phone|default:"" }}
+      </td>
+    </tr>
+  </table>
   {% endif %}
 
-  <table class="obs-table">
-    <colgroup>
-      <col style="width: 100%;">
-    </colgroup>
-    <tr><th>OBSERVAÇÕES COMPLEMENTARES A CRITÉRIO DA EQUIPE POLICIAL</th></tr>
+  <table class="sig-table">
+    <tr><td colspan="2" class="sig-header">MORADOR (SE PRESENTE)</td></tr>
     <tr>
-      <td>{% if record.complementary_notes %}{{ record.complementary_notes }}{% else %}&nbsp;{% endif %}</td>
+      <td class="sig-cell-data">
+        <strong>Nome:</strong> {{ record.resident_name|default:"" }}<br>
+        <strong>CPF:</strong> {{ record.resident_cpf|default:"" }}<br>
+        <strong>RG:</strong> {{ record.resident_rg|default:"" }}<br>
+        <strong>Filiação:</strong> {{ record.resident_parent_1|default:"" }} {% if record.resident_parent_2 %}e {{ record.resident_parent_2 }}{% endif %}<br>
+        <strong>Telefone:</strong> {{ record.resident_phone|default:"" }}
+      </td>
+      <td class="sig-cell-sign">
+        <div class="sig-line-mini">Assinatura do Morador</div>
+      </td>
     </tr>
   </table>
 
-  <div class="block">
-    Nada mais havendo a consignar, encerra-se o presente auto, que vai assinado pela equipe policial,
-    pelo detentor/morador (quando presente) e pelas testemunhas.
-  </div>
+  <table class="sig-table">
+    <tr><td colspan="2" class="sig-header">AUTORIDADE POLICIAL</td></tr>
+    <tr>
+      <td class="sig-cell-data">
+        <strong>Nome:</strong> {{ record.authority_name_text|default:"" }}<br>
+        <strong>Matrícula:</strong> {{ record.authority_registration_text|default:"" }}
+      </td>
+      <td class="sig-cell-sign">
+        <div class="sig-line-mini">Assinatura da Autoridade</div>
+      </td>
+    </tr>
+  </table>
 
-  <table class="signature">
-    <colgroup>
-      <col style="width: 145mm;">
-      <col style="width: 35mm;">
-    </colgroup>
-    <thead>
+  {% if officers %}
+    <table class="sig-table">
+      <tr><td colspan="2" class="sig-header">AGENTES DE POLÍCIA</td></tr>
+      {% for officer in officers %}
       <tr>
-        <th>AUTORIDADE POLICIAL</th>
-        <th>ASSINATURA</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td>
-          {% if record.authority_name_text %}{{ record.authority_name_text }}{% else %}-{% endif %}
-          {% if record.authority_registration_text %} (Matrícula: {{ record.authority_registration_text }}){% endif %}
+        <td class="sig-cell-data">
+          <strong>Nome:</strong> {{ officer.name|default:"" }}<br>
+          <strong>Matrícula:</strong> {{ officer.registration_number|default:"" }}
         </td>
-        <td>&nbsp;</td>
+        <td class="sig-cell-sign">
+          <div class="sig-line-mini">Assinatura do Agente</div>
+        </td>
       </tr>
-    </tbody>
-  </table>
+      {% endfor %}
+    </table>
+  {% endif %}
 
-  <table class="signature">
-    <colgroup>
-      <col style="width: 145mm;">
-      <col style="width: 35mm;">
-    </colgroup>
-    <thead>
+  {% if witnesses_for_pdf %}
+    <table class="sig-table">
+      <tr><td colspan="2" class="sig-header">TESTEMUNHAS</td></tr>
+      {% for w in witnesses_for_pdf %}
       <tr>
-        <th>AGENTES DE POLÍCIA</th>
-        <th>ASSINATURA</th>
+        <td class="sig-cell-data">
+          <strong>Nome:</strong> {{ w.name|default:"" }}<br>
+          <strong>CPF:</strong> {{ w.cpf|default:"" }} | <strong>RG:</strong> {{ w.rg|default:"" }}<br>
+          <strong>Filiação:</strong>
+          {{ w.parent_1|default:"" }}
+          {% if w.parent_2 %} e {{ w.parent_2 }}{% endif %}<br>
+          <strong>Telefone:</strong> {{ w.phone|default:"" }}<br>
+          <strong>Endereço:</strong> {{ w.address|default:"" }}
+        </td>
+        <td class="sig-cell-sign">
+          <div class="sig-line-mini">Assinatura da Testemunha</div>
+        </td>
       </tr>
-    </thead>
-    <tbody>
-      {% if officers %}
-        {% for officer in officers %}
-        <tr>
-          <td class="person-details">
-            {% if officer.name %}{{ officer.name }}{% else %}-{% endif %}
-            <br>Matrícula: {% if officer.registration_number %}{{ officer.registration_number }}{% else %}-{% endif %}
-          </td>
-          <td>&nbsp;</td>
-        </tr>
-        {% endfor %}
-      {% else %}
-        <tr><td colspan="2">Sem agentes cadastrados.</td></tr>
-      {% endif %}
-    </tbody>
-  </table>
+      {% endfor %}
+    </table>
+  {% endif %}
 
-  <table class="signature">
-    <colgroup>
-      <col style="width: 145mm;">
-      <col style="width: 35mm;">
-    </colgroup>
-    <thead>
-      <tr>
-        <th>TESTEMUNHAS</th>
-        <th>ASSINATURA</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% if witnesses_for_pdf %}
-        {% for w in witnesses_for_pdf %}
-        <tr>
-          <td class="person-details">
-            Nome: {% if w.name %}{{ w.name }}{% else %}-{% endif %}<br>
-            CPF: {% if w.cpf %}{{ w.cpf }}{% else %}-{% endif %} | RG: {% if w.rg %}{{ w.rg }}{% else %}-{% endif %}<br>
-            Filiação: {% if w.parent_1 %}{{ w.parent_1 }}{% else %}-{% endif %} e {% if w.parent_2 %}{{ w.parent_2 }}{% else %}-{% endif %}<br>
-            Endereço: {% if w.address %}{{ w.address }}{% else %}-{% endif %}<br>
-            Cidade: {% if w.city %}{{ w.city }}{% else %}-{% endif %} | Telefone: {% if w.phone %}{{ w.phone }}{% else %}-{% endif %}<br>
-          </td>
-          <td>&nbsp;</td>
-        </tr>
-        {% endfor %}
-      {% else %}
-        <tr><td colspan="2">Sem testemunhas cadastradas.</td></tr>
-      {% endif %}
-    </tbody>
-  </table>
+  {% if all_attachments %}
+    <div class="page-break"></div>
+    <div style="font-weight: bold; font-size: 12pt; margin-bottom: 10px;">ANEXOS</div>
+    {% for attachment in all_attachments %}
+      <div class="annex-item">
+        <img src="{{ attachment.src }}" alt="Anexo {{ forloop.counter }}" class="annex-image">
+        <div style="font-size: 9pt;"><strong>Item:</strong> {{ attachment.item_label }}</div>
+      </div>
+    {% endfor %}
+  {% endif %}
 </body>
 </html>

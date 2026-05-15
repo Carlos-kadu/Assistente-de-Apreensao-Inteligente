@@ -53,13 +53,31 @@ class SeizurePdfBuilder:
         items = list(
             seizure_record.items.select_related("form_template").prefetch_related("attachments")
         )
+        serialized_items = [self._serialize_item(item) for item in items]
+        all_attachments = []
+        for index, item_data in enumerate(serialized_items, start=1):
+            item_label = item_data.get("title") or f"Item {index}"
+            identifier = item_data.get("identifier")
+            if identifier:
+                item_label = f"{item_label} (ID: {identifier})"
+            for image in item_data.get("attachments", []):
+                image_src = image.get("src")
+                if not image_src:
+                    continue
+                all_attachments.append(
+                    {
+                        "src": image_src,
+                        "item_label": item_label,
+                    }
+                )
         return {
             "record": seizure_record,
             "operation_address": self._build_operation_address(seizure_record),
             "suspect_address": self._build_suspect_address(seizure_record),
             "officers": self._build_officers_for_pdf(seizure_record),
             "witnesses_for_pdf": self._build_witnesses_for_pdf(seizure_record),
-            "items": [self._serialize_item(item) for item in items],
+            "items": serialized_items,
+            "all_attachments": all_attachments,
             "relator_signature": self._format_user_signature(seizure_record.created_by),
             "approver_signature": self._format_user_signature(seizure_record.approved_by),
             "header_img_left": self._load_header_image("img38.jpg"),
@@ -119,31 +137,87 @@ class SeizurePdfBuilder:
                 qid = question.get("id")
                 label = question.get("titulo") or qid
                 value = respostas.get(qid)
-                value_text = self._normalize_template_value(value)
                 q_type = (question.get("tipo") or "").lower()
-                rows.append({"label": label, "value": value_text})
-                flat_fields.append({"label": label, "value": value_text, "type": q_type})
+                value_text = self._format_field_value(value, q_type)
                 if qid in followups:
+                    followup_lines = []
                     for f_qid, f_value in followups[qid].items():
                         followup_q = self._find_question(question.get("followups", []), f_qid) or {}
                         f_label = followup_q.get("titulo") or f_qid
-                        f_type = (followup_q.get("tipo") or "").lower()
-                        f_value_text = self._normalize_template_value(f_value)
-                        rows.append({"label": f"> {f_label}", "value": f_value_text})
-                        flat_fields.append({"label": f"> {f_label}", "value": f_value_text, "type": f_type})
+                        f_qtype = (followup_q.get("tipo") or "").lower()
+                        f_value_text = self._format_field_value(f_value, f_qtype)
+                        followup_lines.append(f"> {f_label}: {f_value_text}")
+                    if followup_lines:
+                        value_text = f"{value_text}\n" + "\n".join(followup_lines)
+
+                rows.append({"label": label, "value": value_text})
+                flat_fields.append({"label": label, "value": value_text, "type": q_type})
             sections.append({"title": section.get("titulo", ""), "rows": rows})
+
+        attachments = []
+        for att in item.attachments.all():
+            try:
+                if att.file and os.path.exists(att.file.path):
+                    ext = os.path.splitext(att.file.name)[1].lower()
+                    if ext not in {".jpg", ".jpeg", ".png"}:
+                        continue
+                    mime = "image/jpeg" if ext in {".jpg", ".jpeg"} else "image/png"
+                    with open(att.file.path, "rb") as f:
+                        encoded = base64.b64encode(f.read()).decode("ascii")
+                        attachments.append({"src": f"data:{mime};base64,{encoded}"})
+            except Exception:
+                continue
 
         return {
             "title": item.form_template.name,
             "identifier": item.identifier,
             "sections": sections,
-            "dynamic_three_rows": self._build_dynamic_rows(flat_fields, max_cols=3),
+            "dynamic_three_rows": self._build_dynamic_rows(flat_fields, max_cols=2),
             "dynamic_two_rows": self._build_dynamic_rows(flat_fields, max_cols=2),
+            "attachments": attachments,
         }
+
+    def _format_field_value(self, value, field_type: str):
+        normalized = self._normalize_template_value(value)
+        if field_type == "pattern":
+            return self._render_pattern_value(value, normalized)
+        return normalized
+
+    def _render_pattern_value(self, raw_value, fallback_text: str) -> str:
+        sequence = []
+        if isinstance(raw_value, list):
+            for point in raw_value:
+                try:
+                    number = int(point)
+                    if 0 <= number <= 8:
+                        sequence.append(number)
+                except (TypeError, ValueError):
+                    continue
+        elif isinstance(raw_value, str):
+            parts = raw_value.replace(" ", "").replace(",", "-").split("-")
+            for point in parts:
+                if not point:
+                    continue
+                try:
+                    number = int(point)
+                    if 0 <= number <= 8:
+                        sequence.append(number)
+                except ValueError:
+                    continue
+
+        if not sequence:
+            return fallback_text
+
+        human_sequence = [point + 1 for point in sequence]
+        path = " -> ".join(str(point) for point in human_sequence)
+        return f"Padrão informado: {path}"
 
     def _normalize_template_value(self, value):
         if value in (None, ""):
             return "-"
+        if isinstance(value, list):
+            normalized_values = [str(v).strip() for v in value if str(v).strip()]
+            return ", ".join(normalized_values) if normalized_values else "-"
         if isinstance(value, bool):
             return "Sim" if value else "Não"
         text = str(value).strip()
@@ -158,7 +232,9 @@ class SeizurePdfBuilder:
         field_type = (field.get("type") or "").lower()
         label = (field.get("label") or "")
         value = (field.get("value") or "")
-        if field_type in {"longtext", "pattern"}:
+        if field_type in {"longtext", "pattern", "multiple_choice", "single_choice", "multiselect", "select"}:
+            return True
+        if "choice" in field_type:
             return True
         return len(label) > 45 or len(value) > 60
 
@@ -185,7 +261,11 @@ class SeizurePdfBuilder:
                 current_cells = []
 
         if current_cells:
-            rows.append({"cells": current_cells, "empty_cells": [None] * (max_cols - len(current_cells))})
+            if len(current_cells) == 1:
+                current_cells[0]["span"] = max_cols
+                rows.append({"cells": current_cells, "empty_cells": []})
+            else:
+                rows.append({"cells": current_cells, "empty_cells": [None] * (max_cols - len(current_cells))})
         return rows
 
     def _load_header_image(self, filename: str) -> str | None:
