@@ -1320,50 +1320,7 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
                 ],
               ),
             ),
-            (_record?['status']?.toString() == 'REVIEW')
-                ? TextButton(
-                    onPressed: () async {
-                      final operationId =
-                          (_record?['operation'] as int?) ?? widget.operationId;
-                      if (operationId == null) return;
-
-                      final checklists = await widget.apiClient
-                          .listChecklists(name: item['form_name']);
-                      final checklist = checklists.firstWhere(
-                          (c) => c['name'] == item['form_name'],
-                          orElse: () => {});
-
-                      if (!mounted) return;
-                      await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => SeizureRegistrationScreen(
-                            apiClient: widget.apiClient,
-                            operationId: operationId,
-                            seizureRecordId: _record!['id'],
-                            suspectId: _record!['suspect'],
-                            checklist: checklist,
-                            itemToEdit: item,
-                            readOnly: true,
-                          ),
-                        ),
-                      );
-                    },
-                    style: TextButton.styleFrom(
-                      foregroundColor: pcdfGold,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 8),
-                    ),
-                    child: const Text(
-                      'MOSTRAR MAIS',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                  )
-                : IconButton(
+            IconButton(
                     icon: Icon(
                         _canEditRecord
                             ? Icons.edit_outlined
@@ -1393,6 +1350,7 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
                             suspectId: _record!['suspect'],
                             checklist: checklist,
                             itemToEdit: item,
+                            readOnly: !_canEditRecord,
                           ),
                         ),
                       );
