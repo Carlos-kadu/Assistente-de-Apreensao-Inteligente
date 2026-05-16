@@ -184,8 +184,7 @@ class SeizureRecordViewSet(viewsets.ModelViewSet):
         instance = self.get_object()
         if instance.is_locked():
             raise ValidationError("Não é permitido alterar um auto encerrado.")
-        updated = serializer.save()
-        self._apply_autofill_from_relations(updated)
+        serializer.save()
 
     def perform_destroy(self, instance):
         if instance.is_locked():
@@ -194,9 +193,6 @@ class SeizureRecordViewSet(viewsets.ModelViewSet):
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
-        # Garante autopreenchimento também para autos antigos já existentes.
-        if not instance.is_locked():
-            self._apply_autofill_from_relations(instance)
         serializer = self.get_serializer(instance)
         return Response(serializer.data)
 
