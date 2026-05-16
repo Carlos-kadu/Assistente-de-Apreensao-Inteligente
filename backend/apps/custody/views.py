@@ -268,31 +268,33 @@ class SeizureRecordViewSet(viewsets.ModelViewSet):
         if seizure_record.is_locked():
             raise ValidationError("Não é permitido preencher dados em auto encerrado.")
 
-        previous = (
-            SeizureRecord.objects.filter(operation=seizure_record.operation)
-            .exclude(pk=seizure_record.pk)
-            .order_by("-created_at", "-id")
-            .first()
-        )
-        if previous is None:
-            raise ValidationError("Nenhum auto anterior encontrado para esta operação.")
-
         fields_to_copy = [
             "warrant_number",
             "issuing_court",
             "judge_name",
         ]
-        has_any_value = False
-        for field_name in fields_to_copy:
-            value = getattr(previous, field_name)
-            if value not in (None, "", [], {}):
-                has_any_value = True
-            setattr(seizure_record, field_name, value)
 
-        if not has_any_value:
+        previous_records = (
+            SeizureRecord.objects.filter(operation=seizure_record.operation)
+            .exclude(pk=seizure_record.pk)
+            .order_by("-created_at", "-id")
+        )
+        if not previous_records.exists():
+            raise ValidationError("Nenhum auto anterior encontrado para esta operação.")
+
+        previous_with_data = None
+        for candidate in previous_records:
+            if any(getattr(candidate, field_name) not in (None, "", [], {}) for field_name in fields_to_copy):
+                previous_with_data = candidate
+                break
+
+        if previous_with_data is None:
             raise ValidationError(
                 "Encontramos um auto anterior, mas ele não possui dados reaproveitáveis nesses campos."
             )
+
+        for field_name in fields_to_copy:
+            setattr(seizure_record, field_name, getattr(previous_with_data, field_name))
 
         seizure_record.save(update_fields=fields_to_copy + ["updated_at"])
         return Response(self.get_serializer(seizure_record).data)
