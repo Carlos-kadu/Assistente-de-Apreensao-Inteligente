@@ -481,33 +481,29 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
     }
 
     final payload = <String, dynamic>{};
-    void putIfNotNull(String key, dynamic value) {
-      if (value != null) payload[key] = value;
+    void putField(String key, dynamic value) {
+      payload[key] = value;
     }
 
-    putIfNotNull('document_number', clean(_documentNumberController.text));
-    putIfNotNull('process_number', clean(_processNumberController.text));
-    putIfNotNull('protocol_number', clean(_protocolNumberController.text));
-    putIfNotNull('warrant_number', clean(_warrantNumberController.text));
-    putIfNotNull('issuing_court', clean(_issuingCourtController.text));
-    putIfNotNull('judge_name', clean(_judgeNameController.text));
-    putIfNotNull(
-        'diligence_date', _brToIsoDate(_diligenceDateController.text));
-    putIfNotNull('diligence_city', clean(_diligenceCityController.text));
-    putIfNotNull(
-        'diligence_address_text', clean(_diligenceAddressController.text));
-    putIfNotNull('linked_person_text', clean(_linkedPersonController.text));
-    putIfNotNull('authority_name_text', clean(_authorityNameController.text));
-    putIfNotNull('authority_registration_text',
-        clean(_authorityRegistrationController.text));
-    putIfNotNull('team_name_text', clean(_teamNameController.text));
-    putIfNotNull(
-        'complementary_notes', clean(_complementaryNotesController.text));
-    putIfNotNull('forced_entry_notes', clean(_forcedEntryNotesController.text));
-    putIfNotNull('force_against_property_notes',
+    putField('document_number', clean(_documentNumberController.text));
+    putField('process_number', clean(_processNumberController.text));
+    putField('protocol_number', clean(_protocolNumberController.text));
+    putField('warrant_number', clean(_warrantNumberController.text));
+    putField('issuing_court', clean(_issuingCourtController.text));
+    putField('judge_name', clean(_judgeNameController.text));
+    putField('diligence_date', _brToIsoDate(_diligenceDateController.text));
+    putField('diligence_city', clean(_diligenceCityController.text));
+    putField('diligence_address_text', clean(_diligenceAddressController.text));
+    putField('linked_person_text', clean(_linkedPersonController.text));
+    putField('authority_name_text', clean(_authorityNameController.text));
+    putField(
+        'authority_registration_text', clean(_authorityRegistrationController.text));
+    putField('team_name_text', clean(_teamNameController.text));
+    putField('complementary_notes', clean(_complementaryNotesController.text));
+    putField('forced_entry_notes', clean(_forcedEntryNotesController.text));
+    putField('force_against_property_notes',
         clean(_forceAgainstPropertyNotesController.text));
-    putIfNotNull(
-        'resident_absent_notes', clean(_residentAbsentNotesController.text));
+    putField('resident_absent_notes', clean(_residentAbsentNotesController.text));
 
     if (_forcedEntryRequired != null) {
       payload['forced_entry_required'] = _forcedEntryRequired;
@@ -522,12 +518,12 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
     if (_residentPresent != null) {
       payload['resident_present'] = _residentPresent;
     }
-    putIfNotNull('resident_name', clean(_residentNameController.text));
-    putIfNotNull('resident_cpf', clean(_residentCpfController.text));
-    putIfNotNull('resident_rg', clean(_residentRgController.text));
-    putIfNotNull('resident_parent_1', clean(_residentParent1Controller.text));
-    putIfNotNull('resident_parent_2', clean(_residentParent2Controller.text));
-    putIfNotNull('resident_phone', clean(_residentPhoneController.text));
+    putField('resident_name', clean(_residentNameController.text));
+    putField('resident_cpf', clean(_residentCpfController.text));
+    putField('resident_rg', clean(_residentRgController.text));
+    putField('resident_parent_1', clean(_residentParent1Controller.text));
+    putField('resident_parent_2', clean(_residentParent2Controller.text));
+    putField('resident_phone', clean(_residentPhoneController.text));
 
     final witnesses = <Map<String, String>>[];
     Map<String, String>? witnessFromControllers(
