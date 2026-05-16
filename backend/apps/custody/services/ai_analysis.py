@@ -258,8 +258,6 @@ Regras:
                 text_response = (response.choices[0].message.content or "").strip()
 
             ai_duration = time.time() - ai_start
-            logger.debug("IA raw response (inicio): %s", text_response[:1000])
-
             try:
                 raw_result = json.loads(text_response)
             except json.JSONDecodeError:

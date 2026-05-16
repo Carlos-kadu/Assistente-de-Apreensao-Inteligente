@@ -46,9 +46,13 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     } catch (error) {
       if (!mounted) return;
+      final errorText = error.toString().toLowerCase();
+      final message = errorText.contains('credenciais invalidas')
+          ? 'NOME DE USUÁRIO OU SENHA INVÁLIDOS'
+          : 'FALHA NO LOGIN. TENTE NOVAMENTE';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('FALHA NO LOGIN: $error'.toUpperCase()),
+          content: Text(message),
         ),
       );
     } finally {

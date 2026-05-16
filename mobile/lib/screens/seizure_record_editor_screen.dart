@@ -626,7 +626,7 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Não foi possível recuperar dados do auto anterior. Verifique se já existe um auto com essas informações.',
+            'Não foi possível recuperar dados de um auto anterior desta operação específica. Verifique se já existe um auto com essas informações para esta operação.',
           ),
         ),
       );

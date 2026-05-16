@@ -832,7 +832,7 @@ class ApiClient {
   Future<List<Map<String, dynamic>>> listCategories(
       {String? name, bool? isActive}) async {
     final params = <String>[];
-    if (name != null && name.isNotEmpty) params.add('search=$name');
+    if (name != null && name.isNotEmpty) params.add('name=$name');
     if (isActive != null) params.add('is_active=$isActive');
     final query = params.isEmpty ? '' : '?${params.join('&')}';
     return _getList('/api/catalog/categories/$query');
@@ -1304,11 +1304,17 @@ class ApiClient {
   }
 
   Future<List<Map<String, dynamic>>> listChecklists(
-      {String? name, bool? isActive, int? categoryId}) async {
+      {String? name,
+      bool? isActive,
+      int? categoryId,
+      bool? categoryIsActive}) async {
     final params = <String>[];
     if (name != null && name.isNotEmpty) params.add('name=$name');
     if (isActive != null) params.add('is_active=$isActive');
     if (categoryId != null) params.add('category=$categoryId');
+    if (categoryIsActive != null) {
+      params.add('category_is_active=$categoryIsActive');
+    }
     final query = params.isEmpty ? '' : '?${params.join('&')}';
     return _getList('/api/catalog/forms/$query');
   }

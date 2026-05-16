@@ -253,11 +253,26 @@ class _SeizureRegistrationScreenState extends State<SeizureRegistrationScreen> {
         });
 
         final confidence = result['confidence_level'] ?? 'N/A';
+        final rawIsMatch = result['is_match'];
+        final isMatch = rawIsMatch is bool
+            ? rawIsMatch
+            : rawIsMatch?.toString().toLowerCase() == 'true';
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('ANALISE CONCLUIDA (CONFIANÇA: $confidence/10)')),
-        );
+        if (!isMatch) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Text(
+                  'A IA IDENTIFICOU QUE AS IMAGENS NÃO CORRESPONDEM A ESTE CHECKLIST. CONFIRA A CATEGORIA OU TENTE NOVAS IMAGENS.'),
+              duration: const Duration(seconds: 5),
+              backgroundColor: Colors.orange.shade900,
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+                content: Text('ANALISE CONCLUIDA (CONFIANÇA: $confidence/10)')),
+          );
+        }
       }
     } catch (e) {
       String errorMessage = 'ERRO NA ANALISE IA: $e';

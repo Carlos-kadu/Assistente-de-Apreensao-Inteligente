@@ -45,6 +45,7 @@ class DynamicFormTemplateViewSet(viewsets.ModelViewSet):
         name = self.request.query_params.get("name")
         is_active = self.request.query_params.get("is_active")
         category = self.request.query_params.get("category")
+        category_is_active = self.request.query_params.get("category_is_active")
 
         if name:
             queryset = queryset.filter(name__icontains=name)
@@ -52,6 +53,10 @@ class DynamicFormTemplateViewSet(viewsets.ModelViewSet):
             queryset = queryset.filter(is_active=is_active.lower() == "true")
         if category:
             queryset = queryset.filter(category_id=category)
+        if category_is_active is not None:
+            queryset = queryset.filter(
+                category__is_active=category_is_active.lower() == "true"
+            )
         return queryset
 
     def perform_update(self, serializer):

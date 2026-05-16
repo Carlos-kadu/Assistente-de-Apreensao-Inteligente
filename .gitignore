@@ -50,3 +50,6 @@ mobile/.flutter-plugins-dependencies
 
 # Flutter generated file
 mobile/.flutter-plugins-dependencies
+
+backend/static/
+backend/staticfiles/

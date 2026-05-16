@@ -51,8 +51,9 @@ class _SeizureChecklistSelectorScreenState extends State<SeizureChecklistSelecto
           name: _searchController.text,
           categoryId: _selectedCategory,
           isActive: true,
+          categoryIsActive: true,
         ),
-        apiClient.listCategories(),
+        apiClient.listCategories(isActive: true),
       ]);
 
       setState(() {
@@ -80,6 +81,7 @@ class _SeizureChecklistSelectorScreenState extends State<SeizureChecklistSelecto
         name: _searchController.text,
         categoryId: _selectedCategory,
         isActive: true,
+        categoryIsActive: true,
       );
       setState(() {
         _filteredChecklists = checklists;
@@ -345,4 +347,3 @@ class _CategorySelectionSheetState extends State<_CategorySelectionSheet> {
     );
   }
 }
-

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../services/api_client.dart';
 import '../../widgets/app_drawer.dart';
@@ -18,6 +20,7 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
   bool _loading = true;
   bool _canManage = false;
   final TextEditingController _searchController = TextEditingController();
+  Timer? _searchDebounce;
   bool? _isActiveFilter;
 
   @override
@@ -28,8 +31,17 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _onSearchChanged(String _) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 400), () {
+      if (!mounted) return;
+      _fetchCategories();
+    });
   }
 
   Future<void> _fetchCategories() async {
@@ -120,6 +132,7 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: TextField(
               controller: _searchController,
+              onChanged: _onSearchChanged,
               onSubmitted: (_) => _fetchCategories(),
               decoration: InputDecoration(
                 hintText: 'BUSCAR CATEGORIA...',
