@@ -211,7 +211,8 @@ class FacePrivacyService:
                 roi = bgr_array[y1:y2, x1:x2]
                 if roi.size == 0:
                     continue
-                blur_kernel = max(31, (min(w, h) // 3) | 1)
+                # Blur mais agressivo para anonimização robusta.
+                blur_kernel = max(51, (min(w, h) // 2) | 1)
                 bgr_array[y1:y2, x1:x2] = cv2.GaussianBlur(roi, (blur_kernel, blur_kernel), 0)
 
             anonymized_rgb = cv2.cvtColor(bgr_array, cv2.COLOR_BGR2RGB)
