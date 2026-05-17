@@ -14,6 +14,7 @@ from apps.custody.serializers import (
     SeizureRecordSerializer,
 )
 from apps.custody.services.ai_analysis import get_ai_service
+from apps.custody.services.privacy import get_face_privacy_service
 import json
 from asgiref.sync import async_to_sync
 
@@ -338,9 +339,11 @@ class SeizureItemViewSet(viewsets.ModelViewSet):
 
     def _handle_attachments(self, item):
         from apps.custody.models import SeizureItemAttachment
+        face_privacy_service = get_face_privacy_service()
         images = self.request.FILES.getlist("images")
         for img in images:
-            SeizureItemAttachment.objects.create(item=item, file=img)
+            anonymized_file, _ = face_privacy_service.anonymize_faces(img)
+            SeizureItemAttachment.objects.create(item=item, file=anonymized_file)
 
         remove_ids = self.request.data.get("remove_attachments")
         if remove_ids:
@@ -441,7 +444,12 @@ class SeizureItemViewSet(viewsets.ModelViewSet):
         if isinstance(checklist_structure, str):
             checklist_structure = json.loads(checklist_structure)
 
-        images = request.FILES.getlist("images")
+        face_privacy_service = get_face_privacy_service()
+        images = []
+        raw_images = request.FILES.getlist("images")
+        for image in raw_images:
+            anonymized_file, _ = face_privacy_service.anonymize_faces(image)
+            images.append(anonymized_file)
 
         attachment_ids = request.data.get("attachment_ids")
         if attachment_ids:
@@ -451,7 +459,9 @@ class SeizureItemViewSet(viewsets.ModelViewSet):
             from apps.custody.models import SeizureItemAttachment
             existing = SeizureItemAttachment.objects.filter(id__in=attachment_ids)
             for att in existing:
-                images.append(att.file)
+                att.file.open("rb")
+                anonymized_file, _ = face_privacy_service.anonymize_faces(att.file)
+                images.append(anonymized_file)
 
         if not checklist_structure or not images:
             return Response(
