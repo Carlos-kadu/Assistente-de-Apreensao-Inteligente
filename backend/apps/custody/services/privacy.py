@@ -1,4 +1,5 @@
 import logging
+import os
 from io import BytesIO
 from pathlib import Path
 
@@ -14,60 +15,46 @@ except Exception:  # pragma: no cover - fallback em ambiente sem opencv
     cv2 = None
     np = None
 
-try:
-    import mediapipe as mp
-except Exception:  # pragma: no cover - fallback em ambiente sem mediapipe
-    mp = None
-
 
 class FacePrivacyService:
     def __init__(self) -> None:
         self.enabled = cv2 is not None and np is not None
-        self.mp_enabled = self.enabled and mp is not None
-        self.mp_face_detection_module = None
+        self.yunet_detector = None
         self.face_cascade = None
         self.eye_cascade = None
-        self.mp_face_short = None
-        self.mp_face_long = None
+        self.yunet_model_path = os.getenv(
+            "FACE_YUNET_MODEL_PATH",
+            "/opt/models/face_detection_yunet_2023mar.onnx",
+        )
         if self.enabled:
             cascade_path = f"{cv2.data.haarcascades}haarcascade_frontalface_default.xml"
             self.face_cascade = cv2.CascadeClassifier(cascade_path)
             eye_cascade_path = f"{cv2.data.haarcascades}haarcascade_eye.xml"
             self.eye_cascade = cv2.CascadeClassifier(eye_cascade_path)
-            if self.mp_enabled:
-                self.mp_face_detection_module = self._resolve_mediapipe_face_detection_module()
-                if self.mp_face_detection_module is not None:
-                    self.mp_face_short = self.mp_face_detection_module.FaceDetection(
-                        model_selection=0,
-                        min_detection_confidence=0.45,
-                    )
-                    self.mp_face_long = self.mp_face_detection_module.FaceDetection(
-                        model_selection=1,
-                        min_detection_confidence=0.40,
-                    )
-                else:
-                    self.mp_enabled = False
-                    logger.warning("Mediapipe instalado sem modulo de face detection. Usando fallback OpenCV.")
+            self.yunet_detector = self._build_yunet_detector()
         else:
             logger.warning("OpenCV/Numpy indisponiveis. Desfoque de rostos desativado.")
 
-    def _resolve_mediapipe_face_detection_module(self):
-        """
-        Compatibilidade entre layouts diferentes do pacote mediapipe.
-        """
-        try:
-            solutions = getattr(mp, "solutions", None)
-            if solutions and hasattr(solutions, "face_detection"):
-                return solutions.face_detection
-        except Exception:
-            logger.debug("Falha ao resolver mediapipe.solutions", exc_info=True)
+    def _build_yunet_detector(self):
+        if not os.path.exists(self.yunet_model_path):
+            logger.warning(
+                "Modelo YuNet nao encontrado em %s. Usando fallback Haar Cascade.",
+                self.yunet_model_path,
+            )
+            return None
 
         try:
-            from mediapipe.python.solutions import face_detection
-
-            return face_detection
+            # OpenCV DNN detector mais robusto para faces em telas e ângulos variados.
+            return cv2.FaceDetectorYN.create(
+                self.yunet_model_path,
+                "",
+                (320, 320),
+                0.75,
+                0.3,
+                5000,
+            )
         except Exception:
-            logger.debug("Falha ao resolver mediapipe.python.solutions.face_detection", exc_info=True)
+            logger.warning("Falha ao inicializar YuNet. Usando fallback Haar Cascade.", exc_info=True)
             return None
 
     def _rotate_image(self, image, angle):
@@ -83,12 +70,17 @@ class FacePrivacyService:
         if angle == 0:
             return x, y, w, h
         if angle == 90:
-            # Rotated image shape is (orig_width, orig_height)
-            return orig_width - (y + h), x, h, w
+            # 90 CW: (x', y') = (H - 1 - y, x)
+            # Inverse for bbox from rotated -> original:
+            # x = y', y = H - 1 - x'
+            return y, max(0, orig_height - (x + w)), h, w
         if angle == 180:
             return orig_width - (x + w), orig_height - (y + h), w, h
         if angle == 270:
-            return y, orig_height - (x + w), h, w
+            # 90 CCW: (x', y') = (y, W - 1 - x)
+            # Inverse for bbox from rotated -> original:
+            # x = W - 1 - y', y = x'
+            return max(0, orig_width - (y + h)), x, h, w
         return x, y, w, h
 
     def _has_eyes(self, gray_roi):
@@ -103,39 +95,32 @@ class FacePrivacyService:
         return len(eyes) >= 1
 
     def _detect_faces(self, bgr_array):
-        mp_boxes = self._detect_faces_mediapipe(bgr_array)
-        if mp_boxes:
-            return self._merge_overlapping_boxes(mp_boxes)
+        yunet_boxes = self._detect_faces_yunet(bgr_array)
+        if yunet_boxes:
+            return self._merge_overlapping_boxes(yunet_boxes)
 
-        # Fallback legacy detector when mediapipe is not available or returned no face.
+        # Fallback detector when YuNet is unavailable or returns no faces.
         return self._detect_faces_haar(bgr_array)
 
-    def _detect_faces_mediapipe(self, bgr_array):
-        if not self.mp_enabled or self.mp_face_short is None or self.mp_face_long is None:
+    def _detect_faces_yunet(self, bgr_array):
+        if self.yunet_detector is None:
             return []
 
         height, width = bgr_array.shape[:2]
         all_boxes = []
         for angle in (0, 90, 180, 270):
             rotated = self._rotate_image(bgr_array, angle)
-            rgb = cv2.cvtColor(rotated, cv2.COLOR_BGR2RGB)
-            detections = []
-            short_result = self.mp_face_short.process(rgb)
-            long_result = self.mp_face_long.process(rgb)
-            if short_result and short_result.detections:
-                detections.extend(short_result.detections)
-            if long_result and long_result.detections:
-                detections.extend(long_result.detections)
+            det_h, det_w = rotated.shape[:2]
+            self.yunet_detector.setInputSize((det_w, det_h))
+            _, faces = self.yunet_detector.detect(rotated)
+            if faces is None:
+                continue
 
-            for det in detections:
-                bbox = det.location_data.relative_bounding_box
-                x = int(max(0.0, bbox.xmin) * rotated.shape[1])
-                y = int(max(0.0, bbox.ymin) * rotated.shape[0])
-                w = int(min(1.0, bbox.width) * rotated.shape[1])
-                h = int(min(1.0, bbox.height) * rotated.shape[0])
+            for face in faces:
+                x, y, w, h = [int(v) for v in face[:4]]
                 if w <= 0 or h <= 0:
                     continue
-                face_area_ratio = (w * h) / float(rotated.shape[0] * rotated.shape[1])
+                face_area_ratio = (w * h) / float(det_h * det_w)
                 if face_area_ratio > 0.45:
                     continue
                 mapped = self._map_box_to_original(x, y, w, h, angle, width, height)

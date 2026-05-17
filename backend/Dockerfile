@@ -10,6 +10,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     pkg-config \
     libcairo2-dev \
     libpq-dev \
+    ca-certificates \
+    curl \
     libgl1 \
     libglib2.0-0 \
     libsm6 \
@@ -25,6 +27,11 @@ RUN pip install --no-cache-dir --upgrade "pip>=26.0" poetry && \
     poetry config virtualenvs.create false && \
     poetry lock --no-interaction && \
     poetry install --no-interaction --no-ansi
+
+RUN mkdir -p /opt/models && \
+    curl -fsSL \
+    https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx \
+    -o /opt/models/face_detection_yunet_2023mar.onnx
 
 COPY . .
 
