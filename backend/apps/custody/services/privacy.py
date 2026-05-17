@@ -24,6 +24,7 @@ class FacePrivacyService:
     def __init__(self) -> None:
         self.enabled = cv2 is not None and np is not None
         self.mp_enabled = self.enabled and mp is not None
+        self.mp_face_detection_module = None
         self.face_cascade = None
         self.eye_cascade = None
         self.mp_face_short = None
@@ -34,16 +35,40 @@ class FacePrivacyService:
             eye_cascade_path = f"{cv2.data.haarcascades}haarcascade_eye.xml"
             self.eye_cascade = cv2.CascadeClassifier(eye_cascade_path)
             if self.mp_enabled:
-                self.mp_face_short = mp.solutions.face_detection.FaceDetection(
-                    model_selection=0,
-                    min_detection_confidence=0.45,
-                )
-                self.mp_face_long = mp.solutions.face_detection.FaceDetection(
-                    model_selection=1,
-                    min_detection_confidence=0.40,
-                )
+                self.mp_face_detection_module = self._resolve_mediapipe_face_detection_module()
+                if self.mp_face_detection_module is not None:
+                    self.mp_face_short = self.mp_face_detection_module.FaceDetection(
+                        model_selection=0,
+                        min_detection_confidence=0.45,
+                    )
+                    self.mp_face_long = self.mp_face_detection_module.FaceDetection(
+                        model_selection=1,
+                        min_detection_confidence=0.40,
+                    )
+                else:
+                    self.mp_enabled = False
+                    logger.warning("Mediapipe instalado sem modulo de face detection. Usando fallback OpenCV.")
         else:
             logger.warning("OpenCV/Numpy indisponiveis. Desfoque de rostos desativado.")
+
+    def _resolve_mediapipe_face_detection_module(self):
+        """
+        Compatibilidade entre layouts diferentes do pacote mediapipe.
+        """
+        try:
+            solutions = getattr(mp, "solutions", None)
+            if solutions and hasattr(solutions, "face_detection"):
+                return solutions.face_detection
+        except Exception:
+            logger.debug("Falha ao resolver mediapipe.solutions", exc_info=True)
+
+        try:
+            from mediapipe.python.solutions import face_detection
+
+            return face_detection
+        except Exception:
+            logger.debug("Falha ao resolver mediapipe.python.solutions.face_detection", exc_info=True)
+            return None
 
     def _rotate_image(self, image, angle):
         if angle == 90:
