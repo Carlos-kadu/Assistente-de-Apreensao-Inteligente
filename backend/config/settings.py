@@ -1,6 +1,6 @@
 from pathlib import Path
 import os
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import dj_database_url
 
@@ -33,6 +33,19 @@ def _env_float(name: str, default: float) -> float:
         return default
 
 
+def _env_date(name: str):
+    raw = os.getenv(name)
+    if raw is None:
+        return None
+    raw = raw.strip()
+    if raw == "":
+        return None
+    try:
+        return datetime.strptime(raw, "%d/%m/%Y").date()
+    except ValueError:
+        return None
+
+
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "django-insecure-dev-key-change-me")
 DEBUG = os.getenv("DJANGO_DEBUG", "1") == "1"
 ALLOWED_HOSTS = os.getenv("DJANGO_ALLOWED_HOSTS", "*").split(",")
@@ -60,6 +73,7 @@ MIDDLEWARE = [
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "corsheaders.middleware.CorsMiddleware",
+    "config.middleware.RequestExpirationMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -161,6 +175,7 @@ SIMPLE_JWT = {
 }
 
 CORS_ALLOW_ALL_ORIGINS = os.getenv("CORS_ALLOW_ALL", "1") == "1"
+REQUEST_EXPIRATION_DATE = _env_date("REQUEST_EXPIRATION_DATE")
 
 AI_PROVIDER = os.getenv("AI_PROVIDER", "gemini")
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "")
