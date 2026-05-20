@@ -124,7 +124,6 @@ class SeizureRecord(models.Model):
         self.save(update_fields=["status", "closed_at", "updated_at"])
 
     def missing_required_pdf_fields(self) -> list[str]:
-        # No momento não há obrigatoriedade fechada para os campos documentais.
         return []
 
 

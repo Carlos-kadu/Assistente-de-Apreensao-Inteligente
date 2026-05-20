@@ -415,7 +415,6 @@ class SeizurePdfBuilder:
                     story.append(self._two_column_table(rows))
                     story.append(Spacer(1, 4 * mm))
 
-                # Add attachments
                 attachments = item.attachments.all()
                 if attachments:
                     story.append(Spacer(1, 2 * mm))

@@ -44,7 +44,6 @@ class FacePrivacyService:
             return None
 
         try:
-            # OpenCV DNN detector mais robusto para faces em telas e ângulos variados.
             return cv2.FaceDetectorYN.create(
                 self.yunet_model_path,
                 "",
@@ -70,16 +69,10 @@ class FacePrivacyService:
         if angle == 0:
             return x, y, w, h
         if angle == 90:
-            # 90 CW: (x', y') = (H - 1 - y, x)
-            # Inverse for bbox from rotated -> original:
-            # x = y', y = H - 1 - x'
             return y, max(0, orig_height - (x + w)), h, w
         if angle == 180:
             return orig_width - (x + w), orig_height - (y + h), w, h
         if angle == 270:
-            # 90 CCW: (x', y') = (y, W - 1 - x)
-            # Inverse for bbox from rotated -> original:
-            # x = W - 1 - y', y = x'
             return max(0, orig_width - (y + h)), x, h, w
         return x, y, w, h
 
@@ -99,7 +92,6 @@ class FacePrivacyService:
         if yunet_boxes:
             return self._merge_overlapping_boxes(yunet_boxes)
 
-        # Fallback detector when YuNet is unavailable or returns no faces.
         return self._detect_faces_haar(bgr_array)
 
     def _detect_faces_yunet(self, bgr_array):
@@ -211,7 +203,6 @@ class FacePrivacyService:
                 roi = bgr_array[y1:y2, x1:x2]
                 if roi.size == 0:
                     continue
-                # Blur mais agressivo para anonimização robusta.
                 blur_kernel = max(51, (min(w, h) // 2) | 1)
                 bgr_array[y1:y2, x1:x2] = cv2.GaussianBlur(roi, (blur_kernel, blur_kernel), 0)
 
