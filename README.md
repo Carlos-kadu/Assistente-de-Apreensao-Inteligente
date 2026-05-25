@@ -49,17 +49,20 @@ Isso irá criar os serviços principais:
 
 ## Perfis opcionais
 
-Para executar o Ollama local em CPU:
+O tipo de IA usado pelo backend pode ser ajustado via variável de ambiente `AI_PROVIDER` no arquivo `.env`.
+
+Valores suportados em `.env`:
+
+- `gemini` — usa Google AI Studio / Gemini
+- `ollama_cpu` — usa Ollama local em CPU
+- `ollama_gpu` — usa Ollama local em GPU
+
+Exemplo:
 
 ```powershell
-docker compose --profile ollama_cpu up --build
+AI_PROVIDER=ollama_cpu
 ```
 
-Para executar o Ollama local em GPU NVIDIA:
-
-```powershell
-docker compose --profile ollama_gpu up --build
-```
 
 ## Qualidade e testes
 
