@@ -1,46 +1,83 @@
-[![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/5NN1Yng5)
-# template-fcte-unb-eps5
-# 🛡️ FCTE-UNB-EPS5: Operação Base PCDF (SecOps-First)
+# Assistente de Apreensão Inteligente
 
-Este repositório é a matriz oficial para o desenvolvimento dos aplicativos em parceria com a PCDF. O foco é a **Paridade UnB-PCDF** e a aplicação do **Domínio 8 do CISSP** (Segurança no Desenvolvimento de Software).
+Este projeto apoia equipes operacionais na lavratura de autos de apreensão por meio do cadastro de operações, equipes, membros e alvos, do preenchimento estruturado de autos e itens apreendidos, do fluxo de revisão e aprovação com trilha de responsabilidades, da análise assistida por IA para apoio ao preenchimento e da geração e download de PDF oficial.
 
-## 🚀 Desafios por Squad (Contexto Operacional)
 
-Cada grupo deve focar nos requisitos específicos de seu sistema, conforme o detalhamento técnico:
 
-### 1. Sistema de Preservação e Coleta de Vestígios Digital - cadeia de custodia
-* [cite_start]**Objetivo**: Garantir a Cadeia de Custódia (Lei nº 13.964/2019)[cite: 2].
-* [cite_start]**Mandatório**: Geração de Hash SHA-256 imediata e trilha de auditoria (Audit Trail)[cite: 6, 8].
-* [cite_start]**Segurança**: Armazenamento imutável (WORM/Blockchain) e criptografia AES-256[cite: 10, 12].
+## Visão geral
 
-### 2. Assistente de Apreensão Inteligente (Computer Vision)
-* [cite_start]**Objetivo**: Automatizar a lavratura do Auto de Apreensão via IA[cite: 56].
-* [cite_start]**Mandatório**: OCR para extração de números de série/IMEI e classificação de objetos (Armas, Celulares)[cite: 58].
-* [cite_start]**Segurança**: Privacidade (LGPD) com desfoque automático de rostos de terceiros[cite: 61].
+- Backend: Django + Django REST Framework
+- Mobile: Flutter (código em `mobile/`)
+- Banco de dados: PostgreSQL
+- Infraestrutura local: Docker Compose
+- AI: suporte a Ollama local e provedores de LLM via variáveis de ambiente
 
-### 3. Buscador OSINT Automatizado
-* [cite_start]**Objetivo**: Reduzir o tempo de levantamento de dados em fontes abertas[cite: 35].
-* [cite_start]**Mandatório**: Busca Federada (CPF, Nome, Vulgo) e captura de evidências (Snapshots)[cite: 36, 38].
-* [cite_start]**Segurança**: Anonimato operacional com rotação de IP e VPN para mascarar a origem PCDF[cite: 41, 51].
+## Estrutura principal
 
-### 4. Analisador Semântico de Documentos
-* [cite_start]**Objetivo**: Automatizar a triagem de depoimentos e documentos via NLP/LLM[cite: 73].
-* [cite_start]**Mandatório**: Extração de entidades (NER), análise de contradições e geração de cronologia[cite: 76, 77].
-* [cite_start]**Segurança**: Baixa alucinação via RAG e processamento em modelos locais (Local-LLM) para privacidade total[cite: 79].
+- `backend/` - aplicação Django, APIs, modelos e testes
+- `backend/Dockerfile` - imagem do backend Python/Django
+- `docker-compose.yml` - serviços de backend, PostgreSQL, lint, testes e AI local
+- `mobile/` - app Flutter para frontend móvel
+- `.env.example` - template de variáveis de ambiente
 
----
+## Começando
 
-## 🛠️ Setup do Ambiente (DevSecOps)
+### 1) Preparar variáveis de ambiente
 
-Para garantir a validade jurídica, o ambiente deve ser isolado:
+Copie o arquivo de exemplo para `.env` e ajuste os valores conforme seu ambiente:
 
-1. [cite_start]**Docker**: Execute `docker-compose up --build` para subir o app e o banco PostgreSQL[cite: 31, 67].
-2. [cite_start]**Auditoria**: O pipeline de CI/CD rodará automaticamente o **Bandit** (SAST) e o **Safety** (SCA).
-3. **Validação**: Utilize o script `src/olaseguranca.py` para testar a validação de dados com Pydantic.
+```powershell
+Copy-Item .env.example .env
+```
 
-## 📝 Diário de Bordo (Esforço Documentado)
-Registre aqui os erros de infraestrutura encontrados durante o mês de março:
+### 2) Subir o backend e o banco
 
-| Data | Componente | Erro Identificado | Solução |
-| :--- | :--- | :--- | :--- |
-| | | | |
+```powershell
+docker compose up --build
+```
+
+Isso irá criar os serviços principais:
+
+- `backend` em `http://localhost:8000`
+- `db` em `localhost:5432`
+
+### 3) Acessos úteis
+
+- Swagger: `http://localhost:8000/api/docs/`
+- ReDoc: `http://localhost:8000/api/redoc/`
+- Health check: `http://localhost:8000/api/health/`
+
+## Perfis opcionais
+
+Para executar o Ollama local em CPU:
+
+```powershell
+docker compose --profile ollama_cpu up --build
+```
+
+Para executar o Ollama local em GPU NVIDIA:
+
+```powershell
+docker compose --profile ollama_gpu up --build
+```
+
+## Qualidade e testes
+
+- Lint: `docker compose --profile qa up backend-lint`
+- Segurança: `docker compose --profile qa up backend-security`
+- Testes: `docker compose --profile qa up backend-test`
+- Quality gate completo: `docker compose --profile qa up backend-quality-gate`
+
+## Documentação do projeto
+
+A documentação técnica do projeto está disponível em:
+
+- https://github.com/FCTE-UNB-EPS5/assistente-de-apreensao-inteligente-computer-vision-grupo-23-2/tree/docs
+
+## Autores
+
+| Foto | Nome | Matrícula | GitHub |
+| --- | --- | --- | --- |
+| <img class="pic-carlos" src="https://avatars.githubusercontent.com/Carlos-kadu?size=100" alt="Carlos Eduardo" /> | Carlos Eduardo Rodrigues | 221031265 | [Carlos-kadu](https://github.com/Carlos-kadu) |
+| <img class="pic-patricia" src="https://avatars.githubusercontent.com/patyhelenaa?size=100" alt="Patrícia Helena" /> | Patrícia Helena Macedo da Silva | 221037993 | [patyhelenaa](https://github.com/patyhelenaa) |
+
