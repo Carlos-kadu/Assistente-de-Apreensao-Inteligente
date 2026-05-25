@@ -10,14 +10,14 @@ Este projeto apoia equipes operacionais na lavratura de autos de apreensão por 
 - Mobile: Flutter (código em `mobile/`)
 - Banco de dados: PostgreSQL
 - Infraestrutura local: Docker Compose
-- AI: suporte a Ollama local e provedores de LLM via variáveis de ambiente
+- AI: Gemini e Ollama (configuráveis por variáveis de ambiente)
 
 ## Estrutura principal
 
 - `backend/` - aplicação Django, APIs, modelos e testes
 - `backend/Dockerfile` - imagem do backend Python/Django
 - `docker-compose.yml` - serviços de backend, PostgreSQL, lint, testes e AI local
-- `mobile/` - app Flutter para frontend móvel
+- `mobile/` - app Flutter 
 - `.env.example` - template de variáveis de ambiente
 
 ## Começando
@@ -57,10 +57,54 @@ Valores suportados em `.env`:
 - `ollama_cpu` — usa Ollama local em CPU
 - `ollama_gpu` — usa Ollama local em GPU
 
-Exemplo:
+### Cenario 1: usar Gemini
 
-```powershell
+No `.env`:
+
+```env
+AI_PROVIDER=gemini
+GOOGLE_API_KEY=seu_token_aqui
+GOOGLE_AI_MODEL=gemini-3.1-flash-lite
+GOOGLE_AI_MAX_ATTEMPTS=3
+GOOGLE_AI_RETRY_DELAY_SECONDS=1.0
+```
+
+Observacao: nesse modo, nao e necessario subir servicos Ollama.
+
+### Cenario 2: usar Ollama local (CPU)
+
+No `.env`:
+
+```env
 AI_PROVIDER=ollama_cpu
+OLLAMA_HOST=http://ollama:11434
+OLLAMA_MODEL=qwen3-vl:8b
+OLLAMA_TIMEOUT_SECONDS=180
+OLLAMA_KEEP_ALIVE=24h
+```
+
+Suba com perfil:
+
+```bash
+docker compose --profile ollama_cpu up -d --build
+```
+
+### Cenario 3: usar Ollama local (GPU)
+
+No `.env`:
+
+```env
+AI_PROVIDER=ollama_gpu
+OLLAMA_HOST=http://ollama_gpu:11434
+OLLAMA_MODEL=qwen3-vl:8b
+OLLAMA_TIMEOUT_SECONDS=180
+OLLAMA_KEEP_ALIVE=24h
+```
+
+Suba com perfil:
+
+```bash
+docker compose --profile ollama_gpu up -d --build
 ```
 
 
