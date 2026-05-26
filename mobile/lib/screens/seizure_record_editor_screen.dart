@@ -439,6 +439,11 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
         record['force_against_property_required'] as bool?;
     _residentAbsent = record['resident_absent'] as bool?;
     _residentPresent = record['resident_present'] as bool?;
+    if (_residentAbsent != null) {
+      _residentPresent = !_residentAbsent!;
+    } else if (_residentPresent != null) {
+      _residentAbsent = !_residentPresent!;
+    }
     for (final witness in _witnessControllers) {
       _disposeWitnessControllers(witness);
     }
@@ -514,9 +519,10 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
     }
     if (_residentAbsent != null) {
       payload['resident_absent'] = _residentAbsent;
-    }
-    if (_residentPresent != null) {
+      payload['resident_present'] = !_residentAbsent!;
+    } else if (_residentPresent != null) {
       payload['resident_present'] = _residentPresent;
+      payload['resident_absent'] = !_residentPresent!;
     }
     putField('resident_name', clean(_residentNameController.text));
     putField('resident_cpf', clean(_residentCpfController.text));
@@ -2089,13 +2095,7 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
               letterSpacing: 1.2),
         ),
         const SizedBox(height: 16),
-        _nullableBoolField(
-          label: 'Morador presente no local?',
-          value: _residentPresent,
-          gold: pcdfGold,
-          onChanged: (v) => setState(() => _residentPresent = v),
-        ),
-        if (_residentPresent == true) ...[
+        if (_residentAbsent == false) ...[
           const SizedBox(height: 12),
           _metadataField(
               label: 'Nome do Morador', controller: _residentNameController),
@@ -2118,7 +2118,7 @@ class _SeizureRecordEditorScreenState extends State<SeizureRecordEditorScreen> {
               label: 'Telefone do Morador', controller: _residentPhoneController),
           const SizedBox(height: 24),
         ],
-        if (_residentPresent == false) ...[
+        if (_residentAbsent == true) ...[
           const SizedBox(height: 24),
           const Text(
             'TESTEMUNHA (PREFERENCIALMENTE VIZINHO)',

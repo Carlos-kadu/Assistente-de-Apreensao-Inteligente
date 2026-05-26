@@ -89,8 +89,11 @@ class SeizureRecordViewSet(viewsets.ModelViewSet):
             if suspect and suspect.team_id:
                 members_qs = members_qs.filter(team_id=suspect.team_id)
             officers = []
+            team_names = set()
             for membership in members_qs:
                 user = membership.user
+                if membership.team and membership.team.name:
+                    team_names.add(membership.team.name.strip())
                 officers.append(
                     {
                         "name": (user.get_full_name() or user.username or "").strip(),
@@ -100,6 +103,10 @@ class SeizureRecordViewSet(viewsets.ModelViewSet):
             if officers:
                 instance.officers_json = officers
                 changed_fields.append("officers_json")
+            # If no suspect-specific team was resolved, infer it from members when unique.
+            if not instance.team_name_text and len(team_names) == 1:
+                instance.team_name_text = next(iter(team_names))
+                changed_fields.append("team_name_text")
 
         if changed_fields:
             instance.save(update_fields=changed_fields + ["updated_at"])
@@ -169,7 +176,7 @@ class SeizureRecordViewSet(viewsets.ModelViewSet):
 
         default_address = ", ".join([str(p).strip() for p in default_address_parts if p]) or ""
 
-        serializer.save(
+        instance = serializer.save(
             created_by=created_by,
             authority_user=created_by,
             authority_name_text=authority_name or None,
@@ -180,6 +187,7 @@ class SeizureRecordViewSet(viewsets.ModelViewSet):
             linked_person_text=(suspect.name if suspect else None),
             team_name_text=(suspect.team.name if suspect and suspect.team else None),
         )
+        self._apply_autofill_from_relations(instance)
 
     def perform_update(self, serializer):
         instance = self.get_object()
@@ -476,64 +484,3 @@ class SeizureItemViewSet(viewsets.ModelViewSet):
             return Response(result, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         return Response(result)
-
-    def _apply_autofill_from_relations(self, instance: SeizureRecord) -> None:
-        suspect = instance.suspect
-        operation = instance.operation
-        address_parts = []
-        city_value = ""
-        if suspect:
-            address_parts = [
-                suspect.street,
-                suspect.number,
-                suspect.complement,
-                suspect.neighborhood,
-                suspect.city,
-                suspect.state,
-                suspect.cep,
-            ]
-            city_value = suspect.city or operation.city or ""
-        else:
-            address_parts = [
-                operation.street,
-                operation.number,
-                operation.complement,
-                operation.neighborhood,
-                operation.city,
-                operation.state,
-                operation.cep,
-            ]
-            city_value = operation.city or ""
-
-        resolved_address = ", ".join([str(p).strip() for p in address_parts if p]) or ""
-
-        if not instance.diligence_city and city_value:
-            instance.diligence_city = city_value
-        if not instance.diligence_address_text and resolved_address:
-            instance.diligence_address_text = resolved_address
-        if not instance.diligence_date and operation.date:
-            instance.diligence_date = operation.date
-        if not instance.linked_person_text and suspect and suspect.name:
-            instance.linked_person_text = suspect.name
-        if not instance.team_name_text and suspect and suspect.team:
-            instance.team_name_text = suspect.team.name
-        if not instance.authority_name_text and instance.created_by:
-            instance.authority_name_text = (
-                instance.created_by.get_full_name() or instance.created_by.username or ""
-            ).strip() or None
-        if not instance.authority_registration_text and instance.created_by:
-            instance.authority_registration_text = instance.created_by.registration_number or None
-        if instance.authority_user is None and instance.created_by:
-            instance.authority_user = instance.created_by
-
-        instance.save(update_fields=[
-            "diligence_city",
-            "diligence_address_text",
-            "diligence_date",
-            "linked_person_text",
-            "team_name_text",
-            "authority_name_text",
-            "authority_registration_text",
-            "authority_user",
-            "updated_at",
-        ])
