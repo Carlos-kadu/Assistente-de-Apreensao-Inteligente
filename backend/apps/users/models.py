@@ -35,5 +35,10 @@ class User(AbstractUser):
         verbose_name_plural = _("Usuários")
         ordering = ["username"]
 
+    def save(self, *args, **kwargs):
+        if self.role == UserRole.DELEGADO:
+            self.is_admin = True
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"{self.get_full_name() or self.username} ({self.get_role_display()})"
