@@ -121,6 +121,15 @@ A documentação técnica do projeto está disponível em:
 
 - https://github.com/FCTE-UNB-EPS5/assistente-de-apreensao-inteligente-computer-vision-grupo-23-2/tree/docs
 
+## Imagens
+![Tela login](imgs/1.png)
+![Gestão de usuários](imgs/2.png)
+![Gestão de equipes](imgs/3.png)
+![Gestão de suspeitos](imgs/4.png)
+![Gestão de operações](imgs/5.png)
+![Gestão de categorias e checklists](imgs/6.png)
+![Gestão de autos e itens](imgs/7.png)
+
 ## Autores
 
 | Foto | Nome | Matrícula | GitHub |
