@@ -116,3 +116,70 @@ def test_users_list_excludes_users_with_operation_approval_permission():
     usernames = {item['username'] for item in results}
     assert 'tem_permissao' not in usernames
     assert 'sem_permissao' in usernames
+
+
+@pytest.mark.django_db
+def test_admin_can_change_password_with_user_put():
+    admin = User.objects.create_user(username='admin_password', password='segura-123', is_admin=True)
+    user = User.objects.create_user(username='user_password', password='senha-antiga')
+    client = APIClient()
+    client.force_authenticate(user=admin)
+
+    response = client.put(
+        f'/api/users/users/{user.id}/',
+        {'username': user.username, 'password': 'senha-nova-123'},
+        format='json',
+    )
+
+    assert response.status_code == 200
+    assert 'password' not in response.json()
+    user.refresh_from_db()
+    assert user.password != 'senha-nova-123'
+    assert user.check_password('senha-nova-123')
+    assert not user.check_password('senha-antiga')
+
+
+@pytest.mark.django_db
+def test_user_patch_without_password_preserves_password():
+    admin = User.objects.create_user(username='admin_patch', password='segura-123', is_admin=True)
+    user = User.objects.create_user(username='user_patch', password='senha-antiga')
+    old_hash = user.password
+    client = APIClient()
+    client.force_authenticate(user=admin)
+
+    response = client.patch(f'/api/users/users/{user.id}/', {'first_name': 'Novo'}, format='json')
+
+    assert response.status_code == 200
+    user.refresh_from_db()
+    assert user.first_name == 'Novo'
+    assert user.password == old_hash
+
+
+@pytest.mark.django_db
+def test_user_update_rejects_short_password_without_changing_it():
+    admin = User.objects.create_user(username='admin_short', password='segura-123', is_admin=True)
+    user = User.objects.create_user(username='user_short', password='senha-antiga')
+    old_hash = user.password
+    client = APIClient()
+    client.force_authenticate(user=admin)
+
+    response = client.patch(f'/api/users/users/{user.id}/', {'password': '12345'}, format='json')
+
+    assert response.status_code == 400
+    assert 'password' in response.json()
+    user.refresh_from_db()
+    assert user.password == old_hash
+
+
+@pytest.mark.django_db
+def test_non_admin_cannot_change_another_users_password():
+    user = User.objects.create_user(username='user_no_admin', password='segura-123')
+    target = User.objects.create_user(username='target_password', password='senha-antiga')
+    client = APIClient()
+    client.force_authenticate(user=user)
+
+    response = client.patch(f'/api/users/users/{target.id}/', {'password': 'senha-nova-123'}, format='json')
+
+    assert response.status_code == 403
+    target.refresh_from_db()
+    assert target.check_password('senha-antiga')
